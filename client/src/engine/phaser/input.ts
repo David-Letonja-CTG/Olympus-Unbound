@@ -1,9 +1,15 @@
 import Phaser from 'phaser';
 import { ControlScheme, UiInput } from '../session';
 import { PlayerInput } from '../sim/types';
+import { LookState, toWorldMove } from './first-person/view-math';
 import { TouchControls } from './touch-controls';
 
 const STICK_UI_THRESHOLD = 0.6;
+/** A gamepad's right stick turns the first-person view past this dead zone. */
+const TURN_DEAD_ZONE = 0.18;
+/** In first person the arrows beside W/S turn the view instead of stepping sideways. */
+const TURN_LEFT = 'ArrowLeft';
+const TURN_RIGHT = 'ArrowRight';
 
 /** The keys of one keyboard scheme, by `KeyboardEvent.code` (so the left and right Shift differ). */
 interface KeyMap {
@@ -65,6 +71,11 @@ export class InputReader {
   private readonly tapped = new Set<string>();
   private readonly previous = new Map<string, boolean>();
   private pauseRequested = false;
+  /**
+   * The first-person view's direction while it is drawn (spec: first-person-view / first-person controls): movement
+   * is read relative to it and turned into world movement, so the simulation sees no difference (D24).
+   */
+  view: LookState | undefined;
   /** The thumbs' controls of a run on a touch device (spec: phone-play / touch controls). */
   private readonly touch: TouchControls | undefined;
   private readonly onKeyDown = (event: KeyboardEvent) => {
@@ -99,7 +110,10 @@ export class InputReader {
     const down = (codes: readonly string[]) => codes.some((c) => this.held.has(c));
     const pressed = (codes: readonly string[]) =>
       codes.some((c) => this.held.has(c) || this.tapped.has(c));
-    let x = (down(keys.right) ? 1 : 0) - (down(keys.left) ? 1 : 0);
+    // First person: the side arrows turn (`turnInput`), so they do not also step sideways.
+    const side = (codes: readonly string[]) =>
+      this.view ? codes.filter((c) => c !== TURN_LEFT && c !== TURN_RIGHT) : codes;
+    let x = (down(side(keys.right)) ? 1 : 0) - (down(side(keys.left)) ? 1 : 0);
     let y = (down(keys.down) ? 1 : 0) - (down(keys.up) ? 1 : 0);
     let ability = pressed(keys.ability);
     let sprint = down(keys.sprint);
@@ -118,7 +132,19 @@ export class InputReader {
       sprint ||= !!p.sprint;
       dash ||= !!p.dash;
     }
+    if (this.view && (x !== 0 || y !== 0)) ({ x, y } = toWorldMove(x, y, this.view.yaw));
     return { moveX: x, moveY: y, ability, sprint, dash };
+  }
+
+  /**
+   * How hard the player turns the first-person view, −1 (left) to 1 (right): the side arrows and the first gamepad's
+   * right stick (spec: first-person-view / FP-13).
+   */
+  turnInput(): number {
+    const keys = (this.held.has(TURN_RIGHT) ? 1 : 0) - (this.held.has(TURN_LEFT) ? 1 : 0);
+    const stick = this.pads()[0]?.rightStick.x ?? 0;
+    const pad = Math.abs(stick) > TURN_DEAD_ZONE ? stick : 0;
+    return Math.max(-1, Math.min(1, keys + pad));
   }
 
   /** What the touch buttons show of the HUD: the ability's cooldown and whether a dash is affordable. */

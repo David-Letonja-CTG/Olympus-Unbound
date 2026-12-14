@@ -9,7 +9,8 @@ import { GuestDriver } from '../net/guest';
 import { RoomHost } from '../net/host';
 import { GameCommand, GameEvent, GameSession, GameSessionOptions, GameSettings } from '../session';
 import { RunSimulation } from '../sim/run-simulation';
-import { ArenaScene } from './arena-scene';
+import { ArenaScene, loadFirstPerson } from './arena-scene';
+import { newLook } from './first-person/view-math';
 
 /**
  * The Phaser implementation of `GameSession` (D3): owns the Phaser game, the run's driver (the simulation, or a
@@ -35,6 +36,10 @@ export function startPhaserSession(options: GameSessionOptions): GameSession {
     for (const listener of listeners) listener(event);
   };
 
+  // First person for one player at a screen with a keyboard or gamepad (spec: first-person-view / choosing the view).
+  const firstPerson = !!options.firstPerson && (options.local?.length ?? 1) <= 1;
+  // Fetch the 3D view while the art loads, so the run opens in it (D24).
+  if (firstPerson && settings.view === 'first-person') void loadFirstPerson();
   const scene = new ArenaScene({
     driver,
     controls: options.local ?? ['keyboard'],
@@ -43,6 +48,8 @@ export function startPhaserSession(options: GameSessionOptions): GameSession {
     sound,
     music,
     backgroundColor: realm.backgroundColor,
+    firstPerson,
+    look: newLook(),
   });
   const game = new Phaser.Game({
     type: Phaser.AUTO,
@@ -109,6 +116,7 @@ export function startPhaserSession(options: GameSessionOptions): GameSession {
           canvas: [game.scale.gameSize.width, game.scale.gameSize.height],
           camera: [camera.width, camera.height],
         },
+        firstPerson: game.isBooted ? scene.firstPersonState : undefined,
       };
     },
     destroy(): void {

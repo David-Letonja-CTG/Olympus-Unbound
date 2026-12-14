@@ -1,6 +1,13 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
-import { GRAPHICS_QUALITIES, GraphicsQuality } from '../../engine';
+import {
+  GRAPHICS_QUALITIES,
+  GraphicsQuality,
+  LOOK_SPEED,
+  VIEW_MODES,
+  ViewMode,
+} from '../../engine';
 import { Progression } from '../core/progression';
+import { TouchScreen } from '../core/touch-screen';
 
 const QUALITY_LABEL: Record<GraphicsQuality, string> = {
   low: 'Low',
@@ -8,7 +15,15 @@ const QUALITY_LABEL: Record<GraphicsQuality, string> = {
   high: 'High',
 };
 
-/** Sound, screen shake, damage numbers and graphics quality; used by the settings screen and the pause menu. */
+const VIEW_LABEL: Record<ViewMode, string> = {
+  'top-down': 'Top-down',
+  'first-person': 'First person',
+};
+
+/**
+ * Sound, screen shake, damage numbers, graphics quality and the view; used by the settings screen and the pause menu.
+ * The view (first person) is not offered on touch devices (spec: first-person-view / choosing the view).
+ */
 @Component({
   selector: 'app-settings-controls',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -91,6 +106,43 @@ const QUALITY_LABEL: Record<GraphicsQuality, string> = {
         }
       </div>
     </div>
+    @if (!touch()) {
+      <div class="row quality">
+        <span id="view-label">View</span>
+        <div class="segments" role="radiogroup" aria-labelledby="view-label">
+          @for (v of views; track v) {
+            <button
+              type="button"
+              role="radio"
+              [attr.aria-checked]="s.view === v"
+              [class.on]="s.view === v"
+              [attr.data-testid]="'view-' + v"
+              (click)="progression.updateSettings({ view: v })"
+            >
+              {{ viewLabel[v] }}
+            </button>
+          }
+        </div>
+      </div>
+      @if (s.view === 'first-person') {
+        <div class="row">
+          <label for="look">Look speed</label>
+          <input
+            id="look"
+            type="range"
+            [min]="look.min * 100"
+            [max]="look.max * 100"
+            step="5"
+            data-testid="look-speed"
+            [value]="round(s.lookSpeed * 100)"
+            (input)="
+              progression.updateSettings({ lookSpeed: $any($event.target).valueAsNumber / 100 })
+            "
+          />
+          <span class="value">{{ round(s.lookSpeed * 100) }}%</span>
+        </div>
+      }
+    }
   `,
   styles: `
     :host {
@@ -169,6 +221,10 @@ export class SettingsControls {
   protected readonly progression = inject(Progression);
   protected readonly qualities = GRAPHICS_QUALITIES;
   protected readonly label = QUALITY_LABEL;
+  protected readonly views = VIEW_MODES;
+  protected readonly viewLabel = VIEW_LABEL;
+  protected readonly look = LOOK_SPEED;
+  protected readonly touch = inject(TouchScreen).touch;
 
   protected round(n: number): number {
     return Math.round(n);

@@ -206,3 +206,24 @@ The owner (2026-10-26) found later realms too easy and asked for a difficulty se
 D1's "what it never does" stays true for rules and saves; D21's "what it does" gains the dial.
 
 *Revised 2026-10-26:* the owner wants one admin password, the server's `ADMIN_TOKEN`. The `/admin` page unlocks by asking the server to check it (limited tries per address) and saves the dial with it. Only a build without a server keeps the built-in password hash.
+
+## D24 — First person: an optional view drawn by Three.js (Accepted, 2026-12-14)
+
+The owner asked for first person (`add-first-person-view`) and chose it as an **optional view mode** beside the top-down view, with weapons that keep aiming themselves.
+
+- **Only the drawing and the controls change.** The simulation, its rules, saves of runs and rooms are the same in both views (D2, D5, D16). Input is turned from the view's direction into world-space movement before it reaches the simulation.
+- **Three.js draws it.** `three` (MIT) is the second drawing library, beside Phaser. Only `client/src/engine/phaser/first-person/` imports it (lint-enforced). It is loaded on demand, the first time first person is used, so the top-down game downloads none of it.
+- **The cast stays one source** (D15). Figures are the same sheets, shown as upright quads that face the camera. They are read through Phaser's texture manager, so recolours and code-drawn fallbacks carry over.
+- **Readability (D13)** is kept by the first-person view's own rules:
+  - warnings and enemy missiles ignore fog and darkness;
+  - monsters near the god keep a minimum brightness;
+  - markers at the screen's edges show threats out of view.
+- **Where it is offered:** one player at a screen with a keyboard or a gamepad. It is not offered on touch devices or in local co-op. In a room, each player chooses their own view.
+
+*Alternatives considered:*
+
+- A raycaster on a 2D canvas. Our realms are open fields of round obstacles, and a horde of sprites needs a depth buffer.
+- A hand-written WebGL renderer: more code than the parts of Three.js we use.
+- Tilting the top-down canvas with CSS 3D: the figures would lie flat.
+- First person as the only view: rejected by the owner, who keeps the top-down overview.
+- Aiming by looking: it would change the rules, the balance and what room guests send.
