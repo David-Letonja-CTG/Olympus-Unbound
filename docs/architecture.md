@@ -72,6 +72,7 @@ client/
     audio/                 sound cues (recordings and Web Audio synthesis) and the adaptive battle music
     phaser/                Phaser games: ArenaScene, CutsceneScene, WorldView, Effects, LightMap + Atmosphere,
                            asset loading + SpriteResolver, InputReader + TouchControls, textures
+      first-person/        the first-person view (Three.js, D24): billboards, decals, overlay, mouse look
     analysis/              the autopilot bot and BalanceReport (admin mode's balance report)
     testing/               fixtures for engine tests (re-exports the autopilot)
   src/content/             gods, weapons, items (armour/relics/skills/synergies), enemies (+ bosses), realms, balance,
@@ -147,6 +148,7 @@ sequenceDiagram
   - The pure `stickVector` maps a drag to a move: the share of the radius, nothing inside the simulation's dead zone. `followThumb` drags the base behind a thumb past the rim.
   - Taps are latched like keys. Sprint is a toggle.
   - At the HUD's 10 Hz tick, `ArenaScene` passes the ability's cooldown and the dash's affordability to `InputReader.showHud`, which the buttons show.
+- **First person (D24):** while the first-person view is drawn, `InputReader.view` holds its direction (`LookState`). Movement is read in the view's space (W forward, A/D sideways) and turned into world movement by `toWorldMove` (`engine/phaser/first-person/view-math.ts`), so the simulation and rooms see ordinary `PlayerInput`. The side arrows and the first gamepad's right stick turn the view (`turnInput`). The mouse turns it through `MouseLook` (pointer lock); losing the lock while playing pauses a solo run.
 - **Schemes:** `'touch'` is the touch controls plus the whole keyboard and the first gamepad, as `'keyboard'` has. `PlayScreen` passes `local: ['touch']` when `TouchScreen` (`app/core/touch-screen.ts`) reports a coarse main pointer.
 - **The phone screen** (Angular):
   - `TouchScreen` also knows portrait and touch-only devices, and asks for fullscreen and a landscape lock from the taps that start a run. A guest asks on the first touch of the run.
@@ -184,6 +186,21 @@ ground image + grain → marble plazas → cliff shadow → decorations → shad
 - **Atmosphere:** two drifting fog layers, embers around the camera, a vignette, and camera filters (colour grade, bloom with a high threshold) switched by quality.
 - **Quality profiles** (`phaser/atmosphere.ts`): Low 16 lights at ¼ resolution, no fog/embers/bloom/grade, enemies drawn once above the light map with a night tint (no copy, no ground shadow for ordinary ones); Medium 48 lights; High 96 lights at ½ resolution with denser fog and embers.
 - **Culling:** enemies further than a margin outside the camera's view get no sprites (their lights still count).
+
+### The first-person view (D24)
+
+`FirstPersonView` (`engine/phaser/first-person/`, the only code that imports Three.js) draws the same `WorldFrame` from the local god's eyes when the `view` setting is first person and the session allows it (`firstPerson`: one player at the screen, not touch).
+
+- **Loading:** `ArenaScene` loads the module with a dynamic `import()` (`loadFirstPerson`, its own chunk). The session starts the load while the art loads when the run will open in first person.
+- **Switching:** `chooseView` runs every frame:
+  - in first person, it hides Phaser's canvas and camera and skips the 2D views (`WorldView` entities, `Effects`, light map, atmosphere, ambience, minimap). `WorldView.syncStatic` still runs, so broken props and lit braziers show;
+  - back in top-down, the next `sync` puts every sprite in place.
+- **Drawing:**
+  - The ground is a plane with the run's painted ground texture.
+  - Figures are instanced billboards (`Billboards`), batched per texture source and turned to the camera's yaw. Static figures and baked floors come from `WorldView.statics` as `WorldView` shows them. Entities use `SpriteResolver` and Phaser's animations, advanced per figure.
+  - Warnings, rings and shadows are `Decals`: per-vertex coloured triangles rebuilt each frame, with no fog.
+  - A 2D `Overlay` canvas draws the crosshair, the threat markers (`threatMarkers`, pure) and the minimap with a view cone.
+- **Darkness:** the shaders darken by distance toward the realm's ambient colour, then fade into the sky at the draw distance. Monsters and pickups keep a minimum brightness. Enemy missiles and warnings ignore it (D13).
 
 ## Loading a run
 

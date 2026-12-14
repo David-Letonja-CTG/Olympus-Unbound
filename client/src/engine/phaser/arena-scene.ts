@@ -12,6 +12,8 @@ import { queueAssets, SpriteResolver } from './assets';
 import { Atmosphere, LightMap, QUALITY, viewAround } from './atmosphere';
 import { Ambience } from './ambience';
 import { Effects } from './effects';
+import type { FirstPersonView } from './first-person/first-person-view';
+import { LookState, TURN_SPEED, turn } from './first-person/view-math';
 import { GroundBuilder } from './ground-canvas';
 import { InputReader } from './input';
 import { CORNER_MINIMAP_TOP, Minimap } from './minimap';
@@ -27,6 +29,21 @@ const HUD_INTERVAL_MS = 100;
 /** Time per frame spent painting the ground while loading, so the loading screen stays smooth. */
 const GROUND_BUDGET_MS = 10;
 
+type FirstPersonModule = typeof import('./first-person/first-person-view');
+let firstPersonModule: FirstPersonModule | undefined;
+let firstPersonLoading: Promise<FirstPersonModule> | undefined;
+
+/**
+ * Loads the first-person view (and Three.js) once, on demand: the top-down game never downloads it (D24, spec:
+ * first-person-view / FP-28). The session starts it early when the run will be drawn in first person.
+ */
+export function loadFirstPerson(): Promise<FirstPersonModule> {
+  firstPersonLoading ??= import('./first-person/first-person-view').then(
+    (m) => (firstPersonModule = m),
+  );
+  return firstPersonLoading;
+}
+
 export interface SceneHost {
   /** Where the run comes from: the local simulation, or a room's host (D16). */
   readonly driver: RunDriver;
@@ -38,6 +55,10 @@ export interface SceneHost {
   /** The battle music and the tier it follows; kept by the session, so they carry on across realms (spec: music). */
   readonly music: { readonly player: MusicPlayer; readonly tracker: TierTracker };
   readonly backgroundColor: number;
+  /** One player at a screen with a keyboard or gamepad: the run may be drawn in first person (D24). */
+  readonly firstPerson: boolean;
+  /** Where the first-person view looks; kept by the session, so it carries on across realms. */
+  readonly look: LookState;
 }
 
 /**
@@ -53,6 +74,8 @@ export class ArenaScene extends Phaser.Scene {
   private lightMap!: LightMap;
   private atmosphere!: Atmosphere;
   private ambience!: Ambience;
+  /** The first-person view, made the first time the run is drawn in first person (spec: first-person-view). */
+  private firstPerson: FirstPersonView | undefined;
   private failedAssets = new Set<string>();
   private resolver!: SpriteResolver;
   private ground!: GroundBuilder;
@@ -102,6 +125,9 @@ export class ArenaScene extends Phaser.Scene {
     window.addEventListener('blur', this.onBlur);
     document.addEventListener('visibilitychange', this.onVisibility);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.firstPerson?.destroy();
+      this.firstPerson = undefined;
+      this.game.canvas.style.visibility = '';
       window.removeEventListener('blur', this.onBlur);
       document.removeEventListener('visibilitychange', this.onVisibility);
       this.scale.off(Phaser.Scale.Events.RESIZE, this.fitCamera, this);
@@ -194,6 +220,67 @@ export class ArenaScene extends Phaser.Scene {
     this.lightMap.setQuality(profile);
     this.atmosphere.setQuality(profile);
     this.ambience.setQuality(profile);
+    this.firstPerson?.setQuality(settings.quality, settings.lookSpeed);
+  }
+
+  /** The run is drawn in first person: allowed here, chosen in the settings (spec: first-person-view / choosing). */
+  private get wantsFirstPerson(): boolean {
+    return this.host.firstPerson && this.host.settings().view === 'first-person';
+  }
+
+  /** For end-to-end tests: whether first person is drawn and where it looks. */
+  get firstPersonState(): { readonly active: boolean; readonly yaw: number } {
+    return { active: this.firstPersonActive, yaw: this.host.look.yaw };
+  }
+
+  /** Whether this frame is drawn in first person (the view is loaded and wanted). */
+  get firstPersonActive(): boolean {
+    return !!this.firstPerson && this.wantsFirstPerson;
+  }
+
+  /**
+   * Switches between the views as the settings say (spec: first-person-view / FP-2): first person hides Phaser's
+   * canvas and draws on its own; top-down shows it again and the next sync puts every sprite in place.
+   */
+  private chooseView(): boolean {
+    const want = this.wantsFirstPerson;
+    if (want && !this.firstPerson) {
+      if (firstPersonModule) this.firstPerson = this.makeFirstPerson(firstPersonModule);
+      else void loadFirstPerson();
+    }
+    const on = want && !!this.firstPerson;
+    this.firstPerson?.setActive(on);
+    this.cameras.main.setVisible(!on);
+    this.game.canvas.style.visibility = on ? 'hidden' : '';
+    this.input$.view = on ? this.host.look : undefined;
+    return on;
+  }
+
+  private makeFirstPerson(m: FirstPersonModule): FirstPersonView {
+    const { driver } = this.host;
+    const realm = driver.realm;
+    const event = driver.eventId ? driver.index.events.get(driver.eventId) : undefined;
+    const settings = this.host.settings();
+    const view = new m.FirstPersonView({
+      scene: this,
+      parent: this.game.canvas.parentElement ?? document.body,
+      resolver: this.resolver,
+      arena: driver.arena,
+      ground: this.ground.canvas,
+      statics: this.view.statics,
+      ambient: realm.atmosphere.ambient,
+      background: this.host.backgroundColor,
+      look: this.host.look,
+      tokenSprite: event?.currency.sprite,
+      // Letting go of the mouse pauses a solo run, like Escape in the top-down view (spec: FP-14).
+      onRelease: () => {
+        this.input$.reset();
+        if (driver.shared || driver.paused || driver.phase !== 'playing') return;
+        if (driver.pause()) this.host.emit({ type: 'paused' });
+      },
+    });
+    view.setQuality(settings.quality, settings.lookSpeed);
+    return view;
   }
 
   override update(): void {
@@ -209,6 +296,15 @@ export class ArenaScene extends Phaser.Scene {
     // lacks focus and for its first frames, which would run the game in slow motion below 60 fps (D5: the
     // simulation must follow real time through fixed steps).
     const dt = Math.min(this.game.loop.rawDelta / 1000, MAX_FRAME_SECONDS);
+    const firstPerson = this.chooseView();
+    const playing = !driver.paused && driver.phase === 'playing';
+    if (firstPerson && this.firstPerson) {
+      // Arrows and a gamepad's right stick turn the view; the mouse turns it while held (spec: FP-12, FP-13).
+      if (playing) turn(this.host.look, this.input$.turnInput() * TURN_SPEED * dt);
+      // A menu (pause, level-up, shop) needs the pointer: let it go; a click on the view takes it back.
+      if (!playing) this.firstPerson.mouse.release();
+      this.firstPerson.mouse.enabled = playing;
+    }
 
     if (this.input$.takePauseRequest()) {
       if (driver.paused) {
@@ -223,12 +319,30 @@ export class ArenaScene extends Phaser.Scene {
       for (const ui of this.input$.uiInputs()) this.host.emit({ type: 'uiInput', input: ui });
     if (this.input$.takeBuildRequest()) this.host.emit({ type: 'uiInput', input: 'build' });
 
-    for (const event of driver.events()) this.handle(event);
+    for (const event of driver.events()) this.handle(event, firstPerson);
 
     const alpha = driver.alpha;
     const camera = this.cameras.main;
     const time = this.time.now;
     const world = driver.world;
+    if (firstPerson && this.firstPerson) {
+      // The arena's own changes still play (broken props, lit braziers): the first-person view reads them.
+      this.view.syncStatic(world, time);
+      const focus = driver.focus();
+      camera.centerOn(focus.x, focus.y);
+      this.host.sound.setListener(focus.x, focus.y, camera.worldView.width / 2);
+      this.firstPerson.render({
+        world,
+        alpha,
+        time,
+        delta: this.game.loop.rawDelta,
+        localId: driver.localId,
+        focus,
+        playing: !driver.paused && driver.phase === 'playing',
+      });
+      this.tickHud();
+      return;
+    }
     this.view.sync(world, alpha, time, this.lightMap);
     this.view.addArenaLights(this.lightMap, time);
     const focus = driver.focus();
@@ -244,7 +358,11 @@ export class ArenaScene extends Phaser.Scene {
     this.ambience.update(dt, view, focus, world.players, this.lightMap);
     this.lightMap.setDarkness(world.darkness, dt);
     this.lightMap.render(view);
+    this.tickHud();
+  }
 
+  /** The HUD ten times a second, and the music and touch buttons with it (D7). */
+  private tickHud(): void {
     this.hudTimer += this.game.loop.rawDelta;
     if (this.hudTimer >= HUD_INTERVAL_MS) {
       this.hudTimer = 0;
@@ -285,9 +403,10 @@ export class ArenaScene extends Phaser.Scene {
     music.player.setTier(music.tracker.update(intensity, dt));
   }
 
-  private handle(event: SimEvent): void {
+  private handle(event: SimEvent, firstPerson = false): void {
     const { sound, emit, driver } = this.host;
-    this.effects.handle(event);
+    // The top-down effects are not drawn in first person; they would only pile up unseen.
+    if (!firstPerson) this.effects.handle(event);
     switch (event.type) {
       case 'hit':
         sound.play(event.crit ? 'crit' : HIT_SOUNDS[event.element], event);
@@ -352,7 +471,8 @@ export class ArenaScene extends Phaser.Scene {
       }
       case 'levelUp': {
         // The level is shared: every living god glows.
-        for (const p of driver.world.players) if (p.alive) this.effects.levelUpBurst(p.x, p.y);
+        if (!firstPerson)
+          for (const p of driver.world.players) if (p.alive) this.effects.levelUpBurst(p.x, p.y);
         sound.play('levelUp');
         return;
       }

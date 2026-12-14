@@ -14,6 +14,14 @@ const noAngular = [
   },
 ];
 
+/** Only the first-person view draws with Three.js (D24). */
+const noThree = [
+  {
+    group: ['three', 'three/*'],
+    message: 'Only src/engine/phaser/first-person may import Three.js (D24).',
+  },
+];
+
 /** Angular sees the engine only through its public surface (D3). */
 const appBoundaries = [
   {
@@ -21,6 +29,7 @@ const appBoundaries = [
     message: 'Import the engine only through src/engine/index.ts (D3).',
   },
   { group: ['phaser'], message: 'Angular must not use Phaser directly (D2).' },
+  ...noThree,
 ];
 
 module.exports = defineConfig([
@@ -66,7 +75,10 @@ module.exports = defineConfig([
               group: ['**/engine/**'],
               message: 'Content imports engine types from engine/index.ts.',
             },
-            { group: ['@angular/*', 'phaser', '**/app/**'], message: 'Content is plain data.' },
+            {
+              group: ['@angular/*', 'phaser', 'three', '**/app/**'],
+              message: 'Content is plain data.',
+            },
           ],
         },
       ],
@@ -82,6 +94,7 @@ module.exports = defineConfig([
         {
           patterns: [
             ...noAngular,
+            ...noThree,
             { group: ['phaser'], message: 'Only src/engine/phaser may import Phaser (D2).' },
           ],
         },
@@ -99,6 +112,13 @@ module.exports = defineConfig([
   },
   {
     files: ['src/engine/phaser/**/*.ts', 'src/engine/audio/**/*.ts'],
+    ignores: ['src/engine/phaser/first-person/**'],
+    rules: {
+      'no-restricted-imports': ['error', { patterns: [...noAngular, ...noThree] }],
+    },
+  },
+  {
+    files: ['src/engine/phaser/first-person/**/*.ts'],
     rules: {
       'no-restricted-imports': ['error', { patterns: noAngular }],
     },

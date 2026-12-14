@@ -16,6 +16,12 @@ export type GraphicsQuality = 'low' | 'medium' | 'high';
 export type LoadStage = 'art' | 'realm' | 'scene' | 'party';
 export const GRAPHICS_QUALITIES: readonly GraphicsQuality[] = ['low', 'medium', 'high'];
 
+/** How a run is drawn (spec: first-person-view / choosing the view, D24). */
+export type ViewMode = 'top-down' | 'first-person';
+export const VIEW_MODES: readonly ViewMode[] = ['top-down', 'first-person'];
+/** The Look speed setting's range: a multiple of the usual mouse turning speed. */
+export const LOOK_SPEED = { min: 0.25, max: 2, default: 1 } as const;
+
 /** Player-adjustable settings that affect a running game. */
 export interface GameSettings {
   /** 0–1. */
@@ -27,6 +33,10 @@ export interface GameSettings {
   /** Health bars over hurt monsters (spec: hud / enemy health bars). */
   readonly enemyHealthBars: boolean;
   readonly quality: GraphicsQuality;
+  /** Top-down or first person; first person only where the session allows it (`firstPerson`). */
+  readonly view: ViewMode;
+  /** How fast the mouse turns the first-person view, `LOOK_SPEED.min`–`max`. */
+  readonly lookSpeed: number;
 }
 
 export const DEFAULT_SETTINGS: GameSettings = {
@@ -36,6 +46,8 @@ export const DEFAULT_SETTINGS: GameSettings = {
   damageNumbers: true,
   enemyHealthBars: true,
   quality: 'medium',
+  view: 'top-down',
+  lookSpeed: LOOK_SPEED.default,
 };
 
 export interface GameSessionOptions {
@@ -53,6 +65,11 @@ export interface GameSessionOptions {
    * player with the whole keyboard and the first gamepad.
    */
   readonly local?: readonly ControlScheme[];
+  /**
+   * The run may be drawn in first person when the `view` setting asks for it: one player at the screen, on a device
+   * whose main pointer is not touch (spec: first-person-view / choosing the view).
+   */
+  readonly firstPerson?: boolean;
 }
 
 /**
@@ -152,6 +169,8 @@ export interface DebugSnapshot {
   readonly musicTier?: number;
   /** The canvas and the camera drawing it, in CSS pixels: they must match (spec: phone-play / the phone screen). */
   readonly view?: { readonly canvas: readonly number[]; readonly camera: readonly number[] };
+  /** Whether the run is drawn in first person and the view's yaw (radians; 0 east, −π/2 north; D24). */
+  readonly firstPerson?: { readonly active: boolean; readonly yaw: number };
   /** Where the merchant stands while it is in the realm (spec: merchant). */
   readonly merchant?: { readonly x: number; readonly y: number };
   /** Players still in the run (not left). */

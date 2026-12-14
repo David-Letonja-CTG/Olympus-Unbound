@@ -5,7 +5,10 @@ import {
   GameSettings,
   GRAPHICS_QUALITIES,
   GraphicsQuality,
+  LOOK_SPEED,
   Modifier,
+  VIEW_MODES,
+  ViewMode,
 } from '../../../engine';
 import {
   DailyState,
@@ -27,7 +30,7 @@ import {
 /** Current save format version (D8). Bump it and add a migration when the shape changes. */
 export type { Crown };
 
-export const SAVE_VERSION = 12;
+export const SAVE_VERSION = 13;
 /** Longest player name (spec: meta-progression / save format version 9; rooms use the same limit). */
 export const MAX_PLAYER_NAME = 16;
 /** How many processed run IDs are remembered to keep rewards idempotent. */
@@ -152,6 +155,8 @@ const MIGRATIONS: Record<number, (save: Raw) => Raw> = {
   10: (save) => ({ ...save, version: 11 }),
   // v12 keeps each god's skin and crown (spec: meta-progression / save format version 12): default skins, no crowns.
   11: (save) => ({ ...save, version: 12 }),
+  // v13 remembers the view and the look speed (spec: meta-progression / save format version 13): top-down, default.
+  12: (save) => ({ ...save, version: 13 }),
 };
 
 /**
@@ -199,6 +204,8 @@ export function parseSave(
   const volume = settings['sfxVolume'];
   const music = settings['musicVolume'];
   const quality = settings['quality'];
+  const view = settings['view'];
+  const lookSpeed = settings['lookSpeed'];
 
   return {
     version: SAVE_VERSION,
@@ -231,6 +238,11 @@ export function parseSave(
       quality: GRAPHICS_QUALITIES.includes(quality as GraphicsQuality)
         ? (quality as GraphicsQuality)
         : defaultQuality,
+      view: VIEW_MODES.includes(view as ViewMode) ? (view as ViewMode) : DEFAULT_SETTINGS.view,
+      lookSpeed:
+        typeof lookSpeed === 'number' && lookSpeed >= LOOK_SPEED.min && lookSpeed <= LOOK_SPEED.max
+          ? lookSpeed
+          : DEFAULT_SETTINGS.lookSpeed,
     },
     processedRunIds: Array.isArray(save['processedRunIds'])
       ? save['processedRunIds']

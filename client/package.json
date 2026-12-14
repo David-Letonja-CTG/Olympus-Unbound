@@ -27,6 +27,7 @@
     "@angular/service-worker": "^22.2.2",
     "phaser": "^4.2.1",
     "rxjs": "~7.8.0",
+    "three": "^0.187.0",
     "tslib": "^2.3.0"
   },
   "devDependencies": {
@@ -35,6 +36,7 @@
     "@angular/compiler-cli": "^22.2.0",
     "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.64.0",
+    "@types/three": "^0.187.0",
     "angular-eslint": "^22.5.0",
     "eslint": "^10.12.0",
     "jsdom": "^30.1.2",

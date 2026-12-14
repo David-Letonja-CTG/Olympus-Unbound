@@ -1,0 +1,257 @@
+import { minimapMarks, minimapScale, paintMinimapBase, SEAT_COLORS } from '../../art/minimap';
+import { ArenaData } from '../../maps/generate-arena';
+import { WorldFrame } from '../../sim/world-frame';
+import { markerPosition, ThreatMarker } from './threat-markers';
+
+/** The minimap's size, margin and place: the top-down minimap's (minimap.ts), so the HUD's plaques fit around it. */
+const MAP_SIZE = 172;
+const MAP_MARGIN = 16;
+const MAP_TOP = 12;
+const MAP_RESOLUTION = 2;
+/** Markers keep this far from the screen's edges (CSS px). */
+const INSET = 34;
+const css = (color: number, alpha = 1) =>
+  `rgba(${(color >> 16) & 0xff},${(color >> 8) & 0xff},${color & 0xff},${alpha})`;
+
+export interface OverlayFrame {
+  readonly world: WorldFrame;
+  readonly localId: number;
+  /** The god's position and the view's direction and half field of view (world radians). */
+  readonly x: number;
+  readonly y: number;
+  readonly yaw: number;
+  readonly halfFov: number;
+  readonly markers: readonly ThreatMarker[];
+  /** Ask the player to click into the view to look around. */
+  readonly hint: boolean;
+  readonly time: number;
+}
+
+/**
+ * What the first-person view draws flat over the 3D picture (spec: first-person-view / threat awareness): the
+ * crosshair, threat markers on the screen's edges, the minimap with the view's direction, and the click hint.
+ */
+export class Overlay {
+  readonly canvas: HTMLCanvasElement;
+  private readonly g: CanvasRenderingContext2D;
+  private readonly map: HTMLCanvasElement;
+  private readonly k: number;
+  private readonly ox: number;
+  private readonly oy: number;
+  private width = 0;
+  private height = 0;
+
+  constructor(arena: ArenaData, ground: HTMLCanvasElement) {
+    this.canvas = document.createElement('canvas');
+    this.canvas.style.cssText =
+      'position:absolute;inset:0;width:100%;height:100%;pointer-events:none';
+    this.g = this.canvas.getContext('2d') as CanvasRenderingContext2D;
+    this.map = document.createElement('canvas');
+    this.map.width = this.map.height = MAP_SIZE * MAP_RESOLUTION;
+    const m = this.map.getContext('2d');
+    if (m) paintMinimapBase(m, MAP_SIZE * MAP_RESOLUTION, arena, ground);
+    ({ k: this.k, ox: this.ox, oy: this.oy } = minimapScale(arena, MAP_SIZE));
+  }
+
+  resize(width: number, height: number, ratio: number): void {
+    this.width = width;
+    this.height = height;
+    this.canvas.width = Math.round(width * ratio);
+    this.canvas.height = Math.round(height * ratio);
+    this.g.setTransform(ratio, 0, 0, ratio, 0, 0);
+  }
+
+  draw(f: OverlayFrame): void {
+    const g = this.g;
+    g.clearRect(0, 0, this.width, this.height);
+    this.crosshair();
+    for (const m of f.markers) this.marker(m, f.time);
+    this.minimap(f);
+    if (f.hint) this.hint();
+  }
+
+  private crosshair(): void {
+    const g = this.g;
+    const x = this.width / 2;
+    const y = this.height / 2;
+    g.strokeStyle = 'rgba(0,0,0,0.55)';
+    g.lineWidth = 3;
+    g.beginPath();
+    g.arc(x, y, 7, 0, Math.PI * 2);
+    g.stroke();
+    g.strokeStyle = 'rgba(255,226,160,0.85)';
+    g.lineWidth = 1.5;
+    g.beginPath();
+    g.arc(x, y, 7, 0, Math.PI * 2);
+    g.stroke();
+    g.fillStyle = 'rgba(255,226,160,0.9)';
+    g.fillRect(x - 1, y - 1, 2, 2);
+  }
+
+  /** A chevron on the edge, pointing out toward the threat. */
+  private marker(m: ThreatMarker, time: number): void {
+    const g = this.g;
+    const at = markerPosition(m.angle, this.width, this.height, INSET);
+    const size = m.kind === 'boss' ? 16 : m.kind === 'missile' ? 12 : 9 + 6 * m.strength;
+    const pulse = m.kind === 'missile' ? 0.75 + 0.25 * Math.sin(time / 60) : 1;
+    const color = m.kind === 'boss' ? 0xffc94a : m.kind === 'missile' ? 0xff8a3a : 0xff3b24;
+    const alpha = m.kind === 'monster' ? 0.35 + 0.6 * m.strength : 0.95 * pulse;
+    g.save();
+    g.translate(at.x, at.y);
+    // The marker's own direction on screen: up is ahead, so a marker at angle a points that way.
+    g.rotate(m.angle);
+    g.beginPath();
+    g.moveTo(0, -size);
+    g.lineTo(size * 0.8, size * 0.4);
+    g.lineTo(0, 0);
+    g.lineTo(-size * 0.8, size * 0.4);
+    g.closePath();
+    g.fillStyle = css(color, alpha);
+    g.strokeStyle = `rgba(0,0,0,${0.6 * alpha})`;
+    g.lineWidth = 2;
+    g.stroke();
+    g.fill();
+    g.restore();
+  }
+
+  /** The top-down minimap's picture and marks, with a cone for the view (spec: first-person-view / FP-20). */
+  private minimap(f: OverlayFrame): void {
+    const g = this.g;
+    const fit = Math.min(
+      Math.max(0.7, Math.min(1, this.width / 1280)),
+      Math.max(0.5, this.height / 700),
+    );
+    const size = MAP_SIZE * fit;
+    const left = this.width - MAP_MARGIN - size;
+    const top = MAP_TOP;
+    g.save();
+    g.translate(left, top);
+    g.scale(fit, fit);
+    g.fillStyle = 'rgba(0,0,0,0.55)';
+    g.fillRect(-5, -5, MAP_SIZE + 10, MAP_SIZE + 10);
+    g.strokeStyle = '#6b5a3a';
+    g.lineWidth = 2;
+    g.strokeRect(-4, -4, MAP_SIZE + 8, MAP_SIZE + 8);
+    g.strokeStyle = 'rgba(201,165,90,0.8)';
+    g.lineWidth = 1;
+    g.strokeRect(-1, -1, MAP_SIZE + 2, MAP_SIZE + 2);
+    g.drawImage(this.map, 0, 0, MAP_SIZE, MAP_SIZE);
+    g.beginPath();
+    g.rect(0, 0, MAP_SIZE, MAP_SIZE);
+    g.clip();
+    const at = (x: number, y: number): [number, number] => [
+      this.ox + x * this.k,
+      this.oy + y * this.k,
+    ];
+
+    // The view's cone, as far as the draw distance reaches on the map.
+    const [cx, cy] = at(f.x, f.y);
+    const reach = 900 * this.k;
+    g.fillStyle = 'rgba(255,240,200,0.16)';
+    g.beginPath();
+    g.moveTo(cx, cy);
+    g.arc(cx, cy, reach, f.yaw - f.halfFov, f.yaw + f.halfFov);
+    g.closePath();
+    g.fill();
+
+    for (const m of minimapMarks(f.world, f.localId)) {
+      const [x, y] = at(m.x, m.y);
+      const seat = css(SEAT_COLORS[(m.seat ?? 0) % SEAT_COLORS.length]);
+      switch (m.kind) {
+        case 'enemy':
+          g.fillStyle = '#ff5a40';
+          g.fillRect(x - 1.25, y - 1.25, 2.5, 2.5);
+          break;
+        case 'elite':
+          this.dot(x, y, 3, '#ffcc33');
+          break;
+        case 'gate':
+          this.ring(x, y, 5, '#9fdcff', 2);
+          break;
+        case 'merchant':
+          g.fillStyle = '#ffc870';
+          g.beginPath();
+          g.moveTo(x, y - 5);
+          g.lineTo(x + 4, y);
+          g.lineTo(x, y + 5);
+          g.lineTo(x - 4, y);
+          g.closePath();
+          g.fill();
+          break;
+        case 'omen':
+          this.ring(x, y, 4.5, '#b07cff', 2);
+          this.dot(x, y, 2, '#b07cff');
+          break;
+        case 'shrine':
+          this.ring(x, y, 4.5, '#fff0c0', 2);
+          break;
+        case 'boss':
+          this.dot(x, y, 5, '#ff3b1f');
+          this.ring(x, y, 5, '#ffffff', 1.5);
+          break;
+        case 'fallen':
+          this.ring(x, y, 3.5, seat, 1.5);
+          break;
+        case 'player':
+          this.dot(x, y, 3.5, seat);
+          this.ring(x, y, 3.5, 'rgba(0,0,0,0.8)', 1);
+          break;
+        case 'self': {
+          // An arrowhead along the view's direction.
+          g.save();
+          g.translate(x, y);
+          g.rotate(f.yaw);
+          g.beginPath();
+          g.moveTo(7, 0);
+          g.lineTo(-4.5, 4.5);
+          g.lineTo(-2, 0);
+          g.lineTo(-4.5, -4.5);
+          g.closePath();
+          g.fillStyle = seat;
+          g.fill();
+          g.strokeStyle = '#ffffff';
+          g.lineWidth = 1.2;
+          g.stroke();
+          g.restore();
+          break;
+        }
+      }
+    }
+    g.restore();
+  }
+
+  private dot(x: number, y: number, r: number, color: string): void {
+    const g = this.g;
+    g.fillStyle = color;
+    g.beginPath();
+    g.arc(x, y, r, 0, Math.PI * 2);
+    g.fill();
+  }
+
+  private ring(x: number, y: number, r: number, color: string, width: number): void {
+    const g = this.g;
+    g.strokeStyle = color;
+    g.lineWidth = width;
+    g.beginPath();
+    g.arc(x, y, r, 0, Math.PI * 2);
+    g.stroke();
+  }
+
+  private hint(): void {
+    const g = this.g;
+    const text = 'Click to look around';
+    g.font = '600 17px Cinzel, Georgia, serif';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    const x = this.width / 2;
+    const y = this.height * 0.62;
+    const w = g.measureText(text).width + 36;
+    g.fillStyle = 'rgba(10,8,6,0.72)';
+    g.fillRect(x - w / 2, y - 18, w, 36);
+    g.strokeStyle = 'rgba(201,165,90,0.8)';
+    g.lineWidth = 1;
+    g.strokeRect(x - w / 2 + 0.5, y - 17.5, w - 1, 35);
+    g.fillStyle = '#f1d9a0';
+    g.fillText(text, x, y + 1);
+  }
+}

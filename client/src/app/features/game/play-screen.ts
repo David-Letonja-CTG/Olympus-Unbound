@@ -613,6 +613,8 @@ export class PlayScreen {
         debug,
         room: this.room?.seat,
         local: this.controls,
+        // One player at a screen with a keyboard or a gamepad (spec: first-person-view / choosing the view).
+        firstPerson: !this.touch() && (this.local?.length ?? 1) <= 1,
       });
       if (this.destroyed) {
         session.destroy();

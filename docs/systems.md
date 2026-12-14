@@ -257,6 +257,8 @@ To change the save format: bump `SAVE_VERSION`, add `MIGRATIONS[oldVersion]`, ex
 
 **v12** (spec: meta-progression / save format version 12) adds `skins` (god → skin id, only a god's own known skins are kept) and `crowns` (god → `laurel` | `gold`); v11 → v12 adds them empty. `applyRunResult` crowns the run's god once per run ID from `RunResult.bossesDefeated`: `gold` when Kronos fell, else `laurel` for any boss, and a gold crown is never lowered.
 
+**v13** (spec: meta-progression / save format version 13) adds `settings.view` (`top-down` | `first-person`) and `settings.lookSpeed` (0.25–2); v12 → v13 keeps everything, and missing or invalid values load as Top-down and 1.
+
 **v6** adds `settings.musicVolume` (default 0.5). **v5** adds `highScores.allies` and `bots` in score entries and run records (0 for older ones). **v4** (spec: meta-progression / save format version 4) adds `history` (last 100 `RunRecord`s), `highScores { solo, coop }` (10 each, best first), `achievements` (id → ISO date), `achievementProgress` (added-up goals), `achievementGods` (every-god goals) and `daily { date, progress, done }`; v3 → v4 adds them empty. Records are validated entry by entry (`save-records.ts`).
 
 ## Glory — `client/src/app/core/save/glory.ts`

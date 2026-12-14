@@ -38,6 +38,20 @@ The game as the player experiences it. Numbers live in `client/src/content/` and
 
 The game pauses by itself when the window loses focus or the tab is hidden (not in a room's run).
 
+**First person.** Settings (or the pause menu) → **View: First person** shows the run through your god's eyes, and it can be switched at any moment, also mid-run. It is offered with a keyboard or gamepad, for one player at a screen (not on touch devices or in local co-op; in a room, everyone chooses their own view).
+
+| Action | Keyboard and mouse | Gamepad |
+|---|---|---|
+| Move forward / back | W / S (or ↑ / ↓) | left stick |
+| Step sideways | A / D | left stick |
+| Turn | the mouse, once you click into the game; or ← / → | right stick |
+
+- **Weapons still aim themselves,** at foes all around you, also behind.
+- **Red markers** at the screen's edges show monsters close behind or beside you; orange ones show missiles flying at you, and a gold one points to the boss.
+- **The minimap** shows which way you look.
+- **Look speed** sets how fast the mouse turns.
+- **Esc** lets go of the mouse and pauses. Menus (level-up, the shop) free the mouse too; click into the game to look around again.
+
 **Stamina** is the orb of golden ichor at the right end of the frieze (on a shared screen, the gold ring around your orb of blood). Sprinting drains it while you run; a dash costs about a third of it and carries you some 150 units in the blink of an eye, through any attack. It refills once you stop spending it for a moment; running on with Shift held while spent keeps it empty, so let go to catch your breath. The small pip beside it shows when a dash is ready; the dashed line across the orb shows how much a dash costs.
 
 **On a phone** the game is played sideways. Held upright, a run asks you to turn the phone and waits, paused. Starting a run asks for fullscreen where the browser allows it (not on iPhone Safari).

@@ -21,7 +21,7 @@ Read the relevant doc before working on a feature.
    - Everything but co-op and the world boards works without the server.
 2. **Layer boundaries** (D2, D3) — lint-enforced:
    - Angular (`client/src/app`) imports the engine **only** via `client/src/engine/index.ts`, never Phaser.
-   - Only `client/src/engine/phaser/` imports Phaser. The simulation (`engine/*` except `phaser/`, `audio/`) imports no Angular, RxJS, Phaser or app code.
+   - Only `client/src/engine/phaser/` imports Phaser, and only `client/src/engine/phaser/first-person/` imports Three.js (D24). The simulation (`engine/*` except `phaser/`, `audio/`) imports no Angular, RxJS, Phaser or app code.
    - The engine never imports `client/src/content/`; content arrives through `createGameSession`. Content imports only engine types.
    - Only `PlayScreen` holds a `GameSession`. No Angular component per enemy/projectile/pickup; no per-frame Angular updates (HUD ≤ 10 Hz).
 3. **Gameplay truth lives in the simulation.** Phaser objects mirror state; rules (damage, spawning, leveling, bosses, run phases) never live in scenes or views.

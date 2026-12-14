@@ -5,6 +5,8 @@ export {
   createGameSession,
   DEFAULT_SETTINGS,
   GRAPHICS_QUALITIES,
+  LOOK_SPEED,
+  VIEW_MODES,
 } from './session';
 export type {
   ControlScheme,
@@ -22,6 +24,7 @@ export type {
   RoomSeat,
   UiInput,
   Unsubscribe,
+  ViewMode,
 } from './session';
 export { ContentIndex, validateContent } from './data/content-index';
 export { skinnedSprite } from './sim/look';

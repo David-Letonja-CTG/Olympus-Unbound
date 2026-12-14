@@ -132,8 +132,19 @@ interface FeatureView {
   readonly light?: StaticLight;
 }
 
+/**
+ * A figure of the arena that does not move on its own (an obstacle, decoration, prop or feature) or a baked floor:
+ * the first-person view draws it upright, or flat on the ground, as this view shows it now (D24).
+ */
+export interface StaticSprite {
+  readonly object: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite;
+  readonly flat: boolean;
+}
+
 /** Draws the arena and keeps one sprite per simulation entity in sync with its (interpolated) position. */
 export class WorldView {
+  /** The arena's static figures and floors, for the first-person view. */
+  readonly statics: StaticSprite[] = [];
   private readonly pools: Record<
     | 'player'
     | 'ring'
@@ -486,6 +497,22 @@ export class WorldView {
   }
 
   sync(state: WorldFrame, alpha: number, time: number, lights: LightMap): void {
+    this.syncStatic(state, time);
+    // Movement per step, whatever the gap between the previous and current positions (a guest's snapshots, D16).
+    const perStep = STEP / state.span;
+    const flash = Phaser.TintModes.FILL;
+    const multiply = Phaser.TintModes.MULTIPLY;
+    const p = this.pools;
+    for (const pool of Object.values(p)) pool.begin();
+    this.syncEntities(state, alpha, time, lights, perStep, flash, multiply);
+    for (const pool of Object.values(p)) pool.end();
+  }
+
+  /**
+   * The arena's own changes: broken props, sprung features, swaying trees, crusher slabs. Also run while the first
+   * person view draws, which reads the same sprites (`statics`).
+   */
+  syncStatic(state: WorldFrame, time: number): void {
     if (state.brokenProps !== this.shownBroken) {
       this.shownBroken = state.brokenProps;
       for (let i = 0; i < this.props.length; i++)
@@ -502,13 +529,18 @@ export class WorldView {
       this.walk.prune(time);
       this.walkPruned = time;
     }
-    // Movement per step, whatever the gap between the previous and current positions (a guest's snapshots, D16).
-    const perStep = STEP / state.span;
-    const flash = Phaser.TintModes.FILL;
-    const multiply = Phaser.TintModes.MULTIPLY;
-    const p = this.pools;
-    for (const pool of Object.values(p)) pool.begin();
+  }
 
+  private syncEntities(
+    state: WorldFrame,
+    alpha: number,
+    time: number,
+    lights: LightMap,
+    perStep: number,
+    flash: Phaser.TintModes,
+    multiply: Phaser.TintModes,
+  ): void {
+    const p = this.pools;
     for (const pl of state.players) {
       if (!pl.alive) {
         // A fallen ally's spirit waits where they fell (spec: co-op / reviving allies); Effects draws its ring.
@@ -758,8 +790,6 @@ export class WorldView {
       const flicker = 0.9 + Math.sin(time / 130) * 0.06 + Math.sin(time / 47) * 0.04;
       lights.add(m.x, m.y, 240 * flicker, 0xffc870, 0.95, 8);
     }
-
-    for (const pool of Object.values(p)) pool.end();
   }
 
   private sprite(id: string, x: number, y: number, depth: number): Phaser.GameObjects.Sprite {
@@ -783,6 +813,7 @@ export class WorldView {
       const seed = f.id * 2.11;
       if (rule.type === 'vent' || rule.type === 'spring') {
         const main = this.sprite(rule.visual.sprite, f.x, f.y, DEPTH.decoration + 2);
+        this.statics.push({ object: main, flat: false });
         const light = rule.light && { x: f.x, y: f.y + 10, light: rule.light, seed };
         if (light) this.staticLights.push(light);
         this.features.push({ feature: f, rule, main, light });
@@ -794,14 +825,22 @@ export class WorldView {
         const mx = f.x + Math.cos(f.angle) * rule.length * 0.5;
         const my = f.y + Math.sin(f.angle) * rule.length * 0.5;
         const shaft = this.sprite(rule.shaft, mx, my, my).setRotation(f.angle).setVisible(false);
+        // A fallen column lies on the ground in first person.
+        this.statics.push({ object: shaft, flat: true });
         this.features.push({ feature: f, rule, main, shaft });
       } else if (rule.type === 'crusher') {
         this.crusherHalf = crusherReach(arena);
         const slab = (flip: boolean) =>
           this.sprite(rule.visual.sprite, f.x, f.y, f.y).setRotation(f.angle).setFlipX(flip);
-        this.features.push({ feature: f, rule, slabs: [slab(false), slab(true)] });
+        const slabs: [Phaser.GameObjects.Sprite, Phaser.GameObjects.Sprite] = [
+          slab(false),
+          slab(true),
+        ];
+        for (const s of slabs) this.statics.push({ object: s, flat: false });
+        this.features.push({ feature: f, rule, slabs });
       } else {
         const main = this.sprite(rule.visual.sprite, f.x, f.y, f.y + 6);
+        this.statics.push({ object: main, flat: false });
         const light: StaticLight = { x: f.x, y: f.y, light: rule.light, seed, on: false };
         this.staticLights.push(light);
         this.features.push({ feature: f, rule, main, light });
@@ -895,10 +934,11 @@ export class WorldView {
     paint(g);
     g.generateTexture(key, Math.ceil(width), Math.ceil(height));
     g.destroy();
-    scene.add
+    const image = scene.add
       .image(x, y, key)
       .setOrigin(0)
       .setDepth(DEPTH.ground + 1000);
+    this.statics.push({ object: image, flat: true });
   }
 
   private drawArena(arena: ArenaData, config: MapGenConfig, ground: HTMLCanvasElement): void {
@@ -1029,6 +1069,7 @@ export class WorldView {
         .setDepth(DEPTH.decoration)
         .setAlpha(0.9);
       sprite.setOrigin(r.originX, r.originY).setScale(r.scale);
+      this.statics.push({ object: sprite, flat: false });
       const sway = kinds.get(d.kind)?.sway;
       if (sway) this.swaying.push({ sprite, amp: sway, seed: d.x * 0.013 + d.y * 0.007 });
     }
@@ -1041,6 +1082,7 @@ export class WorldView {
         .setOrigin(r.originX, r.originY)
         .setScale(r.scale)
         .setDepth(o.y + o.radius * 0.4);
+      this.statics.push({ object: obstacleSprites[o.id], flat: false });
       if (kind?.sway)
         this.swaying.push({ sprite: obstacleSprites[o.id], amp: kind.sway, seed: o.id * 0.77 });
       if (kind?.light)
@@ -1049,13 +1091,13 @@ export class WorldView {
     const propKinds = new Map((config.props?.kinds ?? []).map((k) => [k.id, k]));
     for (const p of arena.props) {
       const r = this.resolver.resolve(propKinds.get(p.kind)?.visual.sprite ?? p.kind);
-      this.props.push(
-        scene.add
-          .sprite(p.x, p.y, r.texture, r.frame)
-          .setOrigin(r.originX, r.originY)
-          .setScale(r.scale)
-          .setDepth(p.y + p.radius * 0.4),
-      );
+      const prop = scene.add
+        .sprite(p.x, p.y, r.texture, r.frame)
+        .setOrigin(r.originX, r.originY)
+        .setScale(r.scale)
+        .setDepth(p.y + p.radius * 0.4);
+      this.props.push(prop);
+      this.statics.push({ object: prop, flat: false });
     }
     this.drawFeatures(arena, config, obstacleSprites);
     // The boss arena: a ritual circle of dried blood on the plaza.

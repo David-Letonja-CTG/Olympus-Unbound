@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { CONTENT } from '../../../content';
-import { RunResult } from '../../../engine';
+import { DEFAULT_SETTINGS, RunResult } from '../../../engine';
 import { isSoftwareRenderer } from '../graphics-quality';
 import { Progression } from '../progression';
 import { applyRunResult } from './rewards';
@@ -389,7 +389,7 @@ describe('save format v11 (spec: meta-progression / save format version 11)', ()
 describe('save format v12 (spec: meta-progression / save format version 12)', () => {
   it('migrates a version 11 save with default skins and no crowns', () => {
     const save = parseSave(JSON.stringify({ version: 11, gold: 70 }), CONTENT);
-    expect(save.version).toBe(12);
+    expect(save.version).toBe(SAVE_VERSION);
     expect(save.skins).toEqual({});
     expect(save.crowns).toEqual({});
     expect(save.gold).toBe(70);
@@ -419,6 +419,35 @@ describe('save format v12 (spec: meta-progression / save format version 12)', ()
     const third = applyRunResult(second.save, { ...cyclops, runId: 'c' }, CONTENT, new Date());
     expect(third.save.crowns['poseidon']).toBe('gold');
     expect(third.save.crowns['athena']).toBeUndefined();
+  });
+});
+
+describe('save format v13 (spec: meta-progression / save format version 13)', () => {
+  it('migrates a version 12 save to the top-down view and the default look speed', () => {
+    const save = parseSave(
+      JSON.stringify({ version: 12, gold: 40, settings: { screenShake: false } }),
+      CONTENT,
+    );
+    expect(save.version).toBe(13);
+    expect(save.gold).toBe(40);
+    expect(save.settings.screenShake).toBe(false);
+    expect(save.settings.view).toBe('top-down');
+    expect(save.settings.lookSpeed).toBe(DEFAULT_SETTINGS.lookSpeed);
+  });
+
+  it('keeps a valid view and look speed, and replaces broken ones by their defaults', () => {
+    const kept = parseSave(
+      JSON.stringify({ version: 13, settings: { view: 'first-person', lookSpeed: 1.5 } }),
+      CONTENT,
+    );
+    expect(kept.settings.view).toBe('first-person');
+    expect(kept.settings.lookSpeed).toBe(1.5);
+    const broken = parseSave(
+      JSON.stringify({ version: 13, settings: { view: 'isometric', lookSpeed: 9 } }),
+      CONTENT,
+    );
+    expect(broken.settings.view).toBe('top-down');
+    expect(broken.settings.lookSpeed).toBe(DEFAULT_SETTINGS.lookSpeed);
   });
 });
 
