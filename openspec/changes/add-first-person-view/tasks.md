@@ -18,6 +18,7 @@
 - [x] 2.3 Damage numbers and enemy health bars over figures; hurt flash; screen shake
 - [x] 2.4 Sounds panned by the view's direction
 - [x] 2.5 Tests, `npm run check`, `npm run e2e`; playtest
+- [x] 2.6 The horizon: a sky with glow, stars, moon, clouds and lightning; distant mountains, cavern walls and ruins per realm
 
 ## 3. Quality, performance and documentation (PR 3)
 

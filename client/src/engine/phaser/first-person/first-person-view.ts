@@ -15,6 +15,7 @@ import { StaticSprite } from '../world-view';
 import { Billboards, FOG_GLSL, QuadFrame, QuadOptions, viewUniforms } from './billboards';
 import { CombatEffects } from './combat-effects';
 import { Decals } from './decals';
+import { Horizon, HorizonOptions } from './horizon';
 import { PointLights } from './lights';
 import { MouseLook } from './mouse-look';
 import { Overlay, ScreenBar, ScreenLabel } from './overlay';
@@ -87,6 +88,8 @@ export interface FirstPersonOptions {
   /** The realm's ambient light (multiply) and the colour of the void. */
   readonly ambient: number;
   readonly background: number;
+  /** The realm's sky and skyline (spec: first-person-view / the horizon). */
+  readonly horizon: Omit<HorizonOptions, 'ambient' | 'background'>;
   readonly look: LookState;
   readonly tokenSprite?: string;
   /** The player let go of the mouse while it was held (Escape): a solo run pauses. */
@@ -172,6 +175,7 @@ export class FirstPersonView {
   private readonly quads = new WeakMap<Phaser.Textures.Frame, QuadFrame>();
   private readonly walk = new WalkHold();
   private readonly ambient: THREE.Color;
+  private readonly horizon: Horizon;
   private quality = QUALITY.medium;
   private active = false;
   private width = 0;
@@ -197,10 +201,12 @@ export class FirstPersonView {
 
     this.camera = new THREE.PerspectiveCamera(FOV, 16 / 9, 4, 4000);
     this.ambient = rgb(o.ambient);
-    // The horizon: the realm's night light, dimmed, over the colour of its void.
-    const sky = rgb(o.ambient).multiplyScalar(0.4).add(rgb(o.background).multiplyScalar(0.5));
+    this.horizon = new Horizon({ ...o.horizon, ambient: o.ambient, background: o.background });
+    this.scene3.add(this.horizon.group);
+    // The world's far darkness fades into the haze at the foot of the sky.
+    const sky = this.horizon.haze;
     this.uniforms.uSky.value.copy(sky);
-    // The background is drawn in the output colour space: give it the same raw colour as the fog.
+    // Under the sky dome nothing shows of the background; it is the haze, in the output colour space, all the same.
     this.scene3.background = new THREE.Color().setRGB(sky.r, sky.g, sky.b, THREE.SRGBColorSpace);
     // Higher anisotropy turned the mipmapped ground black on some GPUs; 4 is sharp enough at eye level.
     const anisotropy = Math.min(4, this.renderer.capabilities.getMaxAnisotropy());
@@ -311,12 +317,17 @@ export class FirstPersonView {
     );
     this.camera.far = this.quality.far * 1.2;
     this.camera.updateProjectionMatrix();
+    const lightning = this.horizon.update(this.camera.position, time, f.step);
     // Billboards turn to the camera's right; the view's right of east is south (+z).
     this.uniforms.uRight.value.set(-dirY, 0, dirX);
     // An eclipse darkens the realm further, falling and lifting over about a second (spec: first-person-view).
     this.darkness += (world.darkness - this.darkness) * Math.min(1, (f.delta / 1000) * 1.5);
     const dim = 1 - 0.6 * this.darkness;
-    this.uniforms.uAmbient.value.copy(this.ambient).multiplyScalar(dim);
+    // Lightning in the sky lights the world for a moment.
+    this.uniforms.uAmbient.value
+      .copy(this.ambient)
+      .multiplyScalar(dim)
+      .addScalar(0.35 * lightning);
     this.uniforms.uFog.value.set(this.quality.fogStart, this.quality.far);
 
     const view: View = { x: eyeX, y: eyeY, dirX, dirY, far: this.quality.far };
@@ -1064,6 +1075,7 @@ export class FirstPersonView {
     this.decals.dispose();
     this.marks.dispose();
     this.fx.dispose();
+    this.horizon.dispose();
     this.ground.geometry.dispose();
     this.ground.material.uniforms['map'].value.dispose();
     this.ground.material.dispose();

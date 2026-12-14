@@ -270,6 +270,14 @@ export class ArenaScene extends Phaser.Scene {
       statics: this.view.statics,
       ambient: realm.atmosphere.ambient,
       background: this.host.backgroundColor,
+      horizon: {
+        seed: realm.id,
+        fog: realm.atmosphere.fog,
+        glow: realm.atmosphere.particles,
+        sky: realm.atmosphere.moon ?? true,
+        clouds: realm.atmosphere.ambience?.clouds ?? 0,
+        lightning: realm.atmosphere.ambience?.lightning,
+      },
       look: this.host.look,
       tokenSprite: event?.currency.sprite,
       // Letting go of the mouse pauses a solo run, like Escape in the top-down view (spec: FP-14).

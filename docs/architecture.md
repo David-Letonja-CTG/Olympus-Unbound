@@ -208,6 +208,7 @@ ground image + grain → marble plazas → cliff shadow → decorations → shad
   Screen shake turns the camera a little instead of moving Phaser's.
 - **Lights:** `PointLights` takes the same `add` calls as the top-down `LightMap` (both are a `LightSink`): the arena's lights through `WorldView.addArenaLights`, plus figures, missiles and effects. The strongest near the eye, up to the quality's budget (4, 8 or 16), go to the shaders as uniforms.
 - **Sound:** in first person the listener carries the view's `yaw`, so `placement` pans by left and right of where the god looks.
+- **Horizon:** `Horizon` draws a sky dome and three layers of skyline (mountains, or cavern walls where the realm has `moon: false`, with ruins), centred on the eye and drawn first without depth. Its colours come from the realm's atmosphere (ambient, fog, particles, background), and its shapes are seeded by the realm's id. Clouds and lightning follow the realm's ambience. Its `haze` is the colour the world's far darkness fades into, so the ground meets the skyline without a seam.
 - **Darkness:** the shaders darken by distance toward the realm's ambient colour, then fade into the sky at the draw distance. Point lights add to the light, and a lit place shows through the far darkness. Monsters and pickups keep a minimum brightness. Enemy missiles and warnings ignore it (D13). An eclipse dims the ambient colour, eased like the light map's.
 
 ## Loading a run
