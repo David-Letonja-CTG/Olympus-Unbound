@@ -6,16 +6,25 @@ import * as THREE from 'three';
  * A flat quad lies on the ground instead, turned by its rotation (fallen columns, floors).
  *
  * The opaque batches test alpha and write depth (no sorting); the glow batches add light, write no depth and ignore
- * fog (readability, D13). Batches are refilled every frame: `begin()`, `push(...)`, `end()`.
+ * fog (readability, D13); the soft batches blend smoke and dust over them. Batches are refilled every frame: `begin()`, `push(...)`, `end()`.
  */
 
-/** Shared uniforms of every first-person material: the camera's right, the realm's darkness and the fog. */
+/** The most point lights a first-person frame lights the world with (High; Low and Medium use fewer). */
+export const MAX_LIGHTS = 16;
+
+/**
+ * Shared uniforms of every first-person material: the camera's right, the realm's darkness, the fog and the frame's
+ * point lights (x, y on the ground, radius, intensity; colour).
+ */
 export interface ViewUniforms {
   readonly uRight: { value: THREE.Vector3 };
   readonly uAmbient: { value: THREE.Color };
   readonly uSky: { value: THREE.Color };
   /** Fog start, fog end (world px). */
   readonly uFog: { value: THREE.Vector2 };
+  readonly uLights: { value: THREE.Vector4[] };
+  readonly uLightColors: { value: THREE.Vector3[] };
+  readonly uLightCount: { value: number };
 }
 
 export function viewUniforms(): ViewUniforms {
@@ -24,23 +33,41 @@ export function viewUniforms(): ViewUniforms {
     uAmbient: { value: new THREE.Color(0.5, 0.5, 0.6) },
     uSky: { value: new THREE.Color(0.05, 0.05, 0.08) },
     uFog: { value: new THREE.Vector2(150, 1000) },
+    uLights: { value: Array.from({ length: MAX_LIGHTS }, () => new THREE.Vector4()) },
+    uLightColors: { value: Array.from({ length: MAX_LIGHTS }, () => new THREE.Vector3()) },
+    uLightCount: { value: 0 },
   };
 }
 
 /**
  * The darkness with distance, shared by billboards and the ground: colour multiplied toward the realm's ambient light
- * as it leaves the god's light, then faded into the sky at the draw distance. `readable` holds monsters and pickups
- * at a minimum brightness (spec: first-person-view / readability).
+ * as it leaves the god's light, then faded into the sky at the draw distance. Point lights add to the light as the
+ * top-down light map's stamps do (braziers, fire, strikes), and a lit place shows through the far darkness.
+ * `readable` holds monsters and pickups at a minimum brightness (spec: first-person-view / readability).
  */
 export const FOG_GLSL = /* glsl */ `
+#define MAX_LIGHTS ${MAX_LIGHTS}
 uniform vec3 uAmbient;
 uniform vec3 uSky;
 uniform vec2 uFog;
-vec3 darken(vec3 c, float dist, float readable) {
+uniform vec4 uLights[MAX_LIGHTS];
+uniform vec3 uLightColors[MAX_LIGHTS];
+uniform int uLightCount;
+vec3 darken(vec3 c, vec2 ground, float readable) {
+  float dist = distance(ground, cameraPosition.xz);
   float f = smoothstep(uFog.x, uFog.y, dist);
   f = mix(f, min(f, 0.5), readable);
-  c *= mix(vec3(1.0), uAmbient, f);
+  vec3 lit = vec3(0.0);
+  for (int i = 0; i < MAX_LIGHTS; i++) {
+    if (i >= uLightCount) break;
+    vec4 l = uLights[i];
+    float k = 1.0 - smoothstep(0.0, l.z, distance(ground, l.xy));
+    lit += uLightColors[i] * (l.w * k * k);
+  }
+  // A little above white, so a fire tints what stands in the god's own light.
+  c *= min(vec3(1.2), mix(vec3(1.0), uAmbient, f) + lit);
   float far = smoothstep(uFog.y * 0.85, uFog.y * 1.15, dist);
+  far *= 1.0 - 0.7 * min(1.0, max(lit.r, max(lit.g, lit.b)));
   return mix(c, uSky, far * (1.0 - 0.5 * readable));
 }
 `;
@@ -80,7 +107,7 @@ void main() {
 
 const FRAGMENT = /* glsl */ `
 uniform sampler2D map;
-uniform float uGlow;
+uniform float uMode;
 varying vec2 vUv;
 varying vec4 vTint;
 varying vec2 vExtra;
@@ -89,7 +116,13 @@ ${FOG_GLSL}
 void main() {
   vec4 tex = texture2D(map, vUv);
   vec4 c = tex * vTint;
-  if (uGlow > 0.5) {
+  if (uMode > 1.5) {
+    // Soft: smoke and dust, blended and darkened like the world.
+    if (c.a < 0.01) discard;
+    gl_FragColor = vec4(darken(c.rgb, vGround, 0.0), c.a);
+    return;
+  }
+  if (uMode > 0.5) {
     if (c.a < 0.01) discard;
     gl_FragColor = vec4(c.rgb * c.a, 1.0);
     return;
@@ -99,7 +132,7 @@ void main() {
   if (tex.a < 0.97 && max(tex.r, max(tex.g, tex.b)) < 0.1) discard;
   // A hit flashes the figure white (vExtra.x), as the top-down view's fill tint.
   c.rgb = mix(c.rgb, vec3(1.0), vExtra.x);
-  gl_FragColor = vec4(darken(c.rgb, distance(vGround, cameraPosition.xz), vExtra.y), 1.0);
+  gl_FragColor = vec4(darken(c.rgb, vGround, vExtra.y), 1.0);
 }
 `;
 
@@ -139,6 +172,13 @@ export interface QuadOptions {
 
 const STRIDE = { anchor: 3, size: 4, uv: 4, tint: 4, extra: 4 } as const;
 
+/**
+ * How a quad is drawn: solid (alpha-tested, writes depth), glow (added light, never darkened) or soft (blended
+ * smoke and dust, darkened, writes no depth).
+ */
+export type Blend = 'solid' | 'glow' | 'soft';
+const MODE: Record<Blend, number> = { solid: 0, glow: 1, soft: 2 };
+
 class Batch {
   readonly mesh: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.ShaderMaterial>;
   private capacity = 0;
@@ -149,24 +189,26 @@ class Batch {
   private tint!: THREE.InstancedBufferAttribute;
   private extra!: THREE.InstancedBufferAttribute;
 
-  constructor(texture: THREE.Texture, uniforms: ViewUniforms, glow: boolean) {
+  constructor(texture: THREE.Texture, uniforms: ViewUniforms, blend: Blend) {
+    const glow = blend === 'glow';
+    const solid = blend === 'solid';
     const geometry = new THREE.InstancedBufferGeometry();
     geometry.setAttribute('corner', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2));
     // three.js wants a position attribute to count vertices; the shader builds positions itself.
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(new Array(12).fill(0), 3));
     geometry.setIndex([0, 2, 1, 0, 3, 2]);
     const material = new THREE.ShaderMaterial({
-      uniforms: { ...uniforms, map: { value: texture }, uGlow: { value: glow ? 1 : 0 } },
+      uniforms: { ...uniforms, map: { value: texture }, uMode: { value: MODE[blend] } },
       vertexShader: VERTEX,
       fragmentShader: FRAGMENT,
       side: THREE.DoubleSide,
-      transparent: glow,
-      depthWrite: !glow,
+      transparent: !solid,
+      depthWrite: solid,
       blending: glow ? THREE.AdditiveBlending : THREE.NormalBlending,
     });
     this.mesh = new THREE.Mesh(geometry, material);
     this.mesh.frustumCulled = false;
-    this.mesh.renderOrder = glow ? 2 : 0;
+    this.mesh.renderOrder = glow ? 3 : solid ? 0 : 2;
     this.grow(64);
   }
 
@@ -240,7 +282,7 @@ class Batch {
 
 /** Every billboard of the view, one batch per texture source and blend. */
 export class Billboards {
-  private readonly batches = new Map<TexImageSource, { solid?: Batch; glow?: Batch }>();
+  private readonly batches = new Map<TexImageSource, Partial<Record<Blend, Batch>>>();
   private readonly textures = new Map<TexImageSource, THREE.Texture>();
 
   constructor(
@@ -250,33 +292,27 @@ export class Billboards {
   ) {}
 
   begin(): void {
-    for (const b of this.batches.values()) {
-      if (b.solid) b.solid.count = 0;
-      if (b.glow) b.glow.count = 0;
-    }
+    for (const entry of this.batches.values())
+      for (const b of Object.values(entry)) if (b) b.count = 0;
   }
 
-  push(frame: QuadFrame, options: QuadOptions, glow = false): void {
+  push(frame: QuadFrame, options: QuadOptions, blend: Blend = 'solid'): void {
     let entry = this.batches.get(frame.source);
     if (!entry) {
       entry = {};
       this.batches.set(frame.source, entry);
     }
-    let batch = glow ? entry.glow : entry.solid;
+    let batch = entry[blend];
     if (!batch) {
-      batch = new Batch(this.texture(frame.source), this.uniforms, glow);
+      batch = new Batch(this.texture(frame.source), this.uniforms, blend);
       this.scene.add(batch.mesh);
-      if (glow) entry.glow = batch;
-      else entry.solid = batch;
+      entry[blend] = batch;
     }
     batch.push(frame, options);
   }
 
   end(): void {
-    for (const b of this.batches.values()) {
-      b.solid?.end();
-      b.glow?.end();
-    }
+    for (const entry of this.batches.values()) for (const b of Object.values(entry)) b?.end();
   }
 
   /** The source as a texture, made once: raw colours (no colour space), like the top-down view draws them. */
@@ -296,10 +332,7 @@ export class Billboards {
   }
 
   dispose(): void {
-    for (const b of this.batches.values()) {
-      b.solid?.dispose();
-      b.glow?.dispose();
-    }
+    for (const entry of this.batches.values()) for (const b of Object.values(entry)) b?.dispose();
     for (const t of this.textures.values()) t.dispose();
     this.batches.clear();
     this.textures.clear();

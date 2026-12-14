@@ -8,7 +8,7 @@ import { FramePlayer, WorldFrame } from '../sim/world-frame';
 import { AnimationName } from '../data/assets';
 import { WalkHold } from './walk-hold';
 import { applySprite, ResolvedSprite, SpriteResolver } from './assets';
-import { ATMOSPHERE_DEPTH, LightMap, QualityProfile } from './atmosphere';
+import { ATMOSPHERE_DEPTH, LightMap, LightSink, QualityProfile } from './atmosphere';
 import { DETAIL_TEXTURE, SHADOW_TEXTURE, shade } from './textures';
 
 /**
@@ -475,7 +475,7 @@ export class WorldView {
   }
 
   /** Static lights of the arena (braziers), with flicker. */
-  addArenaLights(lights: LightMap, time: number): void {
+  addArenaLights(lights: LightSink, time: number): void {
     for (const l of this.staticLights) {
       if (l.on === false) continue;
       const flicker = l.light.flicker

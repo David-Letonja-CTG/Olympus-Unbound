@@ -13,11 +13,11 @@
 
 ## 2. Combat feedback in first person (PR 2)
 
-- [ ] 2.1 Weapon and ability effects in 3D: nova, chain, strike, sweep, orbit, hits, deaths
-- [ ] 2.2 Lights: static lights, missiles, strikes; eclipse darkness
-- [ ] 2.3 Damage numbers and enemy health bars over figures; hurt flash; screen shake
-- [ ] 2.4 Sounds panned by the view's direction
-- [ ] 2.5 Tests, `npm run check`, `npm run e2e`; playtest
+- [x] 2.1 Weapon and ability effects in 3D: nova, chain, strike, sweep, orbit, hits, deaths
+- [x] 2.2 Lights: static lights, missiles, strikes; eclipse darkness
+- [x] 2.3 Damage numbers and enemy health bars over figures; hurt flash; screen shake
+- [x] 2.4 Sounds panned by the view's direction
+- [x] 2.5 Tests, `npm run check`, `npm run e2e`; playtest
 
 ## 3. Quality, performance and documentation (PR 3)
 

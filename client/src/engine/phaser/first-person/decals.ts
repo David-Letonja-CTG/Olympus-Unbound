@@ -91,10 +91,16 @@ export class Decals {
 
   /** A ring `width` wide on the inside of `radius`. */
   ring(x: number, y: number, radius: number, width: number): void {
+    this.band(x, y, radius, width, 0, Math.PI * 2);
+  }
+
+  /** Part of a ring, from `start` over `sweep` radians (a sweeping blade's arc). */
+  band(x: number, y: number, radius: number, width: number, start: number, sweep: number): void {
     const inner = Math.max(0, radius - width);
-    for (let i = 0; i < ROUND; i++) {
-      const a0 = (Math.PI * 2 * i) / ROUND;
-      const a1 = (Math.PI * 2 * (i + 1)) / ROUND;
+    const n = Math.max(2, Math.ceil((ROUND * Math.abs(sweep)) / (Math.PI * 2)));
+    for (let i = 0; i < n; i++) {
+      const a0 = start + (sweep * i) / n;
+      const a1 = start + (sweep * (i + 1)) / n;
       const c0 = Math.cos(a0);
       const s0 = Math.sin(a0);
       const c1 = Math.cos(a1);
@@ -130,6 +136,45 @@ export class Decals {
     }
   }
 
+  /**
+   * A band `width` wide through the air from one point to another (heights `h1`, `h2` above the ground), turned
+   * to face the eye: a lightning bolt.
+   */
+  beam(
+    x1: number,
+    y1: number,
+    h1: number,
+    x2: number,
+    y2: number,
+    h2: number,
+    width: number,
+    eye: { readonly x: number; readonly y: number; readonly z: number },
+  ): void {
+    // World axes here: x, height, y (three.js x, y, z). Side = segment × (eye − middle), normalized.
+    const sx = x2 - x1;
+    const sy = h2 - h1;
+    const sz = y2 - y1;
+    const ex = eye.x - (x1 + x2) / 2;
+    const ey = eye.y - (h1 + h2) / 2;
+    const ez = eye.z - (y1 + y2) / 2;
+    let cx = sy * ez - sz * ey;
+    let cy = sz * ex - sx * ez;
+    let cz = sx * ey - sy * ex;
+    const length = Math.hypot(cx, cy, cz);
+    if (length < 1e-6) return;
+    const k = width / 2 / length;
+    cx *= k;
+    cy *= k;
+    cz *= k;
+    if (this.count + 6 > this.positions.length / 3) this.grow((this.positions.length / 3) * 2);
+    this.vertex(x1 + cx, y1 + cz, h1 + cy);
+    this.vertex(x2 + cx, y2 + cz, h2 + cy);
+    this.vertex(x2 - cx, y2 - cz, h2 - cy);
+    this.vertex(x1 + cx, y1 + cz, h1 + cy);
+    this.vertex(x2 - cx, y2 - cz, h2 - cy);
+    this.vertex(x1 - cx, y1 - cz, h1 - cy);
+  }
+
   quad(
     ax: number,
     ay: number,
@@ -151,11 +196,11 @@ export class Decals {
     this.vertex(cx, cy);
   }
 
-  private vertex(x: number, y: number): void {
+  private vertex(x: number, y: number, height = this.lift): void {
     const i = this.count++;
     const p = this.positions;
     p[i * 3] = x;
-    p[i * 3 + 1] = this.lift;
+    p[i * 3 + 1] = height;
     p[i * 3 + 2] = y;
     const c = this.colors;
     c[i * 4] = this.r;

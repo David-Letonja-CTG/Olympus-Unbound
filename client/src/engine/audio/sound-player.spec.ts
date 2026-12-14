@@ -59,6 +59,21 @@ describe('placement', () => {
     expect(placement(4000, 1000, listener).gain).toBe(0);
   });
 
+  it('in first person, pans by where the view looks (FP-26)', () => {
+    const north = { ...listener, yaw: -Math.PI / 2 };
+    // Looking north, west is on the left and east on the right.
+    expect(placement(700, 1000, north).pan).toBeLessThan(-0.5);
+    expect(placement(1300, 1000, north).pan).toBeGreaterThan(0.5);
+    // Ahead and behind are in the middle.
+    expect(Math.abs(placement(1000, 600, north).pan)).toBeLessThan(1e-9);
+    expect(Math.abs(placement(1000, 1400, north).pan)).toBeLessThan(1e-9);
+    // Looking east, north is on the left.
+    expect(placement(1000, 700, { ...listener, yaw: 0 }).pan).toBeLessThan(-0.5);
+    // Distance fades the same way all round.
+    expect(placement(1000, 1400, north).gain).toBe(1);
+    expect(placement(1000, 4000, north).gain).toBe(0);
+  });
+
   it('stays silent without audio (tests, old browsers)', () => {
     const player = new SoundPlayer(1);
     expect(() => player.play('hit', { x: 0, y: 0 })).not.toThrow();

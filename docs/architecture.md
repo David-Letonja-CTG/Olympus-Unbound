@@ -200,7 +200,15 @@ ground image + grain → marble plazas → cliff shadow → decorations → shad
   - Figures are instanced billboards (`Billboards`), batched per texture source and turned to the camera's yaw. Static figures and baked floors come from `WorldView.statics` as `WorldView` shows them. Entities use `SpriteResolver` and Phaser's animations, advanced per figure.
   - Warnings, rings and shadows are `Decals`: per-vertex coloured triangles rebuilt each frame, with no fog.
   - A 2D `Overlay` canvas draws the crosshair, the threat markers (`threatMarkers`, pure) and the minimap with a view cone.
-- **Darkness:** the shaders darken by distance toward the realm's ambient colour, then fade into the sky at the draw distance. Monsters and pickups keep a minimum brightness. Enemy missiles and warnings ignore it (D13).
+- **Combat feedback:** `ArenaScene.handle` gives each event to the view that is drawn: `Effects` top-down, `CombatEffects` in first person. `CombatEffects` turns the same events into:
+  - rings, arcs and streaks on the ground, and lightning as camera-facing beams (an additive `Decals`);
+  - sparks (glow) and dust (`soft` billboards, blended and darkened);
+  - floating numbers, which the view projects to the screen for the `Overlay`, with the health bars it gathers over figures;
+  - the red edge of the local god's wounds and the fusion flash.
+  Screen shake turns the camera a little instead of moving Phaser's.
+- **Lights:** `PointLights` takes the same `add` calls as the top-down `LightMap` (both are a `LightSink`): the arena's lights through `WorldView.addArenaLights`, plus figures, missiles and effects. The strongest near the eye, up to the quality's budget (4, 8 or 16), go to the shaders as uniforms.
+- **Sound:** in first person the listener carries the view's `yaw`, so `placement` pans by left and right of where the god looks.
+- **Darkness:** the shaders darken by distance toward the realm's ambient colour, then fade into the sky at the draw distance. Point lights add to the light, and a lit place shows through the far darkness. Monsters and pickups keep a minimum brightness. Enemy missiles and warnings ignore it (D13). An eclipse dims the ambient colour, eased like the light map's.
 
 ## Loading a run
 

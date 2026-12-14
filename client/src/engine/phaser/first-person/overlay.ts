@@ -25,11 +25,39 @@ export interface OverlayFrame {
   /** Ask the player to click into the view to look around. */
   readonly hint: boolean;
   readonly time: number;
+  /** Health bars and floating numbers where they stand on screen this frame. */
+  readonly bars: readonly ScreenBar[];
+  readonly labels: readonly ScreenLabel[];
+  /** 0–1: the red edge of a wound, and a full-screen flash in `flashColor`. */
+  readonly hurt: number;
+  readonly flash: number;
+  readonly flashColor: number;
+}
+
+/** A health bar on screen (CSS px): centre, width, height, the share of health left and its colour. */
+export interface ScreenBar {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  fill: number;
+  color: number;
+}
+
+/** A floating number or word on screen (CSS px). */
+export interface ScreenLabel {
+  x: number;
+  y: number;
+  size: number;
+  text: string;
+  color: string;
+  alpha: number;
 }
 
 /**
- * What the first-person view draws flat over the 3D picture (spec: first-person-view / threat awareness): the
- * crosshair, threat markers on the screen's edges, the minimap with the view's direction, and the click hint.
+ * What the first-person view draws flat over the 3D picture (spec: first-person-view / threat awareness, combat
+ * feedback): health bars and damage numbers over the figures, the red edge of a wound, the crosshair, threat markers
+ * on the screen's edges, the minimap with the view's direction, and the click hint.
  */
 export class Overlay {
   readonly canvas: HTMLCanvasElement;
@@ -64,10 +92,65 @@ export class Overlay {
   draw(f: OverlayFrame): void {
     const g = this.g;
     g.clearRect(0, 0, this.width, this.height);
+    for (const b of f.bars) this.bar(b);
+    this.labels(f.labels);
+    if (f.hurt > 0) this.hurtEdge(f.hurt);
     this.crosshair();
     for (const m of f.markers) this.marker(m, f.time);
     this.minimap(f);
     if (f.hint) this.hint();
+    if (f.flash > 0) {
+      g.fillStyle = css(f.flashColor, 0.6 * f.flash);
+      g.fillRect(0, 0, this.width, this.height);
+    }
+  }
+
+  private bar(b: ScreenBar): void {
+    const g = this.g;
+    const x = Math.round(b.x - b.width / 2);
+    const y = Math.round(b.y);
+    g.fillStyle = 'rgba(0,0,0,0.7)';
+    g.fillRect(x - 1, y - 1, Math.round(b.width) + 2, Math.round(b.height) + 2);
+    g.fillStyle = css(b.color);
+    g.fillRect(x, y, Math.round(b.width * Math.max(0, Math.min(1, b.fill))), Math.round(b.height));
+  }
+
+  /** Bold serif numbers with a dark edge, as the top-down damage numbers. */
+  private labels(labels: readonly ScreenLabel[]): void {
+    if (labels.length === 0) return;
+    const g = this.g;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.lineJoin = 'round';
+    g.strokeStyle = '#000000';
+    for (const l of labels) {
+      g.globalAlpha = l.alpha;
+      g.font = `bold ${Math.round(l.size)}px Georgia, serif`;
+      g.lineWidth = Math.max(2, l.size * 0.2);
+      g.strokeText(l.text, l.x, l.y);
+      g.fillStyle = l.color;
+      g.fillText(l.text, l.x, l.y);
+    }
+    g.globalAlpha = 1;
+  }
+
+  /** The screen's edge flushes red when the god is hurt (spec: first-person-view / FP-25). */
+  private hurtEdge(k: number): void {
+    const g = this.g;
+    const w = this.width;
+    const h = this.height;
+    const glow = g.createRadialGradient(
+      w / 2,
+      h / 2,
+      Math.min(w, h) * 0.3,
+      w / 2,
+      h / 2,
+      Math.hypot(w, h) / 2,
+    );
+    glow.addColorStop(0, 'rgba(200,20,10,0)');
+    glow.addColorStop(1, `rgba(200,20,10,${0.6 * k})`);
+    g.fillStyle = glow;
+    g.fillRect(0, 0, w, h);
   }
 
   private crosshair(): void {
