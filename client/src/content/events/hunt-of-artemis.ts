@@ -187,9 +187,15 @@ const FOREST_OF_CALYDON: RealmDefinition = {
     terrain: {
       types: [
         { id: 'meadow', color: 0x546e44, texture: { kind: 'grass' } },
-        { id: 'forest_floor', color: 0x4e4434, texture: { kind: 'earth' } },
+        { id: 'forest_floor', color: 0x4e4434, texture: { kind: 'earth' }, clutter: ['leaves'] },
         { id: 'moss', color: 0x3a5434, texture: { kind: 'moss' } },
-        { id: 'trampled_mud', color: 0x5a4a38, texture: { kind: 'mud', strength: 0.7 } },
+        {
+          id: 'trampled_mud',
+          color: 0x5a4a38,
+          texture: { kind: 'mud', strength: 0.7 },
+          clutter: ['reeds'],
+          clutterDensity: 0.4,
+        },
         { id: 'moonlit_slabs', color: 0x8a8e98, texture: { kind: 'slabs' } },
         { id: 'cliff', color: 0x10140e },
       ],

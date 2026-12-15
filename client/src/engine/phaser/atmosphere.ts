@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { GraphicsQuality } from '../session';
+import { ShadowCaster } from './shadows';
 import { FOG_TEXTURE, LIGHT_TEXTURE, LIGHT_TEXTURE_SIZE, VIGNETTE_TEXTURE } from './textures';
 
 /** What each graphics quality level draws (D13, spec: visual-atmosphere / graphics quality levels). */
@@ -20,6 +21,11 @@ export interface QualityProfile {
   readonly particles: number;
   /** Ground shadows under ordinary enemies (gods, elites and bosses keep theirs). Off on Low for phones. */
   readonly enemyShadows: boolean;
+  /**
+   * Shadows in each figure's own shape, cast away from the strongest light near it or from the moon; round soft
+   * shadows otherwise (spec: visual-atmosphere / cast shadows).
+   */
+  readonly castShadows: boolean;
   /**
    * Draw each enemy once, above the darkness with a night tint, instead of lit below it plus a copy above (D13):
    * half the sprites of a horde, for phones on Low (spec: phone-play / phone performance).
@@ -43,6 +49,7 @@ export const QUALITY: Record<GraphicsQuality, QualityProfile> = {
     silhouette: 0.5,
     particles: 0.5,
     enemyShadows: false,
+    castShadows: false,
     enemiesAboveDark: true,
     ambience: 0,
     clouds: false,
@@ -58,6 +65,7 @@ export const QUALITY: Record<GraphicsQuality, QualityProfile> = {
     silhouette: 0.42,
     particles: 0.8,
     enemyShadows: true,
+    castShadows: true,
     enemiesAboveDark: false,
     ambience: 0.5,
     clouds: false,
@@ -73,6 +81,7 @@ export const QUALITY: Record<GraphicsQuality, QualityProfile> = {
     silhouette: 0.36,
     particles: 1,
     enemyShadows: true,
+    castShadows: true,
     enemiesAboveDark: false,
     ambience: 1,
     clouds: true,
@@ -148,6 +157,8 @@ interface Light {
  */
 export class LightMap implements LightSink {
   private readonly lights: Light[] = [];
+  /** The lights drawn last frame: they cast the figures' shadows this frame (spec: visual-atmosphere / cast shadows). */
+  private drawn: readonly Light[] = [];
   private texture!: Phaser.Textures.DynamicTexture;
   private readonly image: Phaser.GameObjects.Image;
   private width = 0;
@@ -198,6 +209,10 @@ export class LightMap implements LightSink {
     this.darkness += (target - this.darkness) * Math.min(1, dt * 1.5);
   }
 
+  get casters(): readonly ShadowCaster[] {
+    return this.drawn;
+  }
+
   /** Adds a light for this frame. Higher `priority` survives the budget first (the player, the boss). */
   add(x: number, y: number, radius: number, color: number, intensity: number, priority = 0): void {
     this.lights.push({ x, y, radius, color, intensity, priority });
@@ -225,7 +240,8 @@ export class LightMap implements LightSink {
     const t = this.texture;
     t.clear();
     t.fill(this.darkness > 0.001 ? dim(this.ambient, this.darkness) : this.ambient, 1);
-    for (const l of visible.slice(0, this.budget)) {
+    this.drawn = visible.slice(0, this.budget);
+    for (const l of this.drawn) {
       t.stamp(LIGHT_TEXTURE, undefined, (l.x - view.x) * sx, (l.y - view.y) * sy, {
         scaleX: (l.radius * 2 * sx) / LIGHT_TEXTURE_SIZE,
         scaleY: (l.radius * 2 * sy) / LIGHT_TEXTURE_SIZE,

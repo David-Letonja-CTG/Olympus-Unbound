@@ -200,8 +200,14 @@ const GARDEN_OF_APHRODITE: RealmDefinition = {
     ...MAP_FRAME,
     terrain: {
       types: [
-        { id: 'lawn', color: 0x4e6a42, texture: { kind: 'grass' } },
-        { id: 'rose_earth', color: 0x6a4a44, texture: { kind: 'earth' } },
+        {
+          id: 'lawn',
+          color: 0x4e6a42,
+          texture: { kind: 'grass' },
+          clutter: ['leaves'],
+          clutterDensity: 0.5,
+        },
+        { id: 'rose_earth', color: 0x6a4a44, texture: { kind: 'earth' }, clutter: ['leaves'] },
         { id: 'clover', color: 0x5a7a4a, texture: { kind: 'moss', strength: 0.6 } },
         // Aphrodite's shallow pools: they slow a walker (spec: arena-generation / footing).
         {

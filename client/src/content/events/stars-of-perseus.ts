@@ -195,8 +195,19 @@ const ISLE_OF_GORGONS: RealmDefinition = {
     ...MAP_FRAME,
     terrain: {
       types: [
-        { id: 'sand', color: 0x8a8070, texture: { kind: 'ash', strength: 0.4 } },
-        { id: 'rock', color: 0x5a6060, texture: { kind: 'cracks', strength: 0.7 } },
+        {
+          id: 'sand',
+          color: 0x8a8070,
+          texture: { kind: 'ash', strength: 0.4 },
+          clutter: ['shells'],
+        },
+        {
+          id: 'rock',
+          color: 0x5a6060,
+          texture: { kind: 'cracks', strength: 0.7 },
+          clutter: ['shells'],
+          clutterDensity: 0.4,
+        },
         { id: 'sea_grass', color: 0x4a6a58, texture: { kind: 'grass', strength: 0.6 } },
         {
           id: 'shallows',

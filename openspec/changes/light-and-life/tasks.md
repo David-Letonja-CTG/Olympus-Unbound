@@ -2,14 +2,14 @@
 
 ## 1. Battle marks, clutter and cast shadows (PR 1)
 
-- [ ] 1.1 Code-drawn mark textures (scorch, stain, cracks) in `engine/art/marks.ts`, shown on `/dev/art`
-- [ ] 1.2 A view-side marks store: ring buffer capped by quality (24/64/128), oldest-first, 30 s life with an 8 s fade in run time, kinds from `attack`/`splash`/`kill` events by behavior and element; unit tests for LL-10, LL-11, LL-12 and that the simulation's events and state are unchanged (LL-14)
-- [ ] 1.3 Top-down marks layer: pooled images between ground and decoration depth, under shadows, telegraphs and pickups (LL-13)
-- [ ] 1.4 First-person marks: instanced quads just above the ground, below the warnings, fogged like the ground (FP-36)
-- [ ] 1.5 `clutter`/`clutterDensity` on terrain types, painted in `GroundBuilder.decorate()` with the ground's stream and blend weights; unit tests for LL-15, LL-16, LL-17
-- [ ] 1.6 Clutter data for the six realms and the event realms, recorded in `docs/content.md`
-- [ ] 1.7 Silhouette shadows in top-down at Medium and High: the figure's frame, black, squashed, skewed away from the strongest near light or toward the lower right; Low keeps ellipses; unit test of the direction choice (LL-7, LL-8, LL-9)
-- [ ] 1.8 Measure a full horde in both views at Low, Medium and High; play Olympus, the Underworld and the Labyrinth in both views; `npm run check`, `npm run e2e`; PR
+- [x] 1.1 Code-drawn mark textures (scorch, stain, cracks) in `engine/art/marks.ts`, shown on `/dev/art`
+- [x] 1.2 A view-side marks store: age-ordered list capped by quality (24/64/128), oldest-first, 30 s life with an 8 s fade in run time, kinds from `attack`/`kill` events by behavior and element; unit tests for LL-10, LL-11, LL-12 and that the simulation's events and state are unchanged (LL-14)
+- [x] 1.3 Top-down marks layer: pooled images between ground and decoration depth, under shadows, telegraphs and pickups (LL-13)
+- [x] 1.4 First-person marks: one indexed mesh of quads just above the ground, below the warnings, fogged like the ground (FP-36)
+- [x] 1.5 `clutter`/`clutterDensity` on terrain types, painted in `GroundBuilder.decorate()` with the ground's stream and blend weights; unit tests for LL-15, LL-16, LL-17
+- [x] 1.6 Clutter data for the six realms and the event realms, recorded in `docs/content.md`
+- [x] 1.7 Silhouette shadows in top-down at Medium and High: the figure's frame, black, squashed, skewed away from the strongest near large light or toward the lower right; Low keeps ellipses; unit test of the direction choice (LL-7, LL-8, LL-9)
+- [x] 1.8 Measure a full horde in both views at Low, Medium and High; play Olympus, the Underworld and the Labyrinth in both views; `npm run check`, `npm run e2e`; PR
 
 ## 2. Figures and stone shaped by light (PR 2)
 

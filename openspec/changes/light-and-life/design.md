@@ -94,6 +94,7 @@ Relies on:
 - The shadow pool draws the figure's current frame as a black, half-transparent image:
   - squashed to 35% height;
   - skewed so it falls away from the strongest frame light within that light's radius, or toward the lower right (away from the moon) when none is near;
+  - *Found in play:* only lights of radius 140 or more cast (a god's, braziers, elites, the boss, strikes). A passing missile's small light swung every nearby shadow from frame to frame;
   - its length grows a little as the light comes closer.
 - The light is picked with a per-frame light list (at most 16) by squared distance. That is O(figures × lights) at ≤16 lights, with no allocation.
 - Low keeps `SHADOW_TEXTURE` ellipses.
@@ -107,7 +108,7 @@ Relies on:
   - `splash` and `nova` with element `fire`: a scorch ring;
   - `kill`: a stain in `color`, darkened and desaturated;
   - `kill` with `elite` or `boss`: cracks as well.
-- **Storage:** a ring buffer of marks (x, y, kind, size, rotation, tint, born), capped by quality: Low 24, Medium 64, High 128. The oldest goes first.
+- **Storage:** a list of marks in age order (x, y, kind, size, rotation, tint, age), capped by quality: Low 24, Medium 64, High 128. The oldest goes first. *Built:* a plain array instead of a ring buffer: at 128 entries, dropping from the front costs nothing measurable and the code stays simple. Kinds come from `attack` and `kill` events; `splash` added nothing that `attack` does not already mark.
 - **Fading:** marks fade over their last 8 s and are gone at 30 s, in run time, so pausing pauses them.
 - **Rotation and variant** come from a view-only `Rng` seeded by the arena's seed and the mark's index. This is not the simulation's stream (D5).
 - **Top-down drawing:** pooled images at a depth between `ground` and `decoration`, below shadows, telegraphs and pickups. They are drawn before the light map, so marks are darkened with the ground.

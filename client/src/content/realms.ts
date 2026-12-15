@@ -42,10 +42,22 @@ export const MOUNT_OLYMPUS: RealmDefinition = {
     borderTiles: 3,
     terrain: {
       types: [
-        { id: 'grass', color: 0x46573a, texture: { kind: 'grass' } },
-        { id: 'meadow', color: 0x58613f, texture: { kind: 'grass', strength: 0.6 } },
-        { id: 'earth', color: 0x625142, texture: { kind: 'earth' } },
-        { id: 'marble', color: 0xaea697, texture: { kind: 'slabs' } },
+        { id: 'grass', color: 0x46573a, texture: { kind: 'grass' }, clutter: ['leaves'] },
+        {
+          id: 'meadow',
+          color: 0x58613f,
+          texture: { kind: 'grass', strength: 0.6 },
+          clutter: ['leaves'],
+          clutterDensity: 0.6,
+        },
+        { id: 'earth', color: 0x625142, texture: { kind: 'earth' }, clutter: ['leaves', 'shards'] },
+        {
+          id: 'marble',
+          color: 0xaea697,
+          texture: { kind: 'slabs' },
+          clutter: ['shards'],
+          clutterDensity: 0.5,
+        },
         { id: 'cliff', color: 0x26232d },
       ],
       noiseScale: 9,
@@ -339,9 +351,27 @@ export const THE_UNDERWORLD: RealmDefinition = {
     borderTiles: 3,
     terrain: {
       types: [
-        { id: 'ash', color: 0x46413e, texture: { kind: 'ash' } },
-        { id: 'asphodel', color: 0x575d4b, texture: { kind: 'grass', strength: 0.7 } },
-        { id: 'basalt', color: 0x2c2a31, texture: { kind: 'cracks' } },
+        {
+          id: 'ash',
+          color: 0x46413e,
+          texture: { kind: 'ash' },
+          clutter: ['bones', 'cinders'],
+          clutterDensity: 0.45,
+        },
+        {
+          id: 'asphodel',
+          color: 0x575d4b,
+          texture: { kind: 'grass', strength: 0.7 },
+          clutter: ['bones'],
+          clutterDensity: 0.4,
+        },
+        {
+          id: 'basalt',
+          color: 0x2c2a31,
+          texture: { kind: 'cracks' },
+          clutter: ['bones'],
+          clutterDensity: 0.6,
+        },
         // The frozen Cocytus: gods slide on it, monsters keep their footing (spec: arena-generation / footing).
         {
           id: 'cocytus_ice',
@@ -633,9 +663,21 @@ export const LERNAEAN_MARSH: RealmDefinition = {
     borderTiles: 3,
     terrain: {
       types: [
-        { id: 'bog', color: 0x2c3a2e, texture: { kind: 'mud' }, footing: { speed: 0.8 } },
-        { id: 'mud', color: 0x4a4232, texture: { kind: 'mud', strength: 0.8 } },
-        { id: 'reedbed', color: 0x4c5a36, texture: { kind: 'grass' } },
+        {
+          id: 'bog',
+          color: 0x2c3a2e,
+          texture: { kind: 'mud' },
+          footing: { speed: 0.8 },
+          clutter: ['reeds'],
+          clutterDensity: 0.5,
+        },
+        {
+          id: 'mud',
+          color: 0x4a4232,
+          texture: { kind: 'mud', strength: 0.8 },
+          clutter: ['reeds', 'bones'],
+        },
+        { id: 'reedbed', color: 0x4c5a36, texture: { kind: 'grass' }, clutter: ['reeds'] },
         {
           id: 'mossy_marble',
           color: 0x7d8470,
@@ -908,9 +950,26 @@ export const AEGEAN_SHORE: RealmDefinition = {
     borderTiles: 3,
     terrain: {
       types: [
-        { id: 'wet_sand', color: 0x6a6048, texture: { kind: 'ripples', size: 26 } },
-        { id: 'dune', color: 0x847858, texture: { kind: 'ripples', size: 38 } },
-        { id: 'sea_rock', color: 0x4a4c56, texture: { kind: 'cracks' } },
+        {
+          id: 'wet_sand',
+          color: 0x6a6048,
+          texture: { kind: 'ripples', size: 26 },
+          clutter: ['shells'],
+        },
+        {
+          id: 'dune',
+          color: 0x847858,
+          texture: { kind: 'ripples', size: 38 },
+          clutter: ['shells'],
+          clutterDensity: 0.6,
+        },
+        {
+          id: 'sea_rock',
+          color: 0x4a4c56,
+          texture: { kind: 'cracks' },
+          clutter: ['shells'],
+          clutterDensity: 0.4,
+        },
         // Tidal water between the rocks and the sand: everyone wades (spec: arena-generation / footing).
         {
           id: 'shallows',
@@ -1182,10 +1241,27 @@ export const LABYRINTH_OF_CRETE: RealmDefinition = {
     borderTiles: 3,
     terrain: {
       types: [
-        { id: 'flagstone', color: 0x5e5446, texture: { kind: 'slabs', size: 54 } },
-        { id: 'packed_earth', color: 0x4e4234, texture: { kind: 'earth' } },
-        { id: 'dust', color: 0x6a5c48, texture: { kind: 'ash', strength: 0.7 } },
-        { id: 'mosaic', color: 0x8a7a62, texture: { kind: 'cobbles', size: 18 } },
+        {
+          id: 'flagstone',
+          color: 0x5e5446,
+          texture: { kind: 'slabs', size: 54 },
+          clutter: ['shards', 'bones'],
+          clutterDensity: 0.6,
+        },
+        { id: 'packed_earth', color: 0x4e4234, texture: { kind: 'earth' }, clutter: ['bones'] },
+        {
+          id: 'dust',
+          color: 0x6a5c48,
+          texture: { kind: 'ash', strength: 0.7 },
+          clutter: ['shards'],
+        },
+        {
+          id: 'mosaic',
+          color: 0x8a7a62,
+          texture: { kind: 'cobbles', size: 18 },
+          clutter: ['shards'],
+          clutterDensity: 0.4,
+        },
         { id: 'bedrock', color: 0x1a1410 },
       ],
       noiseScale: 8,
@@ -1451,9 +1527,14 @@ export const MOUNT_OTHRYS: RealmDefinition = {
     borderTiles: 3,
     terrain: {
       types: [
-        { id: 'basalt', color: 0x2e2a2c, texture: { kind: 'cracks' } },
-        { id: 'ember_ground', color: 0x3e3634, texture: { kind: 'cracks', size: 50 } },
-        { id: 'ash', color: 0x4a4644, texture: { kind: 'ash' } },
+        { id: 'basalt', color: 0x2e2a2c, texture: { kind: 'cracks' }, clutter: ['cinders'] },
+        {
+          id: 'ember_ground',
+          color: 0x3e3634,
+          texture: { kind: 'cracks', size: 50 },
+          clutter: ['cinders'],
+        },
+        { id: 'ash', color: 0x4a4644, texture: { kind: 'ash' }, clutter: ['cinders', 'bones'] },
         { id: 'bronze_floor', color: 0x8a6a3e, texture: { kind: 'slabs', size: 60 } },
         { id: 'chasm', color: 0x0c0808 },
       ],

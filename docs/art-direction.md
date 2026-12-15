@@ -17,6 +17,10 @@ How OLYMPUS UNBOUND should look and feel. Applies to code-drawn art (`client/src
 | Corruption | Sickly green `#9cff6a` in the eyes and cracks of corrupted creatures; beasts have ember-red eyes |
 | Palette | Desaturated earth, moss and stone; gold reserved for the divine and for rewards; blood red for health and danger |
 
+**Shadows** fall away from the strongest large light near a figure (a god's light, a brazier, an elite, a strike), or toward the lower right under the moon, as the figure's own outline squashed on the ground (Medium and High; Low keeps a round shadow). Passing missiles cast none, so shadows do not swing.
+
+**Battle marks**: strikes and fire leave scorches, kills leave a stain in a dulled tone of the creature's colour, and elites and bosses crack the ground. They are grey shapes tinted dark, fade after 30 seconds of play and never cover a telegraph, a pickup or a figure. **Ground clutter** (leaves, shards, bones, cinders, shells, reeds) is muted ground detail, dimmer and duller than any pickup.
+
 Darkness is a light map multiplied over the world; anything that must be read in combat (telegraphs, enemy arrows, pickups, the player marker, enemy figures) is drawn **above** it. Bloom only catches what is already bright.
 
 ## Forms and materials
