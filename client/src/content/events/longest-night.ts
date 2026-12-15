@@ -198,7 +198,7 @@ const STARLIT_WOOD: RealmDefinition = {
     fog: 0x9aa8c8,
     particles: 0xfff0c0,
     // What stands on the far horizon in first person (spec: first-person-view / the horizon).
-    skyline: { fires: 6, snow: true },
+    skyline: { fires: 6, snow: true, aurora: 0x8ab4ff },
     ambience: {
       weather: { kind: 'snow', rate: 9, color: 0xf0f4ff, wind: 14 },
       smoke: 0x8a90a8,

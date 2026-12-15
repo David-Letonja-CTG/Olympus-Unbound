@@ -325,7 +325,7 @@ export const THE_UNDERWORLD: RealmDefinition = {
     moon: false,
     // Ambient life, drawn by the view only (spec: visual-atmosphere / ambient life).
     // What stands on the far horizon in first person (spec: first-person-view / the horizon).
-    skyline: { landmark: { kind: 'river' }, fires: 3 },
+    skyline: { landmark: { kind: 'river' }, fires: 3, wisps: 8, cavern: true },
     ambience: {
       weather: { kind: 'ash', rate: 10, color: 0x9a9aa8, wind: 8 },
       smoke: 0x5a5a6a,
@@ -618,7 +618,7 @@ export const LERNAEAN_MARSH: RealmDefinition = {
     moon: false,
     // Ambient life, drawn by the view only (spec: visual-atmosphere / ambient life).
     // What stands on the far horizon in first person (spec: first-person-view / the horizon).
-    skyline: { landmark: { kind: 'river' }, fires: 2 },
+    skyline: { landmark: { kind: 'river' }, fires: 2, wisps: 10 },
     ambience: {
       weather: { kind: 'fireflies', rate: 6, color: 0xd8ff8a, wind: 4 },
       glints: { terrain: ['deep_water', 'bog'], color: 0xb8ffd0 },
@@ -1168,7 +1168,7 @@ export const LABYRINTH_OF_CRETE: RealmDefinition = {
     moon: false,
     // Ambient life, drawn by the view only (spec: visual-atmosphere / ambient life).
     // What stands on the far horizon in first person (spec: first-person-view / the horizon).
-    skyline: { landmark: { kind: 'palace', glow: 0xffb070 }, fires: 4 },
+    skyline: { landmark: { kind: 'palace', glow: 0xffb070 }, fires: 4, cavern: true },
     ambience: {
       weather: { kind: 'dust', rate: 8, color: 0xffd8a0, wind: 6 },
       smoke: 0x6a5a4a,

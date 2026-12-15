@@ -138,7 +138,7 @@ Everything the player must react to SHALL stay readable in first person at every
 
 In first person, the realm SHALL stand under its own sky. Near the horizon the sky SHALL glow in the realm's own colours, darkening toward the zenith.
 
-Distant ranges of rocky mountains SHALL stand round the arena, with the ruins of temples and colonnades on them. Their slopes SHALL catch the moonlight, and snow SHALL lie on the highest peaks where the realm has snow. Fog SHALL drift between the ranges.
+Distant ranges of rocky mountains, their stone rough and cut by gullies, SHALL stand round the arena, with the ruins of temples and colonnades on them. Their slopes SHALL catch the moonlight, and snow SHALL lie on the highest peaks where the realm has snow. Fog SHALL drift between the ranges.
 
 Realms open to the sky SHALL show stars, the Milky Way, now and then a shooting star, and a moon. They SHALL also show clouds where the realm has them, and lightning bolts striking the far ranges where the realm has lightning. Realms under the earth SHALL show no sky: tall cavern walls stand round them instead.
 
@@ -150,7 +150,14 @@ A realm MAY name one great sight on its horizon, and the view SHALL draw it:
 - a vast tree, with glowing fruit if the realm gives it a glow;
 - a stepped palace with lit windows.
 
-A realm MAY also name a number of fires burning on the far hills, in the realm's own glow.
+A great sight SHALL stand whole: nearer hills fall away in front of it.
+
+A realm MAY also name, all in the realm's own glow unless it names a colour:
+- a number of fires burning on the far hills;
+- a number of wisps (souls, marsh lights) drifting over the far hills, fading in and out;
+- an aurora: curtains of light wavering over one side of the sky (realms open to the sky);
+- a meteor shower: shooting stars every few seconds instead of now and then (realms open to the sky);
+- a cavern: under the earth, a rock vault overhead, stalactites hanging from it with their tips lit from below, and specks of light glowing in the rock.
 
 The same realm SHALL always show the same skyline. The far ground SHALL fade into the foot of the skyline without a visible seam. Nothing on the horizon SHALL ever be drawn in front of the world.
 
@@ -173,6 +180,11 @@ The same realm SHALL always show the same skyline. The far ground SHALL fade int
 
 - **WHEN** the realm names fires on its skyline
 - **THEN** that many fires flicker on the far hills, clear of its great sight
+
+#### Scenario: FP-34 What moves on the skyline
+
+- **WHEN** the player looks around in first person in the Underworld, the Lernaean Marsh, or a realm named with an aurora or a meteor shower
+- **THEN** respectively a cavern roof with stalactites hangs overhead and souls drift over the far walls, marsh lights drift over the far hills, an aurora wavers over the sky, or shooting stars fall every few seconds
 
 #### Scenario: FP-31 The same skyline
 

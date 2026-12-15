@@ -78,6 +78,27 @@ describe('Horizon', () => {
     expect(any).toBe(false);
   });
 
+  it('waves an aurora over open realms that have one (FP-34)', () => {
+    expect(sky(new Horizon(olympus))['uAuroraOn'].value).toBe(0);
+    const aurora = { ...olympus, skyline: { aurora: 0x6ff0b4 } };
+    expect(sky(new Horizon(aurora))['uAuroraOn'].value).toBe(1);
+    expect(sky(new Horizon({ ...aurora, sky: false }))['uAuroraOn'].value).toBe(0);
+  });
+
+  it('roofs a cavern over the walls, its rock in the sky above it too (FP-34)', () => {
+    const cavern = new Horizon({ ...olympus, sky: false, skyline: { cavern: true } });
+    expect(sky(cavern)['uCavern'].value).toBe(1);
+    expect(has(cavern, 'uRock')).toHaveLength(2);
+    expect(has(new Horizon(olympus), 'uRock')).toHaveLength(1);
+  });
+
+  it('draws wisps where the realm has them (FP-34)', () => {
+    const wisps = new Horizon({ ...olympus, skyline: { wisps: 6 } });
+    const mesh = meshes(wisps).find((m) => m.geometry.getAttribute('aBase') !== undefined);
+    expect(mesh?.geometry.getAttribute('aBase').count).toBe(6 * 4);
+    expect(meshes(new Horizon(olympus)).some((m) => m.geometry.getAttribute('aBase'))).toBe(false);
+  });
+
   it('sends shooting stars over open realms only', () => {
     const eye = new THREE.Vector3();
     const open = new Horizon(olympus);
@@ -90,5 +111,23 @@ describe('Horizon', () => {
       expect(sky(under)['uMeteor'].value).toBe(-1);
     }
     expect(seen).toBe(true);
+  });
+
+  it('rains shooting stars in a meteor shower (FP-34)', () => {
+    const eye = new THREE.Vector3();
+    const count = (h: Horizon) => {
+      let n = 0;
+      let was = false;
+      for (let i = 0; i < 60 * 60; i++) {
+        h.update(eye, i * 16, 1 / 60);
+        const on = sky(h)['uMeteor'].value >= 0;
+        if (on && !was) n++;
+        was = on;
+      }
+      return n;
+    };
+    const shower = count(new Horizon({ ...olympus, skyline: { meteorShower: true } }));
+    expect(shower).toBeGreaterThan(count(new Horizon(olympus)) * 2);
+    expect(shower).toBeGreaterThan(12);
   });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SEGMENTS, heightAt, skyline, turnDelta } from './skyline';
+import { ROOF_TOP, SEGMENTS, heightAt, skyline, turnDelta } from './skyline';
 
 const top = (heights: Float32Array) => Math.max(...heights);
 
@@ -57,6 +57,38 @@ describe('skyline', () => {
     expect(tree.glows.some((g) => g.kind === 'landmark')).toBe(true);
     const bare = skyline({ seed: 'x', sky: true, skyline: { landmark: { kind: 'tree' } } });
     expect(bare.glows.some((g) => g.kind === 'landmark')).toBe(false);
+  });
+
+  it('lowers the near hills before a palace or a tree, so it stands whole (FP-32)', () => {
+    for (const kind of ['palace', 'tree'] as const) {
+      const s = skyline({
+        seed: 'labyrinth_of_crete',
+        sky: false,
+        skyline: { landmark: { kind } },
+      });
+      expect(heightAt(s.layers[2], s.landmark!.t)).toBeLessThan(0.01);
+    }
+  });
+
+  it('hangs a cavern’s roof with stalactites only under the earth (FP-34)', () => {
+    const s = skyline({ seed: 'the_underworld', sky: false, skyline: { cavern: true } });
+    const roof = s.roof!;
+    expect(roof).toBeDefined();
+    expect(Math.max(...roof)).toBeLessThan(ROOF_TOP);
+    // Long stalactites hang well below the vault, yet above the cavern walls' feet.
+    expect(Math.min(...roof)).toBeLessThan(0.55);
+    expect(Math.min(...roof)).toBeGreaterThan(0.2);
+    expect(skyline({ seed: 'x', sky: true, skyline: { cavern: true } }).roof).toBeUndefined();
+    expect(skyline({ seed: 'x', sky: false }).roof).toBeUndefined();
+  });
+
+  it('sets the realm’s wisps drifting over the hills, leaving the rest of the skyline as it was (FP-34)', () => {
+    const plain = skyline({ seed: 'lernaean_marsh', sky: false });
+    const s = skyline({ seed: 'lernaean_marsh', sky: false, skyline: { wisps: 10 } });
+    expect(plain.wisps).toHaveLength(0);
+    expect(s.wisps).toHaveLength(10);
+    for (const w of s.wisps) expect(w.e).toBeGreaterThan(heightAt(s.layers[w.layer], w.t));
+    expect(s.layers[0].heights).toEqual(plain.layers[0].heights);
   });
 
   it('lights the realm’s fires on the hills, clear of its landmark (FP-33)', () => {

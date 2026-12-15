@@ -1,12 +1,22 @@
 import * as THREE from 'three';
 import type { Skyline } from '../../data/types';
-import { FOOT, Point, SEGMENTS, SkylineShape, heightAt, random, skyline } from './skyline';
+import {
+  FOOT,
+  Point,
+  ROOF_SEGMENTS,
+  ROOF_TOP,
+  SEGMENTS,
+  SkylineShape,
+  heightAt,
+  random,
+  skyline,
+} from './skyline';
 
 /**
  * The first-person horizon (spec: first-person-view / the horizon): a sky that darkens from a glowing horizon to the
- * zenith, with stars, the Milky Way, shooting stars, a moon, clouds and lightning where the realm has them, and
- * layers of distant mountains, cavern walls, ruins and the realm's landmark standing round the arena, with fires on
- * the hills and fog drifting between the ranges. All of it follows the eye, so it never comes closer; its colours
+ * zenith, with stars, the Milky Way, shooting stars, a moon, clouds, an aurora and lightning where the realm has them
+ * (or a cavern's roof), and layers of distant mountains, cavern walls, ruins and the realm's landmark standing round
+ * the arena, with fires and wisps on the hills and fog drifting between the ranges. All of it follows the eye, so it never comes closer; its colours
  * come from the realm's own data (D4) and its shapes from `skyline`, seeded by the realm's id.
  */
 export interface HorizonOptions {
@@ -33,11 +43,13 @@ const FLASH = 0.35;
 /** Shooting stars: seconds between them, and how long one takes to cross. */
 const METEOR_EVERY: readonly [number, number] = [7, 16];
 const METEOR_TIME = 0.8;
+/** In a meteor shower. */
+const SHOWER_EVERY: readonly [number, number] = [1.2, 3.5];
 /** Segments of a lightning bolt, its trunk and one branch. */
 const BOLT_TRUNK = 16;
 const BOLT_BRANCH = 8;
 /** Draw order: the sky first, then each layer (far to near) with what stands on it. */
-const ORDER = { sky: -40, layer: -36, step: 4, water: -20, bolt: -35 };
+const ORDER = { sky: -40, roof: -38, layer: -36, step: 4, wisps: -25, water: -20, bolt: -35 };
 
 type Rgb = [number, number, number];
 const rgb = (c: number): Rgb => [
@@ -94,6 +106,26 @@ float noise2(vec2 p) {
 }
 `;
 
+/** A cavern's rock overhead, the same on its roof and in the sky above it: lit from below, specked with light. */
+const CAVERN_GLSL = /* glsl */ `
+vec3 cavernRock(vec3 d) {
+  float slope = d.y / max(length(d.xz), 0.05);
+  float n = fbm(d * 9.0, uDetail > 0.5 ? 4 : 2);
+  vec3 c = uRock * (0.45 + 1.0 * n);
+  // Lit from below by the realm's fires, less the higher the rock.
+  c += uGlow * 0.6 * exp(-slope * 1.4) * (0.4 + n);
+  // Glowing specks in the rock: crystals, or worms of light, slowly pulsing.
+  vec3 p = d * 150.0;
+  vec3 cell = floor(p);
+  float r = hash(cell);
+  if (r > 0.986) {
+    float s = 1.0 - smoothstep(0.0, 0.35, length(fract(p) - 0.5));
+    c += uGlow * 3.5 * s * (0.55 + 0.45 * sin(uTime * 0.7 + r * 500.0));
+  }
+  return c;
+}
+`;
+
 const SKY_VERTEX = /* glsl */ `
 varying vec3 vDir;
 void main() {
@@ -120,8 +152,14 @@ uniform float uClouds;
 uniform float uFlash;
 uniform float uTime;
 uniform float uDetail;
+uniform float uCavern;
+uniform vec3 uRock;
+uniform vec3 uAurora;
+uniform float uAuroraOn;
+uniform float uAuroraTurn;
 varying vec3 vDir;
 ${NOISE_GLSL}
+${CAVERN_GLSL}
 void main() {
   vec3 d = normalize(vDir);
   float h = d.y;
@@ -155,6 +193,20 @@ void main() {
       float fade = sin(uMeteor * 3.14159);
       c += vec3(0.95, 0.95, 1.0) * s * s * exp(-dist * dist * 4.0e6) * fade * 1.4;
     }
+    if (uAuroraOn > 0.5) {
+      // An aurora: curtains of rays hanging over one side of the sky, waving slowly, paler and redder at the top.
+      float az = atan(d.z, d.x) / 6.2831853;
+      float dz = az - uAuroraTurn;
+      dz -= floor(dz + 0.5);
+      float span = exp(-dz * dz / 0.025);
+      float foot = 0.22 + 0.05 * sin(dz * 30.0 + uTime * 0.12) + 0.03 * sin(dz * 71.0 - uTime * 0.21);
+      float rays = 0.25 + 0.75 * pow(noise2(vec2(az * 520.0 + uTime * 0.3, uTime * 0.05)), 1.5);
+      float rise = h - foot;
+      // A bright hem at the curtain's foot, its rays fading upward.
+      float curtain = smoothstep(-0.01, 0.006, rise) * (exp(-max(rise, 0.0) * 5.0) + 0.8 * exp(-max(rise, 0.0) * 45.0));
+      vec3 tint = mix(uAurora, uAurora.brg * 0.7 + vec3(0.25, 0.0, 0.2), smoothstep(0.03, 0.3, rise));
+      c += tint * curtain * rays * span * 0.7 * (0.7 + 0.3 * sin(uTime * 0.37 + dz * 9.0));
+    }
     // The moon: a pale disc with darker seas, and its halo.
     float a = acos(clamp(dot(d, uMoonDir), -1.0, 1.0));
     float disc = 1.0 - smoothstep(0.046, 0.05, a);
@@ -175,6 +227,10 @@ void main() {
     c += uMoonColor * dense * moonNear * 0.45;
     c += uGlow * dense * exp(-above * 8.0) * 0.8;
     c += uFlashColor * uFlash * dense * 0.7;
+  }
+  if (uCavern > 0.5) {
+    // Above the cavern's roof (drawn over the lower sky), the same rock.
+    c = mix(c, cavernRock(d), smoothstep(${(ROOF_TOP * 0.8).toFixed(2)}, ${(ROOF_TOP * 0.95).toFixed(2)}, h / max(length(d.xz), 0.05)));
   }
   c = mix(c, uHaze, 1.0 - smoothstep(-0.03, 0.0, h));
   // Lightning lights the whole sky for a moment.
@@ -227,6 +283,7 @@ varying float vLight;
 varying float vLit;
 varying float vSnow;
 varying float vTurn;
+${NOISE_GLSL}
 float hash1(float x) {
   return fract(sin(x * 12.9898) * 43758.5453);
 }
@@ -241,6 +298,10 @@ void main() {
   vec3 c = mix(uBase, uColor, k);
   // Slopes facing the moon catch its light, most near the ridge.
   c += uMoonLit * vLit * smoothstep(vTop * 0.3, vTop, vRise) * k;
+  // Stone, not paper: rough rock, and gullies running down the slopes.
+  float rock = noise2(vec2(vTurn * 900.0, vRise * 420.0)) * 0.6 + noise2(vec2(vTurn * 2600.0, vRise * 1300.0)) * 0.4;
+  float gully = noise2(vec2(vTurn * 700.0, vRise * 60.0));
+  c *= 0.8 + 0.32 * rock - 0.12 * smoothstep(0.55, 0.85, gully);
   if (vSnow > 0.0) {
     // Snow on the heights, its lower edge ragged.
     float line = vTop - vSnow * (0.55 + 0.45 * noise1(vTurn * 2400.0));
@@ -392,12 +453,82 @@ uniform float uTime;
 varying vec2 vUv;
 ${NOISE_GLSL}
 void main() {
-  vec3 p = vec3(vUv.x * 3.0, vUv.y * 4.0 - uTime * 0.12, uTime * 0.02);
-  float n = fbm(p, 3);
-  float side = 1.0 - smoothstep(0.15, 0.5, abs(vUv.x - 0.5));
+  vec3 p = vec3(vUv.x * 2.5, vUv.y * 4.0 - uTime * 0.12, uTime * 0.02);
+  float n = fbm(p, 3) * 0.75 + noise(p * 3.1) * 0.25;
+  float side = 1.0 - smoothstep(0.2, 0.5, abs(vUv.x - 0.5) + (0.5 - n) * 0.25);
   float a = smoothstep(0.18, 0.5, n) * side * (1.0 - smoothstep(0.55, 1.0, vUv.y)) * smoothstep(0.0, 0.04, vUv.y);
   vec3 c = mix(uGlow, uSmoke, smoothstep(0.0, 0.3, vUv.y));
   gl_FragColor = vec4(c, a * 0.9);
+}
+`;
+
+/** A cavern's roof: the rock overhead, stalactites hanging from it, their tips catching the light from below. */
+const ROOF_VERTEX = /* glsl */ `
+attribute float aEdge;
+varying vec3 vDir;
+varying float vRise;
+varying float vEdge;
+void main() {
+  vDir = position;
+  vRise = position.y / ${RADIUS.toFixed(1)};
+  vEdge = aEdge;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+}
+`;
+
+const ROOF_FRAGMENT = /* glsl */ `
+uniform vec3 uRock;
+uniform vec3 uGlow;
+uniform vec3 uFlashColor;
+uniform float uFlash;
+uniform float uTime;
+uniform float uDetail;
+varying vec3 vDir;
+varying float vRise;
+varying float vEdge;
+${NOISE_GLSL}
+${CAVERN_GLSL}
+void main() {
+  vec3 c = cavernRock(normalize(vDir));
+  c += uGlow * 0.9 * exp(-(vRise - vEdge) * 70.0);
+  c += uFlashColor * uFlash * 0.1;
+  gl_FragColor = vec4(c, 1.0);
+}
+`;
+
+/** Wisps drifting over the far ground: souls, marsh lights, fading in and out. */
+const WISP_VERTEX = /* glsl */ `
+attribute vec2 aBase;
+attribute vec2 aCorner;
+attribute float aSeed;
+uniform float uTime;
+varying vec2 vCorner;
+varying float vFade;
+void main() {
+  float t = aBase.x + 0.012 * sin(uTime * 0.09 + aSeed * 5.0) + 0.005 * sin(uTime * 0.31 + aSeed * 13.0);
+  float e = aBase.y + 0.006 * sin(uTime * 0.45 + aSeed * 7.0);
+  float size = 0.016;
+  float a = (t + aCorner.x * size / 6.2831853) * 6.2831853;
+  // Taller than wide: room for the faint tail it trails upward.
+  float up = aCorner.y * 2.0 + 1.0;
+  vec3 p = vec3(cos(a), e + up * size, sin(a)) * ${(RADIUS - 1).toFixed(1)};
+  vCorner = vec2(aCorner.x, up);
+  vFade = smoothstep(-0.3, 0.7, sin(uTime * 0.23 + aSeed * 3.1));
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+}
+`;
+
+const WISP_FRAGMENT = /* glsl */ `
+uniform vec3 uColor;
+varying vec2 vCorner;
+varying float vFade;
+void main() {
+  float r = length(vCorner);
+  float core = 1.0 - smoothstep(0.0, 0.2, r);
+  float halo = exp(-r * r * 6.0) * 0.55;
+  // A faint tail rising from it, as from a soul or a marsh light.
+  float tail = exp(-vCorner.x * vCorner.x * 30.0) * smoothstep(0.0, 0.3, vCorner.y) * (1.0 - smoothstep(0.3, 3.0, vCorner.y));
+  gl_FragColor = vec4(uColor * (core * 2.2 + halo * 1.3 + tail * 0.5) * vFade, 1.0);
 }
 `;
 
@@ -505,6 +636,8 @@ export class Horizon {
     this.haze = new THREE.Color(haze[0], haze[1], haze[2]);
     const moonColor = add([ambient, 0.35], [[1, 1, 1], 0.62]);
     const flashColor = vec(rgb(o.lightning?.color ?? 0xffffff));
+    // A cavern's rock: a little lighter than the dark beyond it, so the roof stands out.
+    const rock = add([dark, 1.25], [horizon, 0.3]);
     const time = this.time;
     const flash = this.flash;
 
@@ -529,6 +662,11 @@ export class Horizon {
           uFlash: flash,
           uTime: time,
           uDetail: this.detail,
+          uCavern: { value: shape.roof ? 1 : 0 },
+          uRock: { value: vec(rock) },
+          uAurora: { value: vec(rgb(o.skyline?.aurora ?? 0)) },
+          uAuroraOn: { value: o.sky && o.skyline?.aurora !== undefined ? 1 : 0 },
+          uAuroraTurn: { value: shape.moon.t + 0.35 },
         },
         vertexShader: SKY_VERTEX,
         fragmentShader: SKY_FRAGMENT,
@@ -536,6 +674,25 @@ export class Horizon {
       }),
       ORDER.sky,
     );
+
+    if (shape.roof) {
+      this.add(
+        this.roofGeometry(shape.roof),
+        new THREE.ShaderMaterial({
+          uniforms: {
+            uRock: { value: vec(rock) },
+            uGlow: { value: vec(glowBand) },
+            uFlashColor: { value: flashColor },
+            uFlash: flash,
+            uTime: time,
+            uDetail: this.detail,
+          },
+          vertexShader: ROOF_VERTEX,
+          fragmentShader: ROOF_FRAGMENT,
+        }),
+        ORDER.roof,
+      );
+    }
 
     // The ranges, far to near: from the glowing sky toward the dark (aerial perspective), near ones almost black.
     const lit = add([horizon, 1], [glowBand, 1]);
@@ -599,6 +756,19 @@ export class Horizon {
         );
       }
     });
+
+    if (shape.wisps.length > 0) {
+      this.add(
+        this.wispGeometry(shape.wisps),
+        new THREE.ShaderMaterial({
+          uniforms: { uColor: { value: vec(glow) }, uTime: time },
+          vertexShader: WISP_VERTEX,
+          fragmentShader: WISP_FRAGMENT,
+          blending: THREE.AdditiveBlending,
+        }),
+        ORDER.wisps,
+      );
+    }
 
     // A volcano's smoke, rising behind the nearer ranges.
     if (shape.plume) {
@@ -787,24 +957,82 @@ export class Horizon {
     return geometry;
   }
 
+  private roofGeometry(edge: Float32Array): THREE.BufferGeometry {
+    const positions: number[] = [];
+    const edges: number[] = [];
+    const index: number[] = [];
+    for (let i = 0; i <= ROOF_SEGMENTS; i++) {
+      const e = edge[i % ROOF_SEGMENTS];
+      positions.push(...place(i / ROOF_SEGMENTS, e), ...place(i / ROOF_SEGMENTS, ROOF_TOP));
+      edges.push(e, e);
+      if (i < ROOF_SEGMENTS)
+        index.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
+    }
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geometry.setAttribute('aEdge', new THREE.Float32BufferAttribute(edges, 1));
+    geometry.setIndex(index);
+    return geometry;
+  }
+
+  private wispGeometry(wisps: SkylineShape['wisps']): THREE.BufferGeometry {
+    const positions: number[] = [];
+    const bases: number[] = [];
+    const corners: number[] = [];
+    const seeds: number[] = [];
+    const index: number[] = [];
+    wisps.forEach((w, n) => {
+      for (const [cx, cy] of [
+        [-1, -1],
+        [1, -1],
+        [1, 1],
+        [-1, 1],
+      ]) {
+        // Where it starts; the shader moves it.
+        positions.push(...place(w.t, w.e, RADIUS - 1));
+        bases.push(w.t, w.e);
+        corners.push(cx, cy);
+        seeds.push(n * 2.39 + 0.7);
+      }
+      const v = n * 4;
+      index.push(v, v + 1, v + 2, v, v + 2, v + 3);
+    });
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geometry.setAttribute('aBase', new THREE.Float32BufferAttribute(bases, 2));
+    geometry.setAttribute('aCorner', new THREE.Float32BufferAttribute(corners, 2));
+    geometry.setAttribute('aSeed', new THREE.Float32BufferAttribute(seeds, 1));
+    geometry.setIndex(index);
+    return geometry;
+  }
+
   private plumeGeometry(t: number, e: number): THREE.BufferGeometry {
-    // Narrow at the crater, spreading and leaning with the wind as it rises.
-    const corners: [number, number, number, number][] = [
-      [-0.012, 0, 0, 0],
-      [0.012, 0, 1, 0],
-      [0.2, 0.32, 1, 1],
-      [-0.06, 0.32, 0, 1],
-    ];
+    // Narrow at the crater, spreading and bending with the wind as it rises: a grid, so the smoke has no seams.
+    const across = 6;
+    const up = 12;
     const positions: number[] = [];
     const uvs: number[] = [];
-    for (const [x, y, u, v] of corners) {
-      positions.push(...place(t + x / (Math.PI * 2), e + y, RADIUS - 2));
-      uvs.push(u, v);
+    const index: number[] = [];
+    for (let j = 0; j <= up; j++) {
+      const v = j / up;
+      const half = 0.012 + 0.13 * v;
+      const lean = 0.03 * v + 0.07 * v * v;
+      for (let i = 0; i <= across; i++) {
+        const u = i / across;
+        const x = lean + (u * 2 - 1) * half;
+        positions.push(...place(t + x / (Math.PI * 2), e + 0.32 * v, RADIUS - 2));
+        uvs.push(u, v);
+        if (i < across && j < up) {
+          const a = j * (across + 1) + i;
+          const b = a + across + 1;
+          index.push(a, a + 1, b + 1, a, b + 1, b);
+        }
+      }
     }
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
     geometry.setAttribute('aUv', new THREE.Float32BufferAttribute(uvs, 2));
-    geometry.setIndex([0, 1, 2, 0, 2, 3]);
+    geometry.setIndex(index);
     return geometry;
   }
 
@@ -855,7 +1083,7 @@ export class Horizon {
 
   private scheduleMeteor(): void {
     if (!this.o.sky) return;
-    const [a, b] = METEOR_EVERY;
+    const [a, b] = this.o.skyline?.meteorShower ? SHOWER_EVERY : METEOR_EVERY;
     this.nextMeteor = this.clock + a + (b - a) * this.next();
   }
 

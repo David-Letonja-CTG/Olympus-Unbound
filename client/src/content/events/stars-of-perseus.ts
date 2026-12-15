@@ -183,7 +183,7 @@ const ISLE_OF_GORGONS: RealmDefinition = {
     fog: 0x8aa0a0,
     particles: 0xd0fff0,
     // What stands on the far horizon in first person (spec: first-person-view / the horizon).
-    skyline: { landmark: { kind: 'sea' }, fires: 2 },
+    skyline: { landmark: { kind: 'sea' }, fires: 2, meteorShower: true },
     ambience: {
       weather: { kind: 'fireflies', rate: 5, color: 0xd8f0ff, wind: 8 },
       lightning: { every: [10, 20], color: 0xd8f0ff },

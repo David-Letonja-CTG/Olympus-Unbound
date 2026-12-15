@@ -12,6 +12,10 @@ import type { Skyline } from '../../data/types';
 export const SEGMENTS = 720;
 /** How far below the horizon the layers reach (tan): under the far edge of the ground. */
 export const FOOT = -0.12;
+/** Segments round a cavern's roof: finer, for the stalactites' points. */
+export const ROOF_SEGMENTS = 1440;
+/** How high a cavern's roof reaches (tan): above it the sky draws the same rock. */
+export const ROOF_TOP = 1.5;
 /** Column width and gap, in turns. */
 const COLUMN = 0.4 / 360;
 const GAP = 0.6 / 360;
@@ -99,6 +103,10 @@ export interface SkylineShape {
   readonly water?: { readonly kind: 'sea' | 'river'; readonly t: number; readonly half: number };
   /** Where a volcano's smoke rises from. */
   readonly plume?: { readonly t: number; readonly e: number };
+  /** Under a cavern's roof: its lower edge (tan) per roof segment, stalactites hanging from it. */
+  readonly roof?: Float32Array;
+  /** Where wisps drift: over the middle or near ridge. */
+  readonly wisps: readonly { readonly t: number; readonly e: number; readonly layer: number }[];
 }
 
 export interface SkylineOptions {
@@ -404,7 +412,7 @@ function tree(next: Rand, layer: SkylineLayer, at: number, fruit: boolean, glows
 function palace(next: Rand, layer: SkylineLayer, at: number, glows: Glow[]): number {
   const half = 0.042;
   const ground = level(layer.heights, at - half, at + half, 8);
-  const tier = 0.04;
+  const tier = 0.05;
   const pieces: Piece[] = [];
   let top = ground;
   const tiers = [1, 0.74, 0.46];
@@ -489,6 +497,40 @@ function snowfall(layer: SkylineLayer, spec: LayerSpec): void {
   }
 }
 
+/** A cavern's roof: a rough vault with stalactites of every size hanging from it, some in clusters. */
+function roof(next: Rand): Float32Array {
+  const broad = ring(next, 10);
+  const fine = ring(next, 70);
+  const edge = new Float32Array(ROOF_SEGMENTS);
+  for (let i = 0; i < ROOF_SEGMENTS; i++) {
+    const t = i / ROOF_SEGMENTS;
+    edge[i] = 0.62 + 0.22 * broad(t) + 0.06 * fine(t);
+  }
+  const hang = (at: number, length: number, half: number) => {
+    const first = Math.floor((at - half) * ROOF_SEGMENTS);
+    const last = Math.ceil((at + half) * ROOF_SEGMENTS);
+    const top =
+      edge[((Math.round(at * ROOF_SEGMENTS) % ROOF_SEGMENTS) + ROOF_SEGMENTS) % ROOF_SEGMENTS];
+    for (let i = first; i <= last; i++) {
+      const j = ((i % ROOF_SEGMENTS) + ROOF_SEGMENTS) % ROOF_SEGMENTS;
+      const x = Math.abs(i / ROOF_SEGMENTS - at) / half;
+      if (x >= 1) continue;
+      edge[j] = Math.min(edge[j], top - length * Math.pow(1 - x, 1.8));
+    }
+  };
+  for (let c = 0; c < 26; c++) {
+    // A cluster: one long stalactite among shorter ones.
+    const at = next();
+    const length = 0.1 + 0.2 * next() * next();
+    hang(at, length, 0.003 + 0.004 * next());
+    for (let k = 0; k < 4; k++) {
+      const l = length * (0.2 + 0.5 * next());
+      hang(at + (next() - 0.5) * 0.02, l, 0.0015 + 0.003 * next());
+    }
+  }
+  return edge;
+}
+
 /** Picks a turn for something that should keep clear of the turns in `clear` (each `[turn, half width]`). */
 function clearTurn(next: Rand, clear: readonly (readonly [number, number])[]): number {
   let t = next();
@@ -540,12 +582,15 @@ export function skyline(o: SkylineOptions): SkylineShape {
     landmark = { kind: 'volcano', t: at, e: top };
     plume = { t: at, e: top };
   } else if (sight?.kind === 'tree') {
+    // The near hills fall away before it, so it stands whole from its roots.
+    carve(layers, at, 0.035, 0.004, 2);
     landmark = {
       kind: 'tree',
       t: at,
       e: tree(next, layers[1], at, sight.glow !== undefined, glows),
     };
   } else if (sight?.kind === 'palace') {
+    carve(layers, at, 0.075, 0.004, 2);
     landmark = { kind: 'palace', t: at, e: palace(next, layers[1], at, glows) };
   }
   if (landmark) clear.push([at, water ? water.half + 0.01 : 0.07]);
@@ -582,5 +627,13 @@ export function skyline(o: SkylineOptions): SkylineShape {
       }
     }
   }
-  return { layers, glows, moon, galaxy, landmark, water, plume };
+  // Drawn last from the random, so the shapes above stay as they were.
+  const wisps: { t: number; e: number; layer: number }[] = [];
+  for (let w = 0; w < (o.skyline?.wisps ?? 0); w++) {
+    const l = 1 + (w % 2);
+    const t = next();
+    wisps.push({ t, e: heightAt(layers[l], t) + 0.004 + next() * 0.02, layer: l });
+  }
+  const vault = o.skyline?.cavern && !o.sky ? roof(next) : undefined;
+  return { layers, glows, moon, galaxy, landmark, water, plume, roof: vault, wisps };
 }
