@@ -180,6 +180,8 @@ const PEAKS_OF_CAUCASUS: RealmDefinition = {
     ambient: 0x8a7870,
     fog: 0x9a7a6a,
     particles: 0xffb060,
+    // What stands on the far horizon in first person (spec: first-person-view / the horizon).
+    skyline: { landmark: { kind: 'volcano', glow: 0xffb060 }, fires: 2, snow: true },
     ambience: {
       weather: { kind: 'fireflies', rate: 8, color: 0xffc070, wind: 10 },
       lightning: { every: [6, 12], color: 0xffb0e0 },

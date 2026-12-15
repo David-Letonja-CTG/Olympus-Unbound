@@ -163,6 +163,8 @@ const PEAKS_OF_THRACE: RealmDefinition = {
     ambient: 0x7888a8,
     fog: 0xb0c0d8,
     particles: 0xe8f4ff,
+    // What stands on the far horizon in first person (spec: first-person-view / the horizon).
+    skyline: { landmark: { kind: 'summit' }, fires: 3, snow: true, aurora: 0x6ff0b4 },
     ambience: {
       weather: { kind: 'snow', rate: 16, color: 0xf4f8ff, wind: 70 },
       clouds: 0.2,

@@ -12,7 +12,7 @@ import { queueAssets, SpriteResolver } from './assets';
 import { Atmosphere, LightMap, QUALITY, viewAround } from './atmosphere';
 import { Ambience } from './ambience';
 import { Effects } from './effects';
-import type { FirstPersonView } from './first-person/first-person-view';
+import type { FirstPersonSettings, FirstPersonView } from './first-person/first-person-view';
 import { LookState, TURN_SPEED, turn } from './first-person/view-math';
 import { GroundBuilder } from './ground-canvas';
 import { InputReader } from './input';
@@ -220,7 +220,7 @@ export class ArenaScene extends Phaser.Scene {
     this.lightMap.setQuality(profile);
     this.atmosphere.setQuality(profile);
     this.ambience.setQuality(profile);
-    this.firstPerson?.setQuality(settings.quality, settings.lookSpeed);
+    this.firstPerson?.configure(firstPersonSettings(settings));
   }
 
   /** The run is drawn in first person: allowed here, chosen in the settings (spec: first-person-view / choosing). */
@@ -270,6 +270,15 @@ export class ArenaScene extends Phaser.Scene {
       statics: this.view.statics,
       ambient: realm.atmosphere.ambient,
       background: this.host.backgroundColor,
+      horizon: {
+        seed: realm.id,
+        fog: realm.atmosphere.fog,
+        glow: realm.atmosphere.particles,
+        sky: realm.atmosphere.moon ?? true,
+        clouds: realm.atmosphere.ambience?.clouds ?? 0,
+        lightning: realm.atmosphere.ambience?.lightning,
+        skyline: realm.atmosphere.skyline,
+      },
       look: this.host.look,
       tokenSprite: event?.currency.sprite,
       // Letting go of the mouse pauses a solo run, like Escape in the top-down view (spec: FP-14).
@@ -279,7 +288,7 @@ export class ArenaScene extends Phaser.Scene {
         if (driver.pause()) this.host.emit({ type: 'paused' });
       },
     });
-    view.setQuality(settings.quality, settings.lookSpeed);
+    view.configure(firstPersonSettings(settings));
     return view;
   }
 
@@ -330,12 +339,15 @@ export class ArenaScene extends Phaser.Scene {
       this.view.syncStatic(world, time);
       const focus = driver.focus();
       camera.centerOn(focus.x, focus.y);
-      this.host.sound.setListener(focus.x, focus.y, camera.worldView.width / 2);
+      // Heard from where the god looks (spec: first-person-view / FP-26).
+      this.host.sound.setListener(focus.x, focus.y, camera.worldView.width / 2, this.host.look.yaw);
       this.firstPerson.render({
         world,
         alpha,
         time,
         delta: this.game.loop.rawDelta,
+        step: driver.phase === 'playing' ? dt : 0,
+        arenaLights: (lights) => this.view.addArenaLights(lights, time),
         localId: driver.localId,
         focus,
         playing: !driver.paused && driver.phase === 'playing',
@@ -405,8 +417,9 @@ export class ArenaScene extends Phaser.Scene {
 
   private handle(event: SimEvent, firstPerson = false): void {
     const { sound, emit, driver } = this.host;
-    // The top-down effects are not drawn in first person; they would only pile up unseen.
-    if (!firstPerson) this.effects.handle(event);
+    // Each view draws its own effects; the other's would only pile up unseen.
+    if (firstPerson) this.firstPerson?.handle(event, driver.world, driver.localIds);
+    else this.effects.handle(event);
     switch (event.type) {
       case 'hit':
         sound.play(event.crit ? 'crit' : HIT_SOUNDS[event.element], event);
@@ -496,7 +509,7 @@ export class ArenaScene extends Phaser.Scene {
         // The crown of the tree gets its own fanfare, a golden flash and a heavy shake.
         if (event.tier >= 3) {
           sound.play('apotheosis');
-          this.cameras.main.flash(500, 255, 228, 150);
+          if (!firstPerson) this.cameras.main.flash(500, 255, 228, 150);
           this.shake(900, 0.01);
         } else sound.play('synergy');
         return;
@@ -553,7 +566,10 @@ export class ArenaScene extends Phaser.Scene {
   }
 
   private shake(duration: number, intensity: number): void {
-    if (this.host.settings().screenShake) this.cameras.main.shake(duration, intensity);
+    if (!this.host.settings().screenShake) return;
+    // In first person the view turns a little instead (spec: first-person-view / combat feedback).
+    if (this.firstPersonActive) this.firstPerson?.shake(duration, intensity, this.time.now);
+    else this.cameras.main.shake(duration, intensity);
   }
 
   private autoPause(): void {
@@ -602,4 +618,15 @@ export class ArenaScene extends Phaser.Scene {
     const zoom = this.baseZoom * this.partyZoom;
     if (Math.abs(this.cameras.main.zoom - zoom) > 1e-4) this.cameras.main.setZoom(zoom);
   }
+}
+
+/** The settings the first-person view follows (spec: first-person-view / combat feedback, quality). */
+function firstPersonSettings(settings: GameSettings): FirstPersonSettings {
+  return {
+    quality: settings.quality,
+    lookSpeed: settings.lookSpeed,
+    damageNumbers: settings.damageNumbers,
+    enemyHealthBars: settings.enemyHealthBars,
+    particles: QUALITY[settings.quality].particles,
+  };
 }

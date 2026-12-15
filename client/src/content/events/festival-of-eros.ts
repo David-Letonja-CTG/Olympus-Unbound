@@ -188,6 +188,8 @@ const GARDEN_OF_APHRODITE: RealmDefinition = {
     ambient: 0xa88898,
     fog: 0xd8a8bc,
     particles: 0xffc8d8,
+    // What stands on the far horizon in first person (spec: first-person-view / the horizon).
+    skyline: { landmark: { kind: 'sea' }, fires: 3 },
     ambience: {
       weather: { kind: 'leaves', sprite: 'petal_rose', rate: 6, color: 0xff8ab0, wind: 16 },
       glints: { terrain: ['pool'], color: 0xffe0ec },

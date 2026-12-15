@@ -551,6 +551,33 @@ export interface ObstacleKind {
 }
 
 /**
+ * What stands on a realm's far horizon in first person, drawn by the view only (spec: first-person-view / the
+ * horizon): its one great sight, fires on the far hills (in the realm's particle colour), snow on the highest
+ * peaks, and what moves there: wisps, an aurora, a shower of shooting stars, or a cavern's roof overhead. Kinds:
+ * `summit` (a towering peak with a lit temple), `volcano` (a cone with a glowing crater and a plume), `sea` (open
+ * water under the moon), `river` (a glowing river at the foot of the hills or cavern walls), `tree` (a vast tree,
+ * with glowing fruit if `glow` is set), `palace` (a stepped palace with lit windows).
+ */
+export interface Skyline {
+  readonly landmark?: {
+    readonly kind: 'summit' | 'volcano' | 'sea' | 'river' | 'tree' | 'palace';
+    /** Its light: the temple, the crater, the river, the fruit, the windows (default: the realm's particles). */
+    readonly glow?: number;
+  };
+  /** How many fires flicker on the far hills. */
+  readonly fires?: number;
+  readonly snow?: boolean;
+  /** How many wisps (souls, marsh lights) drift over the far ground, in the realm's particle colour. */
+  readonly wisps?: number;
+  /** Curtains of light in this colour waver over the sky (realms with a sky only). */
+  readonly aurora?: number;
+  /** Shooting stars fall every few seconds instead of now and then (realms with a sky only). */
+  readonly meteorShower?: boolean;
+  /** Under the earth: a rock vault overhead, stalactites hanging from it, glowing specks in the rock. */
+  readonly cavern?: boolean;
+}
+
+/**
  * A realm's ambient life, drawn by the view only (spec: visual-atmosphere / ambient life): weather on the wind
  * (`rate` particles per second at High, `wind` px/s sideways), lightning, cloud shadows (their opacity), glints on
  * water terrain, smoke from fires (its colour) and a few creatures that flee from the gods.
@@ -816,6 +843,7 @@ export interface RealmDefinition {
     /** A moon over the realm on its loading screen (default true; the Underworld has no sky). */
     readonly moon?: boolean;
     readonly ambience?: Ambience;
+    readonly skyline?: Skyline;
   };
   readonly map: MapGenConfig;
   /** Lore lines and tips for the loading screen. */

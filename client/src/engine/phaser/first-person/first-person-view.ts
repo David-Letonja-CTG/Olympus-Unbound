@@ -6,14 +6,19 @@ import { GraphicsQuality } from '../../session';
 import { playerLook, skinnedSprite } from '../../sim/look';
 import { GATE_STAND_SECONDS } from '../../sim/realms';
 import { STEP } from '../../sim/run-state';
+import { SimEvent } from '../../sim/types';
 import { FramePlayer, WorldFrame } from '../../sim/world-frame';
 import { ResolvedSprite, SpriteResolver } from '../assets';
+import { LightSink } from '../atmosphere';
 import { WalkHold } from '../walk-hold';
 import { StaticSprite } from '../world-view';
-import { Billboards, FOG_GLSL, QuadFrame, viewUniforms } from './billboards';
+import { Billboards, FOG_GLSL, QuadFrame, QuadOptions, viewUniforms } from './billboards';
+import { CombatEffects } from './combat-effects';
 import { Decals } from './decals';
+import { Horizon, HorizonOptions } from './horizon';
+import { PointLights } from './lights';
 import { MouseLook } from './mouse-look';
-import { Overlay } from './overlay';
+import { Overlay, ScreenBar, ScreenLabel } from './overlay';
 import { threatMarkers } from './threat-markers';
 import { LookState } from './view-math';
 
@@ -23,19 +28,25 @@ const EYE = 52;
 const FOV = 62;
 /**
  * Per graphics quality (spec: first-person-view / quality and performance): how far the world is drawn, where the
- * darkness starts, and the 3D picture's pixel ratio (a share of the device's).
+ * darkness starts, the 3D picture's pixel ratio (a share of the device's) and how many point lights it uses.
  */
-const QUALITY: Record<GraphicsQuality, { far: number; fogStart: number; ratio: number }> = {
-  low: { far: 760, fogStart: 110, ratio: 0.75 },
-  medium: { far: 980, fogStart: 150, ratio: 1 },
-  high: { far: 1250, fogStart: 190, ratio: 2 },
+const QUALITY: Record<
+  GraphicsQuality,
+  { far: number; fogStart: number; ratio: number; lights: number }
+> = {
+  low: { far: 760, fogStart: 110, ratio: 0.75, lights: 4 },
+  medium: { far: 980, fogStart: 150, ratio: 1, lights: 8 },
+  high: { far: 1250, fogStart: 190, ratio: 2, lights: 16 },
 };
+/** Phaser's camera shake moves the picture by `intensity` of its size; here it turns the view by this much per unit. */
+const SHAKE_ANGLE = 1.6;
 /** New figures fade in over this long (ms): monsters spawn inside the drawn distance (the rules spawn off the top-down view). */
 const FADE_IN = 350;
 /** Heights above the ground (world px) of the floors, the warnings and the marks over them. */
 const FLOOR_LIFT = 0.6;
 const DECAL_LIFT = 1.2;
 const MARK_LIFT = 1.8;
+const FX_LIFT = 2.4;
 /** Missiles fly at about the height of a figure's chest. */
 const MISSILE_LIFT = 26;
 /** The merchant is the intro's smith, a little warmed (world-view.ts). */
@@ -56,6 +67,10 @@ const ELEMENT_GLOW: Partial<Record<string, number>> = {
   fire: 0xff8a3d,
   shadow: 0x9a6aff,
 };
+/** Sparks and dust fade out within twice this distance of the eye (world px). */
+const NEAR_FADE = 40;
+/** Health bars sit this far above a figure's head (world px). */
+const BAR_GAP = 10;
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const rgb = (c: number) =>
@@ -73,10 +88,22 @@ export interface FirstPersonOptions {
   /** The realm's ambient light (multiply) and the colour of the void. */
   readonly ambient: number;
   readonly background: number;
+  /** The realm's sky and skyline (spec: first-person-view / the horizon). */
+  readonly horizon: Omit<HorizonOptions, 'ambient' | 'background'>;
   readonly look: LookState;
   readonly tokenSprite?: string;
   /** The player let go of the mouse while it was held (Escape): a solo run pauses. */
   readonly onRelease: () => void;
+}
+
+/** What the view shows besides the world (the game's settings). */
+export interface FirstPersonSettings {
+  readonly quality: GraphicsQuality;
+  readonly lookSpeed: number;
+  readonly damageNumbers: boolean;
+  readonly enemyHealthBars: boolean;
+  /** Share of burst particles (the quality profile's). */
+  readonly particles: number;
 }
 
 export interface FirstPersonFrame {
@@ -85,6 +112,10 @@ export interface FirstPersonFrame {
   /** Scene time and the real frame time (ms). */
   readonly time: number;
   readonly delta: number;
+  /** Seconds the effects age this frame: 0 while the run is not being played (paused, choosing). */
+  readonly step: number;
+  /** Adds the arena's own lights (braziers, soul lights) as the top-down view lights them. */
+  readonly arenaLights: (lights: LightSink) => void;
   readonly localId: number;
   /** Where the view stands when the local god is gone (a guest who left, a spectator). */
   readonly focus: { readonly x: number; readonly y: number };
@@ -121,12 +152,30 @@ export class FirstPersonView {
   private readonly ground: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
   private readonly decals = new Decals(DECAL_LIFT);
   private readonly marks = new Decals(MARK_LIFT);
+  private readonly fx = new Decals(FX_LIFT, true);
+  private readonly lights = new PointLights();
+  private readonly effects = new CombatEffects();
   private readonly overlay: Overlay;
+  /** Health bars over figures this frame (world), and bars and labels on screen, reused. */
+  private readonly worldBars: WorldBar[] = [];
+  private readonly bars: ScreenBar[] = [];
+  private readonly labels: ScreenLabel[] = [];
+  private barCount = 0;
+  private readonly projected = new THREE.Vector3();
+  private enemyHealthBars = true;
+  /** Shake: when it ends (scene ms), how long it lasts and how hard. */
+  private shakeUntil = 0;
+  private shakeLength = 1;
+  private shakeIntensity = 0;
+  private shakeSeed = 1;
+  /** The eclipse's darkness, eased as the top-down light map eases it. */
+  private darkness = 0;
   readonly mouse: MouseLook;
   private readonly figures = new Map<string, Figure>();
   private readonly quads = new WeakMap<Phaser.Textures.Frame, QuadFrame>();
   private readonly walk = new WalkHold();
   private readonly ambient: THREE.Color;
+  private readonly horizon: Horizon;
   private quality = QUALITY.medium;
   private active = false;
   private width = 0;
@@ -152,10 +201,12 @@ export class FirstPersonView {
 
     this.camera = new THREE.PerspectiveCamera(FOV, 16 / 9, 4, 4000);
     this.ambient = rgb(o.ambient);
-    // The horizon: the realm's night light, dimmed, over the colour of its void.
-    const sky = rgb(o.ambient).multiplyScalar(0.4).add(rgb(o.background).multiplyScalar(0.5));
+    this.horizon = new Horizon({ ...o.horizon, ambient: o.ambient, background: o.background });
+    this.scene3.add(this.horizon.group);
+    // The world's far darkness fades into the haze at the foot of the sky.
+    const sky = this.horizon.haze;
     this.uniforms.uSky.value.copy(sky);
-    // The background is drawn in the output colour space: give it the same raw colour as the fog.
+    // Under the sky dome nothing shows of the background; it is the haze, in the output colour space, all the same.
     this.scene3.background = new THREE.Color().setRGB(sky.r, sky.g, sky.b, THREE.SRGBColorSpace);
     // Higher anisotropy turned the mipmapped ground black on some GPUs; 4 is sharp enough at eye level.
     const anisotropy = Math.min(4, this.renderer.capabilities.getMaxAnisotropy());
@@ -164,6 +215,7 @@ export class FirstPersonView {
     this.scene3.add(this.ground);
     this.scene3.add(this.decals.mesh);
     this.scene3.add(this.marks.mesh);
+    this.scene3.add(this.fx.mesh);
     this.mouse = new MouseLook(canvas, o.look, o.onRelease);
   }
 
@@ -172,13 +224,35 @@ export class FirstPersonView {
     if (active === this.active) return;
     this.active = active;
     this.root.style.display = active ? 'block' : 'none';
-    if (!active) this.mouse.release();
+    if (!active) {
+      this.mouse.release();
+      // Effects caught while hidden would burst all at once when the view comes back.
+      this.effects.clear();
+    }
   }
 
-  setQuality(quality: GraphicsQuality, lookSpeed: number): void {
-    this.quality = QUALITY[quality];
-    this.mouse.speed = lookSpeed;
+  configure(settings: FirstPersonSettings): void {
+    this.quality = QUALITY[settings.quality];
+    this.lights.budget = this.quality.lights;
+    this.horizon.setDetail(settings.quality !== 'low');
+    this.mouse.speed = settings.lookSpeed;
+    this.effects.damageNumbers = settings.damageNumbers;
+    this.effects.particleScale = settings.particles;
+    this.enemyHealthBars = settings.enemyHealthBars;
     this.ratio = 0; // resize at the next frame
+  }
+
+  /** A simulation event's effects (spec: first-person-view / combat feedback). */
+  handle(event: SimEvent, world: WorldFrame, localIds: readonly number[]): void {
+    if (this.active) this.effects.handle(event, world, localIds);
+  }
+
+  /** Shakes the view, as the top-down camera's shake (duration ms, intensity a share of the screen). */
+  shake(duration: number, intensity: number, time: number): void {
+    if (time + duration < this.shakeUntil && intensity <= this.shakeIntensity) return;
+    this.shakeUntil = time + duration;
+    this.shakeLength = duration;
+    this.shakeIntensity = intensity;
   }
 
   private makeGround(
@@ -210,8 +284,7 @@ export class FirstPersonView {
         varying vec2 vGround;
         ${FOG_GLSL}
         void main() {
-          float dist = distance(vGround, cameraPosition.xz);
-          gl_FragColor = vec4(darken(texture2D(map, vUv).rgb, dist, 0.0), 1.0);
+          gl_FragColor = vec4(darken(texture2D(map, vUv).rgb, vGround, 0.0), 1.0);
         }`,
     });
     return new THREE.Mesh(geometry, material);
@@ -228,27 +301,54 @@ export class FirstPersonView {
     const { yaw, pitch } = this.o.look;
     const dirX = Math.cos(yaw);
     const dirY = Math.sin(yaw);
+    // A shake turns the view a little, fading out (spec: first-person-view / combat feedback).
+    let shakeYaw = 0;
+    let shakePitch = 0;
+    if (time < this.shakeUntil) {
+      const k = ((this.shakeUntil - time) / this.shakeLength) * this.shakeIntensity * SHAKE_ANGLE;
+      shakeYaw = (this.jitter() - 0.5) * 2 * k;
+      shakePitch = (this.jitter() - 0.5) * 2 * k;
+    }
+    const lookYaw = yaw + shakeYaw;
     this.camera.position.set(eyeX, EYE, eyeY);
-    this.camera.lookAt(eyeX + dirX, EYE + Math.tan(pitch), eyeY + dirY);
+    this.camera.lookAt(
+      eyeX + Math.cos(lookYaw),
+      EYE + Math.tan(pitch + shakePitch),
+      eyeY + Math.sin(lookYaw),
+    );
     this.camera.far = this.quality.far * 1.2;
     this.camera.updateProjectionMatrix();
+    const lightning = this.horizon.update(this.camera.position, time, f.step, yaw / (Math.PI * 2));
     // Billboards turn to the camera's right; the view's right of east is south (+z).
     this.uniforms.uRight.value.set(-dirY, 0, dirX);
-    // An eclipse darkens the realm further (spec: first-person-view / combat feedback).
-    const dim = 1 - 0.6 * world.darkness;
-    this.uniforms.uAmbient.value.copy(this.ambient).multiplyScalar(dim);
+    // An eclipse darkens the realm further, falling and lifting over about a second (spec: first-person-view).
+    this.darkness += (world.darkness - this.darkness) * Math.min(1, (f.delta / 1000) * 1.5);
+    const dim = 1 - 0.6 * this.darkness;
+    // Lightning in the sky lights the world for a moment.
+    this.uniforms.uAmbient.value
+      .copy(this.ambient)
+      .multiplyScalar(dim)
+      .addScalar(0.35 * lightning);
     this.uniforms.uFog.value.set(this.quality.fogStart, this.quality.far);
 
     const view: View = { x: eyeX, y: eyeY, dirX, dirY, far: this.quality.far };
     this.billboards.begin();
     this.decals.begin();
     this.marks.begin();
+    this.fx.begin();
+    this.lights.begin();
+    this.barCount = 0;
+    f.arenaLights(this.lights);
     this.drawStatics(view);
     this.drawWorld(world, alpha, time, f.delta, localId, view);
     this.drawWarnings(world, time);
+    this.effects.update(f.step);
+    this.drawEffects(eyeX, eyeY);
     this.billboards.end();
     this.decals.end();
     this.marks.end();
+    this.fx.end();
+    this.lights.end(this.uniforms, view, dirX, dirY, this.quality.far);
     this.renderer.render(this.scene3, this.camera);
 
     const halfFov = Math.atan(Math.tan((FOV * Math.PI) / 360) * this.camera.aspect);
@@ -262,6 +362,11 @@ export class FirstPersonView {
       halfFov,
       time,
       hint: f.playing && !this.mouse.held,
+      bars: this.screenBars(view),
+      labels: this.screenLabels(view),
+      hurt: Math.min(1, this.effects.hurt / 0.3),
+      flash: Math.min(1, this.effects.flash / 0.5),
+      flashColor: this.effects.flashColor,
       markers: threatMarkers(
         { x: eyeX, y: eyeY },
         yaw,
@@ -332,12 +437,27 @@ export class FirstPersonView {
       const y = pl.alive ? lerp(pl.py, pl.y, alpha) : pl.y;
       if (!inView(view, x, y, 80)) continue;
       this.drawGod(pl, x, y, world, time, dt, view);
-      if (pl.alive) shadow(x, y + 2, pl.radius * 1.2);
+      if (pl.alive) {
+        shadow(x, y + 2, pl.radius * 1.2);
+        // Another god carries its light, as top-down (the local god's is the fog's start).
+        this.lights.add(x, y, 360, 0xffe9c8, 0.95, 5);
+      } else
+        this.lights.add(pl.x, pl.y, 150 + 120 * pl.revive, 0x9fdcff, 0.55 + 0.4 * pl.revive, 6);
     }
 
     for (const e of world.enemies) {
       const x = lerp(e.px, e.x, alpha);
       const y = lerp(e.py, e.y, alpha);
+      // Elites and the boss light the dark around them even out of sight (world-view.ts).
+      if ((e.elite || e.boss) && !e.dead)
+        this.lights.add(
+          x,
+          y,
+          e.boss ? 280 : 150,
+          e.boss ? 0xff5a2a : 0xffcc66,
+          e.boss ? 0.75 : 0.55,
+          e.boss ? 8 : 5,
+        );
       if (!inView(view, x, y, e.radius * 4)) continue;
       const vx = (e.x - e.px) * perStep;
       const vy = (e.y - e.py) * perStep;
@@ -379,7 +499,16 @@ export class FirstPersonView {
         flash: e.hitFlash > 0 ? 0.6 : 0,
         readable: true,
       });
-      if (!e.dead) shadow(x, y + 2, e.radius * 1.1);
+      if (s.burn > 0) this.lights.add(x, y, 70, 0xff8a3d, 0.45, 1);
+      if (!e.dead) {
+        shadow(x, y + 2, e.radius * 1.1);
+        // Health bars over the head: common monsters once hurt (Settings), elites always (effects.ts `drawBars`).
+        const head = frame.height * r.scale * scale * r.originY + BAR_GAP;
+        if (e.elite && !e.boss)
+          this.bar(x, y, head, e.radius * 2.2, 5, e.health / e.maxHealth, 0xffcc33);
+        else if (!e.elite && !e.boss && this.enemyHealthBars && e.health < e.maxHealth)
+          this.bar(x, y, head, Math.max(18, e.radius * 1.8), 3, e.health / e.maxHealth, 0xe0453a);
+      }
       if ((e.elite || e.boss) && !e.dead) {
         const pulse = 1 + Math.sin(time / 180 + e.id) * 0.08;
         this.glow(x, y, e.radius * 2.8 * pulse, e.boss ? 0xff4422 : 0xffcc33, 0.5, e.radius * 0.6);
@@ -402,7 +531,10 @@ export class FirstPersonView {
         readable: true,
       });
       const color = ELEMENT_GLOW[pr.source.element];
-      if (color) this.glow(x, y, 70, color, 0.55, MISSILE_LIFT);
+      if (color) {
+        this.glow(x, y, pr.orbit ? 90 : 70, color, 0.55, MISSILE_LIFT);
+        this.lights.add(x, y, pr.orbit ? 120 : 95, color, 0.7, 1);
+      }
     }
 
     // Enemy missiles: drawn glowing, never darkened (spec: first-person-view / readability, FP-22).
@@ -412,10 +544,11 @@ export class FirstPersonView {
       if (!inView(view, x, y, 40)) continue;
       const r = this.o.resolver.resolve(h.sprite);
       this.glow(x, y, 46, 0xff5a2a, 0.8, MISSILE_LIFT);
+      this.lights.add(x, y, 55, 0xff5a2a, 0.45, 0);
       this.billboards.push(
         this.still(r),
         { x, y, lift: MISSILE_LIFT, scale: r.scale * 1.2, originX: 0.5, originY: 0.5 },
-        true,
+        'glow',
       );
     }
 
@@ -442,7 +575,10 @@ export class FirstPersonView {
         originY: 0.5,
         readable: true,
       });
-      if (pk.kind === 'chest') this.glow(pk.x, pk.y, 90, 0xffd27a, 0.45, 10);
+      if (pk.kind === 'chest') {
+        this.glow(pk.x, pk.y, 90, 0xffd27a, 0.45, 10);
+        this.lights.add(pk.x, pk.y, 120, 0xffd27a, 0.7, 3);
+      }
     }
 
     for (const c of world.companions) {
@@ -475,6 +611,7 @@ export class FirstPersonView {
         tint: c.def.visual.tint,
       });
       shadow(x, y + 2, c.def.radius * 1.1);
+      this.lights.add(x, y, 90, c.def.visual.color, 0.45, 2);
     }
 
     for (const w of world.walls) {
@@ -510,6 +647,7 @@ export class FirstPersonView {
       this.marks.fill(0xffc870, 0.08).circle(m.x, m.y, m.radius);
       this.marks.fill(0xffc870, pulse + 0.2).ring(m.x, m.y, m.radius, 3);
       this.glow(m.x, m.y, 130, 0xffc870, 0.4, 40);
+      this.lights.add(m.x, m.y, 240, 0xffc870, 0.95, 8);
     }
 
     const gate = world.gate;
@@ -524,6 +662,7 @@ export class FirstPersonView {
           .arc(gate.x, gate.y, r + 9, -Math.PI / 2, progress * Math.PI * 2);
       // A column of light, seen from afar.
       this.glow(gate.x, gate.y, r * 1.6, 0xffe0a0, 0.55, r * 1.4, 4);
+      this.lights.add(gate.x, gate.y, r * 2.4, 0xffe0a0, 0.8, 7);
     }
 
     for (const s of world.sites) {
@@ -719,8 +858,134 @@ export class FirstPersonView {
     this.billboards.push(
       frame,
       { x, y, lift, scale, scaleY: scale * tall, originX: 0.5, originY: 0.5, tint: color, alpha },
-      true,
+      'glow',
     );
+  }
+
+  /** The combat effects of this frame: shapes, lights, sparks and dust. */
+  private drawEffects(eyeX: number, eyeY: number): void {
+    const spark = this.quad(this.o.scene.textures.getFrame('spark'));
+    const soft = this.quad(this.o.scene.textures.getFrame('soft'));
+    const put = (
+      frame: QuadFrame,
+      blend: 'glow' | 'soft',
+      x: number,
+      y: number,
+      h: number,
+      size: number,
+      color: number,
+      alpha: number,
+    ) => {
+      // Sparks and dust right at the eye would be blots over the screen: they fade out there.
+      const near = Math.hypot(x - eyeX, y - eyeY);
+      alpha *= Math.min(1, Math.max(0, (near - NEAR_FADE) / NEAR_FADE));
+      if (alpha <= 0.01) return;
+      const scale = size / frame.width;
+      const o: QuadOptions = {
+        x,
+        y,
+        lift: h,
+        scale,
+        originX: 0.5,
+        originY: 0.5,
+        tint: color,
+        alpha,
+      };
+      this.billboards.push(frame, o, blend);
+    };
+    this.effects.draw({
+      fx: this.fx,
+      lights: this.lights,
+      eye: { x: eyeX, y: EYE, z: eyeY },
+      spark: (x, y, h, size, color, alpha) => put(spark, 'glow', x, y, h, size, color, alpha),
+      puff: (x, y, h, size, color, alpha) => put(soft, 'soft', x, y, h, size, color, alpha),
+    });
+  }
+
+  /** A health bar to draw over a figure this frame, at height `h` (world px); placed on screen after the world. */
+  private bar(
+    x: number,
+    y: number,
+    h: number,
+    width: number,
+    height: number,
+    fill: number,
+    color: number,
+  ): void {
+    let b = this.worldBars[this.barCount];
+    if (!b) {
+      b = { x: 0, y: 0, h: 0, width: 0, height: 0, fill: 0, color: 0 };
+      this.worldBars.push(b);
+    }
+    this.barCount++;
+    b.x = x;
+    b.y = y;
+    b.h = h;
+    b.width = width;
+    b.height = height;
+    b.fill = fill;
+    b.color = color;
+  }
+
+  /** The frame's bars on screen, sized by distance; those out of sight are left out. */
+  private screenBars(view: View): ScreenBar[] {
+    let n = 0;
+    for (let i = 0; i < this.barCount; i++) {
+      const b = this.worldBars[i];
+      if (!this.toScreen(view, b.x, b.y, b.h)) continue;
+      const s = this.screenS;
+      let out = this.bars[n];
+      if (!out) {
+        out = { x: 0, y: 0, width: 0, height: 0, fill: 0, color: 0 };
+        this.bars.push(out);
+      }
+      n++;
+      out.x = s.x;
+      out.y = s.y;
+      out.width = Math.max(14, b.width * s.k);
+      out.height = Math.max(2, b.height * s.k * 0.6);
+      out.fill = b.fill;
+      out.color = b.color;
+    }
+    this.bars.length = n;
+    return this.bars;
+  }
+
+  /** The floating numbers on screen: smaller with distance, fading at the end of their life. */
+  private screenLabels(view: View): ScreenLabel[] {
+    const out = this.labels;
+    out.length = 0;
+    for (const l of this.effects.labels) {
+      if (!this.toScreen(view, l.x, l.y, l.h)) continue;
+      const s = this.screenS;
+      out.push({
+        x: s.x,
+        y: s.y,
+        size: Math.min(26, Math.max(10, 15 * s.k)) * l.scale,
+        text: l.text,
+        color: l.color,
+        alpha: Math.min(1, l.life / 0.25),
+      });
+    }
+    return out;
+  }
+
+  /** Where a world point is on screen (`screenS`: CSS px and px per world px), if in front and within reach. */
+  private toScreen(view: View, x: number, y: number, h: number): boolean {
+    const depth = (x - view.x) * view.dirX + (y - view.y) * view.dirY;
+    if (depth < 8 || depth > view.far) return false;
+    const v = this.projected.set(x, h, y).project(this.camera);
+    if (v.x < -1.1 || v.x > 1.1 || v.y < -1.1 || v.y > 1.1) return false;
+    this.screenS.x = ((v.x + 1) / 2) * this.width;
+    this.screenS.y = ((1 - v.y) / 2) * this.height;
+    this.screenS.k = this.height / 2 / (Math.tan((FOV * Math.PI) / 360) * depth);
+    return true;
+  }
+  private readonly screenS = { x: 0, y: 0, k: 1 };
+
+  private jitter(): number {
+    this.shakeSeed = (this.shakeSeed * 16807) % 2147483647;
+    return (this.shakeSeed - 1) / 2147483646;
   }
 
   private figure(key: string, time: number): Figure {
@@ -810,6 +1075,8 @@ export class FirstPersonView {
     this.billboards.dispose();
     this.decals.dispose();
     this.marks.dispose();
+    this.fx.dispose();
+    this.horizon.dispose();
     this.ground.geometry.dispose();
     this.ground.material.uniforms['map'].value.dispose();
     this.ground.material.dispose();
@@ -817,6 +1084,16 @@ export class FirstPersonView {
     this.renderer.forceContextLoss();
     this.root.remove();
   }
+}
+
+interface WorldBar {
+  x: number;
+  y: number;
+  h: number;
+  width: number;
+  height: number;
+  fill: number;
+  color: number;
 }
 
 /** The camera's place and direction, for culling. */

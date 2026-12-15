@@ -120,6 +120,18 @@ export function viewAround(
   };
 }
 
+/** Anything that takes the frame's lights: the top-down light map, or the first-person view's point lights. */
+export interface LightSink {
+  add(
+    x: number,
+    y: number,
+    radius: number,
+    color: number,
+    intensity: number,
+    priority?: number,
+  ): void;
+}
+
 interface Light {
   x: number;
   y: number;
@@ -134,7 +146,7 @@ interface Light {
  * added on top as a soft radial stamp, then laid over the world with MULTIPLY. Cheap per light, so lightning,
  * fire, braziers and glowing projectiles can all light the night.
  */
-export class LightMap {
+export class LightMap implements LightSink {
   private readonly lights: Light[] = [];
   private texture!: Phaser.Textures.DynamicTexture;
   private readonly image: Phaser.GameObjects.Image;

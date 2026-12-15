@@ -25,6 +25,8 @@ export const MOUNT_OLYMPUS: RealmDefinition = {
     fog: 0x8a93ad,
     particles: 0xff9a4a,
     // Ambient life, drawn by the view only (spec: visual-atmosphere / ambient life).
+    // What stands on the far horizon in first person (spec: first-person-view / the horizon).
+    skyline: { landmark: { kind: 'summit', glow: 0xffd890 }, fires: 4, snow: true },
     ambience: {
       weather: { kind: 'leaves', sprite: 'leaf_olive', rate: 4, color: 0x7a9a4a, wind: 24 },
       lightning: { every: [14, 26], color: 0xdde6ff },
@@ -322,6 +324,8 @@ export const THE_UNDERWORLD: RealmDefinition = {
     particles: 0x8fdcff,
     moon: false,
     // Ambient life, drawn by the view only (spec: visual-atmosphere / ambient life).
+    // What stands on the far horizon in first person (spec: first-person-view / the horizon).
+    skyline: { landmark: { kind: 'river' }, fires: 3, wisps: 8, cavern: true },
     ambience: {
       weather: { kind: 'ash', rate: 10, color: 0x9a9aa8, wind: 8 },
       smoke: 0x5a5a6a,
@@ -613,6 +617,8 @@ export const LERNAEAN_MARSH: RealmDefinition = {
     particles: 0xb8ff8a,
     moon: false,
     // Ambient life, drawn by the view only (spec: visual-atmosphere / ambient life).
+    // What stands on the far horizon in first person (spec: first-person-view / the horizon).
+    skyline: { landmark: { kind: 'river' }, fires: 2, wisps: 10 },
     ambience: {
       weather: { kind: 'fireflies', rate: 6, color: 0xd8ff8a, wind: 4 },
       glints: { terrain: ['deep_water', 'bog'], color: 0xb8ffd0 },
@@ -885,6 +891,8 @@ export const AEGEAN_SHORE: RealmDefinition = {
     fog: 0x8a98b4,
     particles: 0xd8ecff,
     // Ambient life, drawn by the view only (spec: visual-atmosphere / ambient life).
+    // What stands on the far horizon in first person (spec: first-person-view / the horizon).
+    skyline: { landmark: { kind: 'sea' }, fires: 3 },
     ambience: {
       weather: { kind: 'spray', rate: 8, color: 0xe8f4ff, wind: 40 },
       clouds: 0.3,
@@ -1159,6 +1167,8 @@ export const LABYRINTH_OF_CRETE: RealmDefinition = {
     particles: 0xffb070,
     moon: false,
     // Ambient life, drawn by the view only (spec: visual-atmosphere / ambient life).
+    // What stands on the far horizon in first person (spec: first-person-view / the horizon).
+    skyline: { landmark: { kind: 'palace', glow: 0xffb070 }, fires: 4, cavern: true },
     ambience: {
       weather: { kind: 'dust', rate: 8, color: 0xffd8a0, wind: 6 },
       smoke: 0x6a5a4a,
@@ -1425,6 +1435,8 @@ export const MOUNT_OTHRYS: RealmDefinition = {
     fog: 0x4e4648,
     particles: 0xff9a5a,
     // Ambient life, drawn by the view only (spec: visual-atmosphere / ambient life).
+    // What stands on the far horizon in first person (spec: first-person-view / the horizon).
+    skyline: { landmark: { kind: 'volcano', glow: 0xff7a3a }, fires: 2 },
     ambience: {
       weather: { kind: 'ash', rate: 12, color: 0x8a8080, wind: 18 },
       lightning: { every: [18, 32], color: 0xffb0a0 },

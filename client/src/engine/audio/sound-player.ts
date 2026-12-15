@@ -690,14 +690,29 @@ const BUS_GAIN: Record<Bus, number> = {
   ui: 0.9,
 };
 
+/** Where sounds are heard from: the view's centre and half its width; `yaw` when the view looks that way (first person). */
+export interface Listener {
+  readonly x: number;
+  readonly y: number;
+  readonly halfWidth: number;
+  readonly yaw?: number;
+}
+
 /** Where a sound sits: its pan (−1 left … 1 right) and gain (0–1) from its position relative to the view. */
-export function placement(
-  x: number,
-  y: number,
-  listener: { readonly x: number; readonly y: number; readonly halfWidth: number },
-): { pan: number; gain: number } {
+export function placement(x: number, y: number, listener: Listener): { pan: number; gain: number } {
   const half = Math.max(1, listener.halfWidth);
   const dx = x - listener.x;
+  if (listener.yaw !== undefined) {
+    // First person: left and right of where the god looks (spec: first-person-view / FP-26). A sound close by pans
+    // less, as it is heard from all round.
+    const dy = y - listener.y;
+    const distance = Math.hypot(dx, dy);
+    const side =
+      distance > 1e-6 ? (dx * -Math.sin(listener.yaw) + dy * Math.cos(listener.yaw)) / distance : 0;
+    const pan = Math.max(-0.8, Math.min(0.8, side * 0.8 * Math.min(1, distance / 80)));
+    const beyond = Math.max(0, distance - half);
+    return { pan, gain: Math.max(0, 1 - beyond / (half * 3)) };
+  }
   const pan = Math.max(-0.8, Math.min(0.8, (dx / half) * 0.8));
   // Full inside the view, fading out to silence two view-widths away.
   const beyond = Math.max(0, Math.hypot(dx, (y - listener.y) * 1.6) - half);
@@ -716,7 +731,7 @@ export class SoundPlayer {
   private readonly curves = new Map<number, Float32Array<ArrayBuffer>>();
   private readonly lastPlayed = new Map<SoundCue, number>();
   private readonly voices = new Map<Bus, number>();
-  private listener = { x: 0, y: 0, halfWidth: 0 };
+  private listener: Listener = { x: 0, y: 0, halfWidth: 0 };
 
   /** `resumeWhen`: whether sound is wanted now (the menus' player sleeps during runs). */
   constructor(
@@ -770,9 +785,12 @@ export class SoundPlayer {
     if (this.master) this.master.gain.value = volume;
   }
 
-  /** The view sounds are heard from (the camera's centre and half its width, in world units). */
-  setListener(x: number, y: number, halfWidth: number): void {
-    this.listener = { x, y, halfWidth };
+  /**
+   * The view sounds are heard from (the camera's centre and half its width, in world units); in first person, also
+   * the direction it looks (`yaw`, world radians).
+   */
+  setListener(x: number, y: number, halfWidth: number, yaw?: number): void {
+    this.listener = yaw === undefined ? { x, y, halfWidth } : { x, y, halfWidth, yaw };
   }
 
   /**

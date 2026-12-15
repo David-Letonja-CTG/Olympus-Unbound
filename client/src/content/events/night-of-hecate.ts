@@ -208,6 +208,8 @@ const CROSSROADS_OF_HECATE: RealmDefinition = {
     fog: 0x7a7896,
     particles: 0xffa050,
     // Ambient life, drawn by the view only (spec: visual-atmosphere / ambient life).
+    // What stands on the far horizon in first person (spec: first-person-view / the horizon).
+    skyline: { landmark: { kind: 'palace', glow: 0xffa050 }, fires: 6, wisps: 6 },
     ambience: {
       weather: { kind: 'leaves', sprite: 'leaf_dead', rate: 5, color: 0x8a6a3a, wind: 20 },
       smoke: 0x6a6070,

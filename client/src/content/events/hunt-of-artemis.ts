@@ -174,6 +174,8 @@ const FOREST_OF_CALYDON: RealmDefinition = {
     ambient: 0x7a8aa0,
     fog: 0x98a8b8,
     particles: 0xf0f4ff,
+    // What stands on the far horizon in first person (spec: first-person-view / the horizon).
+    skyline: { landmark: { kind: 'tree' }, fires: 3 },
     ambience: {
       weather: { kind: 'fireflies', rate: 6, color: 0xe0f0a0, wind: 6 },
       clouds: 0.15,

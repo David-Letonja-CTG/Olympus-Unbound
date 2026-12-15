@@ -134,6 +134,63 @@ Everything the player must react to SHALL stay readable in first person at every
 - **WHEN** a monster fires at the god from far away in first person
 - **THEN** the missile is drawn bright all the way to the god
 
+### Requirement: The horizon in first person
+
+In first person, the realm SHALL stand under its own sky. Near the horizon the sky SHALL glow in the realm's own colours, darkening toward the zenith.
+
+Distant ranges of rocky mountains, their stone rough and cut by gullies, SHALL stand round the arena, with the ruins of temples and colonnades on them. Their slopes SHALL catch the moonlight, and snow SHALL lie on the highest peaks where the realm has snow. Fog SHALL drift between the ranges.
+
+Realms open to the sky SHALL show stars, the Milky Way, now and then a shooting star, and a moon. They SHALL also show clouds where the realm has them, and lightning bolts striking the far ranges where the realm has lightning. Realms under the earth SHALL show no sky: tall cavern walls stand round them instead.
+
+A realm MAY name one great sight on its horizon, and the view SHALL draw it:
+- a summit with a lit temple on top;
+- a volcano with a glowing crater, lava and smoke;
+- a bay of open sea under the moon;
+- a glowing river;
+- a vast tree, with glowing fruit if the realm gives it a glow;
+- a stepped palace with lit windows.
+
+A great sight SHALL stand whole: nearer hills fall away in front of it.
+
+A realm MAY also name, all in the realm's own glow unless it names a colour:
+- a number of fires burning on the far hills;
+- a number of wisps (souls, marsh lights) drifting over the far hills, fading in and out;
+- an aurora: curtains of light wavering over one side of the sky (realms open to the sky);
+- a meteor shower: shooting stars every few seconds instead of now and then (realms open to the sky);
+- a cavern: under the earth, a rock vault overhead, stalactites hanging from it with their tips lit from below, and specks of light glowing in the rock.
+
+The same realm SHALL always show the same skyline. The far ground SHALL fade into the foot of the skyline without a visible seam. Nothing on the horizon SHALL ever be drawn in front of the world.
+
+#### Scenario: FP-29 A night sky over an open realm
+
+- **WHEN** the player looks around in first person on Mount Olympus
+- **THEN** stars, the moon and layers of distant mountains with ruins stand over the horizon
+
+#### Scenario: FP-30 Under the earth
+
+- **WHEN** the player looks around in first person in the Underworld
+- **THEN** cavern walls stand round the arena, with no stars or moon
+
+#### Scenario: FP-32 The realm's great sight
+
+- **WHEN** the player looks around in first person on Mount Olympus, the Aegean Shore or the Underworld
+- **THEN** respectively a summit with a lit temple, a bay of sea with the moon's glittering path, or a glowing river stands on the horizon
+
+#### Scenario: FP-33 Fires on the far hills
+
+- **WHEN** the realm names fires on its skyline
+- **THEN** that many fires flicker on the far hills, clear of its great sight
+
+#### Scenario: FP-34 What moves on the skyline
+
+- **WHEN** the player looks around in first person in the Underworld, the Lernaean Marsh, or a realm named with an aurora or a meteor shower
+- **THEN** respectively a cavern roof with stalactites hangs overhead and souls drift over the far walls, marsh lights drift over the far hills, an aurora wavers over the sky, or shooting stars fall every few seconds
+
+#### Scenario: FP-31 The same skyline
+
+- **WHEN** the player enters the same realm again
+- **THEN** its mountains and ruins stand where they stood before
+
 ### Requirement: Combat feedback in first person
 
 In first person, the weapons' and abilities' effects (novas, chains, strikes, sweeps, orbits, hits and deaths) SHALL be drawn in the 3D view. Lights (braziers, fire, glowing missiles, strikes) SHALL light the ground and figures near them, and an eclipse SHALL darken the view. Damage numbers and enemy health bars SHALL be shown over the figures when their settings are on. When the player's god is hurt, the screen's edge SHALL flash red, and screen shake SHALL follow its setting. Sounds SHALL be placed left or right by the view's direction.

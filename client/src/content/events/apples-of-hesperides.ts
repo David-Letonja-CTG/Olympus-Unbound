@@ -176,6 +176,8 @@ const GARDEN_OF_HESPERIDES: RealmDefinition = {
     ambient: 0x98a070,
     fog: 0xc0c088,
     particles: 0xffe070,
+    // What stands on the far horizon in first person (spec: first-person-view / the horizon).
+    skyline: { landmark: { kind: 'tree', glow: 0xffd040 }, fires: 2 },
     ambience: {
       weather: { kind: 'leaves', sprite: 'petal_blossom', rate: 5, color: 0xfff0e0, wind: 14 },
       clouds: 0.15,
