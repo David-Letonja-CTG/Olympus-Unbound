@@ -20,24 +20,13 @@ import { PointLights } from './lights';
 import { MouseLook } from './mouse-look';
 import { Overlay, ScreenBar, ScreenLabel } from './overlay';
 import { threatMarkers } from './threat-markers';
+import { QUALITY, cameraFar } from './quality';
 import { LookState } from './view-math';
 
 /** The god's eyes above the ground (world px): about two thirds of a god's figure. */
 const EYE = 52;
 /** Vertical field of view (degrees); about 95° across on a wide screen. */
 const FOV = 62;
-/**
- * Per graphics quality (spec: first-person-view / quality and performance): how far the world is drawn, where the
- * darkness starts, the 3D picture's pixel ratio (a share of the device's) and how many point lights it uses.
- */
-const QUALITY: Record<
-  GraphicsQuality,
-  { far: number; fogStart: number; ratio: number; lights: number }
-> = {
-  low: { far: 760, fogStart: 110, ratio: 0.75, lights: 4 },
-  medium: { far: 980, fogStart: 150, ratio: 1, lights: 8 },
-  high: { far: 1250, fogStart: 190, ratio: 2, lights: 16 },
-};
 /** Phaser's camera shake moves the picture by `intensity` of its size; here it turns the view by this much per unit. */
 const SHAKE_ANGLE = 1.6;
 /** New figures fade in over this long (ms): monsters spawn inside the drawn distance (the rules spawn off the top-down view). */
@@ -316,7 +305,7 @@ export class FirstPersonView {
       EYE + Math.tan(pitch + shakePitch),
       eyeY + Math.sin(lookYaw),
     );
-    this.camera.far = this.quality.far * 1.2;
+    this.camera.far = cameraFar(this.quality);
     this.camera.updateProjectionMatrix();
     const lightning = this.horizon.update(this.camera.position, time, f.step, yaw / (Math.PI * 2));
     // Billboards turn to the camera's right; the view's right of east is south (+z).

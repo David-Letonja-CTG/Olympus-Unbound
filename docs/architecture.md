@@ -80,7 +80,7 @@ client/
   public/ui/               SVG ornaments for the UI (frame, divider, stone grain)
   public/assets/           external art packs (licensed, see docs/content.md)
   scripts/check-assets.mjs licence check for external files
-  scripts/perf/phone.mjs   frame times of a full horde under phone emulation (see Performance)
+  scripts/perf/phone.mjs   frame times of a full horde under phone emulation, or on a desktop in either view (see Performance)
   scripts/serve-dist.mjs   serves a production build (the offline e2e test)
   scripts/pwa-icons.mjs    renders the installed app's icons
   ngsw-config.json         what the service worker keeps (D18)
@@ -345,6 +345,12 @@ Targets: 60 fps at 1080p with ~300 enemies at High. Measured 2026-10-11 (GTX 166
 - After tuning, at Low: **26 fps, median 33 ms, 95th percentile 50 ms**, the simulation in real time. High: 19 fps, median 50 ms.
 - 2026-10-22: a profile showed the arena's marble floors (plazas and temples, hundreds of slab lines in one Graphics) re-triangulated every frame, about a quarter of the main thread. They are now drawn once into canvas textures (`WorldView.bake`) and look the same. Low: 29 → **50 fps, median 17 ms, 95th percentile 33 ms**; High: 20 → **28 fps, median 33 ms**.
 - Emulation is not a phone: the GPU and the browser differ. Check a real phone before trusting these numbers.
+
+**First person** (measured 2026-12-15 with `PERF_DEVICE=desktop PERF_VIEW=first-person node scripts/perf/phone.mjs`, against the development build; GTX 1660, Chromium, Zeus on Mount Olympus with 280–385 enemies):
+
+- Both views hold 60 fps (the display's rate; median, 95th percentile and worst frame 16.7 ms) at Low, Medium and High in a 1280 × 720 window, and at High in 1920 × 1080.
+- With the CPU slowed 4× (Medium, 1280 × 720), first person first ran at 26 fps (median 33 ms) against top-down's 28. A profile put a quarter of the main thread in the ground shadows: every figure's shadow was a 40-segment circle with fresh sines and cosines. `Decals.circle` now reads a table worked out once and gives a figure's shadow 12 segments. First person: **48 fps, median 17 ms, 95th percentile 33 ms**; top-down at the same slowdown: 28 fps, median 33 ms.
+- The 3D view is its own chunk (about 600 kB, three.js included), loaded only when first person is first used (FP-28): a player who stays top-down never downloads it.
 
 ## The game server (D21)
 

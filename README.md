@@ -26,7 +26,10 @@ An original mythological horde-survival roguelite that runs entirely in the brow
 - **A HUD for every party:** a bronze frieze with orbs of blood and ichor, split between two players at one screen, a plaque in each corner for three or four, and medallions for everyone else; nobody shown twice.
 - **On a phone:** hold it sideways. A stick appears under your left thumb, Power, Dash and Sprint wait under your right, and the HUD keeps its orbs between them. Fullscreen where the browser allows, Low quality to start with, rooms by touch.
 - **Install it:** an installable web app. From the menu (Chrome, Edge, Android) or Safari's Add to Home Screen (iPhone, iPad), it gets its own icon and opens full screen. Once loaded, it plays offline, all but co-op rooms. New versions download in the background and wait for a reload from the menu.
+- **First person:** play any solo run through your god's eyes, and switch views at any moment. Weapons still aim themselves, markers at the screen's edges show what closes in from behind, and every realm stands under its own sky: the temple on Olympus's summit, the Aegean under the moon, the Underworld's glowing river under a cavern roof, Othrys's volcano, auroras and meteor showers in the events. With a keyboard and mouse or a gamepad.
 - **Night and myth:** dynamic light, fog and torchlight, and a cast rendered in Blender from licensed models (`art/blender/`), with blended in-between frames for smooth animation. Gods lean into a dash, swing, cast and flinch from a blow.
+
+<img src="docs/images/first-person.jpg" width="100%" alt="Every realm in first person: the temple on Olympus's summit, the Underworld's river under its cavern roof, the marsh lights, the sea under the moon on the Aegean, the Labyrinth's palace and Othrys's volcano">
 
 <img src="docs/images/dressed.jpg" width="100%" alt="Zeus in his Tempest skin with a gold crown, armour and weapon; Hades in the Shroud of Hecate with a laurel; skins on god selection; the codex showing every look of a god">
 

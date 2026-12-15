@@ -23,6 +23,17 @@ void main() {
 
 /** Segments of a full circle. */
 const ROUND = 40;
+/**
+ * A full circle's points, worked out once: a full horde's shadows are hundreds of circles a frame, and fresh sines
+ * and cosines for each were a quarter of the main thread (measured, docs/architecture.md#performance).
+ */
+const CIRCLE = 48;
+const COS = Float32Array.from({ length: CIRCLE + 1 }, (_, i) =>
+  Math.cos((i / CIRCLE) * Math.PI * 2),
+);
+const SIN = Float32Array.from({ length: CIRCLE + 1 }, (_, i) =>
+  Math.sin((i / CIRCLE) * Math.PI * 2),
+);
 
 export class Decals {
   readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
@@ -66,9 +77,21 @@ export class Decals {
     return this;
   }
 
-  /** A filled circle. */
+  /** A filled circle: 12 segments for a figure's shadow, more as it grows. */
   circle(x: number, y: number, radius: number): void {
-    this.arc(x, y, radius, 0, Math.PI * 2);
+    if (radius <= 0) return;
+    const step = radius < 32 ? 4 : radius < 96 ? 2 : 1;
+    for (let i = 0; i < CIRCLE; i += step) {
+      const j = i + step;
+      this.tri(
+        x,
+        y,
+        x + COS[i] * radius,
+        y + SIN[i] * radius,
+        x + COS[j] * radius,
+        y + SIN[j] * radius,
+      );
+    }
   }
 
   /** A filled wedge from `start` over `sweep` radians (a cone). */

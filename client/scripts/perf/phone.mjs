@@ -9,6 +9,9 @@
 //   node scripts/perf/phone.mjs                                  # Low, CPU ×4, against http://localhost:4200
 //   PERF_URL=http://localhost:4300 PERF_QUALITY=high PERF_CPU=6 node scripts/perf/phone.mjs
 //   PERF_REALM=mount_othrys node scripts/perf/phone.mjs              # another realm
+//   PERF_DEVICE=desktop PERF_VIEW=first-person PERF_CPU=1 node scripts/perf/phone.mjs
+//                         # a 1280 × 720 desktop window (mouse, no touch), in the first-person view
+//                         # (spec: first-person-view / quality and performance)
 //
 // Emulation is not a phone: the GPU is this machine's, so treat the numbers as a check of the CPU side (the
 // simulation, the views, the light map's drawing calls), and try a real phone before trusting them.
@@ -19,19 +22,31 @@ const quality = process.env.PERF_QUALITY ?? 'low';
 /** PERF_REALM=mount_othrys: the realm to measure. */
 const realm = process.env.PERF_REALM ?? 'mount_olympus';
 const cpu = Number(process.env.PERF_CPU ?? 4);
+/** PERF_DEVICE=desktop: a desktop window instead of a phone; PERF_VIEW=first-person: the first-person view. */
+const desktop = process.env.PERF_DEVICE === 'desktop';
+const view = process.env.PERF_VIEW ?? 'top-down';
+const device = desktop
+  ? {
+      // PERF_SIZE=1920x1080: another window size.
+      viewport: (([width, height]) => ({ width, height }))(
+        (process.env.PERF_SIZE ?? '1280x720').split('x').map(Number),
+      ),
+      deviceScaleFactor: 1,
+    }
+  : devices['Pixel 7 landscape'];
 /** Enemies to wait for before measuring, and the longest wait (real seconds). */
 const HORDE = Number(process.env.PERF_HORDE ?? 280);
 const HORDE_WAIT_S = 120;
 const MEASURE_S = Number(process.env.PERF_SECONDS ?? 15);
 const SAVE = {
-  version: 4,
+  version: 13,
   introSeen: true,
   // PERF_SETTINGS='{"damageNumbers":false}': other settings to measure with.
-  settings: { quality, ...JSON.parse(process.env.PERF_SETTINGS ?? '{}') },
+  settings: { quality, view, ...JSON.parse(process.env.PERF_SETTINGS ?? '{}') },
 };
 
 const browser = await chromium.launch({ args: ['--ignore-gpu-blocklist', '--enable-gpu'] });
-const context = await browser.newContext({ ...devices['Pixel 7 landscape'] });
+const context = await browser.newContext({ ...device });
 await context.addInitScript(
   (save) => localStorage.setItem('olympus-unbound/save', JSON.stringify(save)),
   SAVE,
@@ -39,6 +54,8 @@ await context.addInitScript(
 const page = await context.newPage();
 const send = (action) => page.evaluate((a) => window.olympusDebug?.send(a), action);
 const inspect = () => page.evaluate(() => window.olympusDebug?.inspect());
+/** A tap on a phone, a click on a desktop. */
+const press = (locator) => (desktop ? locator.click() : locator.tap());
 
 await page.goto(`${base}/?debug`);
 const renderer = await page.evaluate(() => {
@@ -46,12 +63,12 @@ const renderer = await page.evaluate(() => {
   const info = gl?.getExtension('WEBGL_debug_renderer_info');
   return info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : 'unknown';
 });
-await page.getByRole('link', { name: 'Play' }).tap();
-await page.getByTestId('god-zeus').tap();
-await page.getByRole('button', { name: 'Continue' }).tap();
-await page.getByTestId(`realm-${realm}`).tap();
+await press(page.getByRole('link', { name: 'Play' }));
+await press(page.getByTestId('god-zeus'));
+await press(page.getByRole('button', { name: 'Continue' }));
+await press(page.getByTestId(`realm-${realm}`));
 await page.getByTestId('seed-input').fill('4242');
-await page.getByTestId('begin').tap();
+await press(page.getByTestId('begin'));
 // Loading: art, painting the realm's ground and building the scene (the cost of richer ground shows here).
 const loadStart = Date.now();
 await page.waitForFunction(() => (window.olympusDebug?.inspect()?.time ?? 0) > 0.3, null, {
@@ -69,7 +86,7 @@ const waitStart = Date.now();
 let enemies = 0;
 while (Date.now() - waitStart < HORDE_WAIT_S * 1000) {
   // Level-ups would pause the run: take the first offer.
-  if (await page.getByTestId('offer-0').count()) await page.getByTestId('offer-0').tap();
+  if (await page.getByTestId('offer-0').count()) await press(page.getByTestId('offer-0'));
   const snap = await inspect();
   enemies = snap?.enemies ?? 0;
   if (enemies >= HORDE) break;
@@ -101,13 +118,18 @@ const frames = await page.evaluate(
   MEASURE_S,
 );
 const after = await inspect();
+// Two canvases in first person: Phaser's (hidden behind) and the 3D view's.
+const canvases = await page.evaluate(() => document.querySelectorAll('canvas').length);
 frames.sort((a, b) => a - b);
 const at = (q) => frames[Math.min(frames.length - 1, Math.floor(q * frames.length))];
 const report = {
   quality,
   cpuSlowdown: cpu,
   renderer,
-  viewport: devices['Pixel 7 landscape'].viewport,
+  device: desktop ? 'desktop' : 'phone',
+  view,
+  canvases,
+  viewport: device.viewport,
   enemies: [before?.enemies, after?.enemies],
   phase: after?.phase,
   frames: frames.length,

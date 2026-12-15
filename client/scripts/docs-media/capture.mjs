@@ -12,11 +12,14 @@
 //   node scripts/docs-media/capture.mjs build             # the build panel and Call of Hermes
 //   node scripts/docs-media/capture.mjs kronos evolution  # Kronos devouring, and an evolved weapon
 //   node scripts/docs-media/capture.mjs dressed           # skins, crowns and gear on the gods, and the codex looks
+//   node scripts/docs-media/capture.mjs firstPerson       # every realm in first person, facing its great sight
 import { chromium, devices } from '@playwright/test';
 import { writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { encodeGif } from './gif.mjs';
+// The first-person skyline, to know where each realm's great sight stands (Node runs the TypeScript as it is).
+import { skyline } from '../../src/engine/phaser/first-person/skyline.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const out = join(here, '..', '..', '..', 'docs', 'images');
@@ -86,16 +89,24 @@ const DRESSED = {
   skins: { zeus: 'zeus_tempest', hades: 'hades_shroud' },
   crowns: { zeus: 'gold', hades: 'laurel' },
 };
+/** The same save in first person (spec: first-person-view). */
+const FIRST_PERSON = { ...SAVE, version: 13, settings: { quality: 'high', view: 'first-person' } };
 const GOD_NAMES = { zeus: 'Zeus', hades: 'Hades', poseidon: 'Poseidon', athena: 'Athena' };
 
 /** Every realm in the chain, the god shown in it, and its name on the realm screen. */
 const REALMS = [
-  { id: 'mount_olympus', name: 'Mount Olympus', god: 'zeus' },
-  { id: 'the_underworld', name: 'The Underworld', god: 'hades' },
-  { id: 'lernaean_marsh', name: 'Lernaean Marsh', god: 'poseidon' },
-  { id: 'aegean_shore', name: 'Aegean Shore', god: 'athena' },
-  { id: 'labyrinth_of_crete', name: 'Labyrinth of Crete', god: 'zeus' },
-  { id: 'mount_othrys', name: 'Mount Othrys', god: 'hades' },
+  { id: 'mount_olympus', name: 'Mount Olympus', god: 'zeus', sight: 'summit', sky: true },
+  { id: 'the_underworld', name: 'The Underworld', god: 'hades', sight: 'river', sky: false },
+  { id: 'lernaean_marsh', name: 'Lernaean Marsh', god: 'poseidon', sight: 'river', sky: false },
+  { id: 'aegean_shore', name: 'Aegean Shore', god: 'athena', sight: 'sea', sky: true },
+  {
+    id: 'labyrinth_of_crete',
+    name: 'Labyrinth of Crete',
+    god: 'zeus',
+    sight: 'palace',
+    sky: false,
+  },
+  { id: 'mount_othrys', name: 'Mount Othrys', god: 'hades', sight: 'volcano', sky: true },
 ];
 
 async function newPage(browser, viewport = VIEW, save = SAVE) {
@@ -264,6 +275,19 @@ async function montage(browser, name, pictures, columns, width = 600) {
   await page.close();
 }
 
+/** Turns the first-person view with the arrow keys until it looks along `yaw` (radians). */
+async function face(page, yaw) {
+  for (let i = 0; i < 200; i++) {
+    const now = (await inspect(page))?.firstPerson?.yaw ?? 0;
+    const delta = Math.atan2(Math.sin(yaw - now), Math.cos(yaw - now));
+    if (Math.abs(delta) < 0.06) return;
+    const key = delta > 0 ? 'ArrowRight' : 'ArrowLeft';
+    await page.keyboard.down(key);
+    await page.waitForTimeout(Math.min(400, Math.max(16, (Math.abs(delta) / 2.6) * 1000 * 0.8)));
+    await page.keyboard.up(key);
+  }
+}
+
 /** Waits until the boss is within `reach` of the god (it walks to them), at most `ms` milliseconds. */
 async function awaitBoss(page, reach = 280, ms = 40000) {
   const start = Date.now();
@@ -318,6 +342,44 @@ const scenes = {
     }
     await decoder.close();
     await montage(browser, 'bosses.jpg', stills, 3, 420);
+  },
+
+  /** Every realm in first person, facing its great sight (first-person.jpg), and a walk on Olympus (first-person.gif). */
+  async firstPerson(browser) {
+    const decoder = await browser.newPage();
+    const stills = [];
+    for (const realm of REALMS) {
+      const page = await startRun(browser, { god: realm.god, realm, save: FIRST_PERSON });
+      await powerUp(page);
+      await send(page, { type: 'skipTo', seconds: 230 });
+      const sight = skyline({
+        seed: realm.id,
+        sky: realm.sky,
+        skyline: { landmark: { kind: realm.sight } },
+      });
+      // Into the view (it takes the mouse, and its "click to look around" hint goes).
+      await page.getByTestId('first-person').click();
+      await page.waitForTimeout(300);
+      // A little off the sight, so the horde and the arena share the picture with it.
+      await face(page, (sight.landmark.t + 0.02) * Math.PI * 2);
+      // Off the spawn plaza, toward the sight.
+      await walk(page, ['KeyW'], 1600);
+      await page.waitForTimeout(1500);
+      await pickUpgrades(page);
+      stills.push([`${realm.name} · ${GOD_NAMES[realm.god]}`, await stillWithoutChoice(page)]);
+      if (realm.id === 'mount_olympus') {
+        // Forward into the horde, turning a little.
+        await page.keyboard.down('KeyW');
+        const clip = record(page, decoder, 3200);
+        await page.waitForTimeout(1200);
+        await walk(page, ['ArrowLeft'], 500);
+        await page.keyboard.up('KeyW');
+        writeGif('first-person.gif', await clip);
+      }
+      await page.close();
+    }
+    await decoder.close();
+    await montage(browser, 'first-person.jpg', stills, 3, 420);
   },
 
   /** The menus: the main menu, choosing a god and a realm, progression. */
