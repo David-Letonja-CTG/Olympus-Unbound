@@ -241,7 +241,7 @@ View only; the simulation never sees it and its randomness is cosmetic. `Quality
 
 - Painted once per realm behind the loading screen (`GroundBuilder`), at 0.25/0.375/0.5 pixels per world unit (Low/Medium/High), then drawn as one image: no per-frame cost.
 - Per pixel: the terrain band colour (blended over 0.035 of the noise at band edges), patches and grain, the terrain's pattern (`TerrainType.texture`, fading out across the blend; a detail noise at 26 units drives cracks, ripples, ash, mud and clumps), and the cliff face beyond the bounds. Roads, the thread and soft shadows are drawn on top.
-- Measure with `node scripts/perf/phone.mjs` (`PERF_REALM`, `PERF_QUALITY`): it reports loading seconds and frame times.
+- Measure with `node scripts/perf/phone.mjs` (`PERF_REALM`, `PERF_QUALITY`; `PERF_DEVICE=desktop`, `PERF_VIEW=first-person` and `PERF_SIZE` for a desktop window in either view): it reports loading seconds and frame times.
 
 ## Arena generation — `engine/maps/generate-arena.ts`
 

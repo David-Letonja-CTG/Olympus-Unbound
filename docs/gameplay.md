@@ -40,6 +40,8 @@ The game pauses by itself when the window loses focus or the tab is hidden (not 
 
 **First person.** Settings (or the pause menu) → **View: First person** shows the run through your god's eyes, and it can be switched at any moment, also mid-run. It is offered with a keyboard or gamepad, for one player at a screen (not on touch devices or in local co-op; in a room, everyone chooses their own view).
 
+<img src="images/first-person.gif" width="100%" alt="Zeus walks into the horde on Mount Olympus in first person, the summit's temple on the horizon">
+
 | Action | Keyboard and mouse | Gamepad |
 |---|---|---|
 | Move forward / back | W / S (or ↑ / ↓) | left stick |
@@ -51,6 +53,8 @@ The game pauses by itself when the window loses focus or the tab is hidden (not 
 - **The minimap** shows which way you look.
 - **Look speed** sets how fast the mouse turns.
 - **Esc** lets go of the mouse and pauses. Menus (level-up, the shop) free the mouse too; click into the game to look around again.
+- **The horizon:** every realm stands under its own sky: stars, the Milky Way, shooting stars and the moon over open realms, clouds and lightning where the realm has storms, ranges of mountains with ruins, fires on the far hills and the realm's great sight (the temple on Olympus's summit, the Aegean's sea under the moon, the Underworld's glowing river under a cavern roof, Othrys's volcano, the Labyrinth's palace). Events bring their own: a great tree, an aurora, a meteor shower, drifting wisps.
+- **Graphics quality** also sets how far you see in first person, how sharp the picture is and how many lights shine: Low sees less far and draws at a lower resolution.
 
 **Stamina** is the orb of golden ichor at the right end of the frieze (on a shared screen, the gold ring around your orb of blood). Sprinting drains it while you run; a dash costs about a third of it and carries you some 150 units in the blink of an eye, through any attack. It refills once you stop spending it for a moment; running on with Shift held while spent keeps it empty, so let go to catch your breath. The small pip beside it shows when a dash is ready; the dashed line across the orb shows how much a dash costs.
 

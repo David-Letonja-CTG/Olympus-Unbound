@@ -36,8 +36,8 @@ export interface HorizonOptions {
 }
 
 /** The sky's radius and the layers' (inside the camera's near and far, whatever the quality). */
-const SKY_RADIUS = 500;
-const RADIUS = 450;
+export const SKY_RADIUS = 500;
+export const RADIUS = 450;
 /** How long a lightning flash lasts (s). */
 const FLASH = 0.35;
 /** Shooting stars: seconds between them, and how long one takes to cross. */

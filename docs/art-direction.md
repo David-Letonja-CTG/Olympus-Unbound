@@ -27,6 +27,14 @@ Darkness is a light map multiplied over the world; anything that must be read in
 - **Scale**: swarm < common < tank < elite (×1.5) < boss. Bosses own the screen.
 - **Motion** (code-drawn): a small bob and lean while moving; packs supply idle/walk/attack/death animations. Rendered sheets carry an in-between pose after every source frame, played at twice the rate (`art/blender/README.md`). The god swings when the ability fires, leans into a dash and is pushed back a few pixels by a blow (drawing only). A boss in its last phase glows through in embers, its eyes burn and it sheds embers.
 
+## First person
+
+The optional first-person view (D24) keeps the same art: figures are the top-down sprites standing upright and turned to the viewer, at their top-down size, on the realm's painted ground.
+
+- **Darkness closes in** with distance in the realm's ambient colour, and the world ends at the draw distance in the haze at the horizon's foot. What the player must react to keeps the D13 rule: telegraphs, enemy missiles and pickups are never darkened by distance, and monsters in the god's light keep a minimum brightness.
+- **The horizon** is drawn in code, original silhouettes seeded by the realm's id (`engine/phaser/first-person/skyline.ts`), coloured only from the realm's own atmosphere: the glow at the horizon from its particle colour, the far ranges fading from that glow toward the dark (aerial perspective), moonlight on the slopes. Each realm names its great sight and life in `atmosphere.skyline`.
+- **Calm, not busy:** the horizon moves slowly (drifting clouds and fog, twinkling, flickering fires, wisps); only lightning may flash it. It is always drawn behind the world, never over a monster.
+
 ## UI
 
 Carved night stone panels in forged iron frames with worn gold-leaf inlays (`public/ui/frame.svg`, `divider.svg`, `stone.svg`); gold lettering in an inscriptional serif; blood-red only for health, danger and destructive actions. Health is a crystal **orb of blood** on a bronze tripod and stamina its twin **orb of golden ichor**, at the two ends of a bronze frieze with a Greek key border (a Diablo-like layout in Greek dress); the ability lives in an iron slot with a cooldown sweep; gods not played at this screen are round coin medallions in their seat colour; the boss is in a banner. Text keeps ≥ 4.5:1 contrast (tested via `src/app/shared/ui-palette.ts`). The HUD stays at the edges; the centre belongs to the fight.

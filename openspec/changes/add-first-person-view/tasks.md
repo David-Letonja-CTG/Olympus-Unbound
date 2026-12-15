@@ -22,6 +22,6 @@
 
 ## 3. Quality, performance and documentation (PR 3)
 
-- [ ] 3.1 Quality levels in first person: draw distance, resolution, lights
-- [ ] 3.2 Frame times with a full horde in both views; tune where measured
-- [ ] 3.3 Docs (README, gameplay, architecture, art-direction, docs images); `npm run check`, `npm run e2e`; playtest
+- [x] 3.1 Quality levels in first person: draw distance, resolution, lights (`quality.ts`, FP-27 unit-tested)
+- [x] 3.2 Frame times with a full horde in both views (`scripts/perf/phone.mjs` on a desktop); shadows from a circle table
+- [x] 3.3 Docs (README, gameplay, architecture, art-direction, docs images); `npm run check`, `npm run e2e`; playtest
