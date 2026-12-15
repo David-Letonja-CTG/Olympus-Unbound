@@ -4,6 +4,8 @@ import { GameContent, MapGenConfig } from '../data/types';
 import { ArenaData } from '../maps/generate-arena';
 import { registerCodeDrawn } from './assets';
 import { ValueNoise } from '../maps/value-noise';
+import { MARK_KINDS, MARK_VARIANTS, markKey } from '../art/marks';
+import { paintSprite } from '../art/sprites';
 
 export const DETAIL_TEXTURE = 'terrain-detail';
 export const LIGHT_TEXTURE = 'light';
@@ -48,6 +50,9 @@ export function registerTextures(
   add(SHADOW_TEXTURE, shadow(64));
   add(FOG_TEXTURE, fog(512));
   add(VIGNETTE_TEXTURE, vignette(512));
+  // Battle marks (spec: visual-atmosphere / battle marks).
+  for (const kind of MARK_KINDS)
+    for (let v = 0; v < MARK_VARIANTS; v++) add(markKey(kind, v), paintSprite(markKey(kind, v)));
 }
 
 function canvas2d(width: number, height = width): [HTMLCanvasElement, CanvasRenderingContext2D] {

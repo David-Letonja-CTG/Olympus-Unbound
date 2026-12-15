@@ -10,6 +10,8 @@ import { HudSnapshot, SimEvent } from '../sim/types';
 import { runFiles } from '../data/run-files';
 import { queueAssets, SpriteResolver } from './assets';
 import { Atmosphere, LightMap, QUALITY, viewAround } from './atmosphere';
+import { BattleMarks } from './battle-marks';
+import { MarksView } from './marks-view';
 import { Ambience } from './ambience';
 import { Effects } from './effects';
 import type { FirstPersonSettings, FirstPersonView } from './first-person/first-person-view';
@@ -72,6 +74,9 @@ export class ArenaScene extends Phaser.Scene {
   private effects!: Effects;
   private minimap!: Minimap;
   private lightMap!: LightMap;
+  /** The marks fights leave on the ground, for both views (spec: visual-atmosphere / battle marks). */
+  private marks!: BattleMarks;
+  private marksView!: MarksView;
   private atmosphere!: Atmosphere;
   private ambience!: Ambience;
   /** The first-person view, made the first time the run is drawn in first person (spec: first-person-view). */
@@ -167,6 +172,8 @@ export class ArenaScene extends Phaser.Scene {
       event?.currency.sprite,
     );
     this.effects = new Effects(this);
+    this.marks = new BattleMarks(arena.seed);
+    this.marksView = new MarksView(this);
     this.minimap = new Minimap(this, arena, this.ground.canvas);
     // Three or four players at one screen have a plaque in every corner; the map moves below the top-right one.
     if (this.host.controls.length >= 3) this.minimap.top = CORNER_MINIMAP_TOP;
@@ -216,6 +223,7 @@ export class ArenaScene extends Phaser.Scene {
     this.effects.damageNumbers = settings.damageNumbers;
     this.effects.enemyHealthBars = settings.enemyHealthBars;
     this.effects.particleScale = profile.particles;
+    this.marks.setQuality(settings.quality);
     this.view.setQuality(profile);
     this.lightMap.setQuality(profile);
     this.atmosphere.setQuality(profile);
@@ -329,6 +337,7 @@ export class ArenaScene extends Phaser.Scene {
     if (this.input$.takeBuildRequest()) this.host.emit({ type: 'uiInput', input: 'build' });
 
     for (const event of driver.events()) this.handle(event, firstPerson);
+    this.marks.advance(playing ? dt : 0);
 
     const alpha = driver.alpha;
     const camera = this.cameras.main;
@@ -341,8 +350,10 @@ export class ArenaScene extends Phaser.Scene {
       camera.centerOn(focus.x, focus.y);
       // Heard from where the god looks (spec: first-person-view / FP-26).
       this.host.sound.setListener(focus.x, focus.y, camera.worldView.width / 2, this.host.look.yaw);
+      this.marksView.hide();
       this.firstPerson.render({
         world,
+        marks: this.marks,
         alpha,
         time,
         delta: this.game.loop.rawDelta,
@@ -357,6 +368,7 @@ export class ArenaScene extends Phaser.Scene {
     }
     this.view.sync(world, alpha, time, this.lightMap);
     this.view.addArenaLights(this.lightMap, time);
+    this.marksView.sync(this.marks);
     const focus = driver.focus();
     this.frameParty(dt);
     camera.centerOn(focus.x, focus.y);
@@ -420,6 +432,8 @@ export class ArenaScene extends Phaser.Scene {
     // Each view draws its own effects; the other's would only pile up unseen.
     if (firstPerson) this.firstPerson?.handle(event, driver.world, driver.localIds);
     else this.effects.handle(event);
+    // Marks are kept for both views, so they stay when the player switches.
+    this.marks.handle(event);
     switch (event.type) {
       case 'hit':
         sound.play(event.crit ? 'crit' : HIT_SOUNDS[event.element], event);

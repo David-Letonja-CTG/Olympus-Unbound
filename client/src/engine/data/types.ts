@@ -511,6 +511,9 @@ export interface BossDefinition {
 // Realms
 
 /** A procedural pattern painted into a terrain's ground once, when the realm loads (spec: visual-atmosphere). */
+/** Small debris scattered over a terrain's ground (spec: visual-atmosphere / ground clutter). */
+export type ClutterKind = 'leaves' | 'shards' | 'bones' | 'cinders' | 'shells' | 'reeds';
+
 export type TerrainTexture =
   'slabs' | 'cobbles' | 'cracks' | 'ripples' | 'ash' | 'mud' | 'grass' | 'earth' | 'moss';
 
@@ -529,6 +532,12 @@ export interface TerrainType {
    * shallows); `grip` 0–1 is how quickly a god's walk follows the stick (ice; default 1, at once).
    */
   readonly footing?: { readonly speed?: number; readonly grip?: number };
+  /**
+   * Debris scattered over this ground, painted with it while the realm loads (spec: visual-atmosphere / ground
+   * clutter); `clutterDensity` 0–1 thins it (default 1).
+   */
+  readonly clutter?: readonly ClutterKind[];
+  readonly clutterDensity?: number;
 }
 
 /** A light an obstacle gives off (braziers, altars); drawn by the light map (D13). */

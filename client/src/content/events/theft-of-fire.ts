@@ -193,9 +193,20 @@ const PEAKS_OF_CAUCASUS: RealmDefinition = {
     ...MAP_FRAME,
     terrain: {
       types: [
-        { id: 'scree', color: 0x5a5048, texture: { kind: 'cracks', strength: 0.7 } },
-        { id: 'ash', color: 0x4a4240, texture: { kind: 'ash' } },
-        { id: 'scorched_grass', color: 0x5a5236, texture: { kind: 'grass', strength: 0.5 } },
+        {
+          id: 'scree',
+          color: 0x5a5048,
+          texture: { kind: 'cracks', strength: 0.7 },
+          clutter: ['shards', 'cinders'],
+        },
+        { id: 'ash', color: 0x4a4240, texture: { kind: 'ash' }, clutter: ['cinders'] },
+        {
+          id: 'scorched_grass',
+          color: 0x5a5236,
+          texture: { kind: 'grass', strength: 0.5 },
+          clutter: ['cinders'],
+          clutterDensity: 0.5,
+        },
         { id: 'basalt_slabs', color: 0x6a605a, texture: { kind: 'slabs' } },
         { id: 'cliff', color: 0x120a08 },
       ],

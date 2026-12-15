@@ -192,9 +192,15 @@ const WOODS_OF_ARCADIA: RealmDefinition = {
     ...MAP_FRAME,
     terrain: {
       types: [
-        { id: 'meadow', color: 0x587a40, texture: { kind: 'grass' } },
+        {
+          id: 'meadow',
+          color: 0x587a40,
+          texture: { kind: 'grass' },
+          clutter: ['leaves'],
+          clutterDensity: 0.4,
+        },
         { id: 'moss', color: 0x3e5a32, texture: { kind: 'moss' } },
-        { id: 'forest_floor', color: 0x5a4a34, texture: { kind: 'earth' } },
+        { id: 'forest_floor', color: 0x5a4a34, texture: { kind: 'earth' }, clutter: ['leaves'] },
         // Ponds: wading slows (spec: arena-generation / footing).
         {
           id: 'pond',

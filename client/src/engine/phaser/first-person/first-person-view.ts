@@ -22,6 +22,8 @@ import { Overlay, ScreenBar, ScreenLabel } from './overlay';
 import { threatMarkers } from './threat-markers';
 import { QUALITY, cameraFar } from './quality';
 import { LookState } from './view-math';
+import { GroundMarks } from './ground-marks';
+import { BattleMarks } from '../battle-marks';
 
 /** The god's eyes above the ground (world px): about two thirds of a god's figure. */
 const EYE = 52;
@@ -33,6 +35,8 @@ const SHAKE_ANGLE = 1.6;
 const FADE_IN = 350;
 /** Heights above the ground (world px) of the floors, the warnings and the marks over them. */
 const FLOOR_LIFT = 0.6;
+/** Battle marks lie on the floors, under the warnings. */
+const BATTLE_MARK_LIFT = 0.9;
 const DECAL_LIFT = 1.2;
 const MARK_LIFT = 1.8;
 const FX_LIFT = 2.4;
@@ -110,6 +114,8 @@ export interface FirstPersonFrame {
   readonly focus: { readonly x: number; readonly y: number };
   /** Ask the player to click to look around (playing, not paused). */
   readonly playing: boolean;
+  /** The marks fights left on the ground (spec: first-person-view / FP-36). */
+  readonly marks: BattleMarks;
 }
 
 /** Animation state per figure: which animation, how far into it, when first seen and which way it faced. */
@@ -142,6 +148,7 @@ export class FirstPersonView {
   private readonly decals = new Decals(DECAL_LIFT);
   private readonly marks = new Decals(MARK_LIFT);
   private readonly fx = new Decals(FX_LIFT, true);
+  private readonly battleMarks: GroundMarks;
   private readonly lights = new PointLights();
   private readonly effects = new CombatEffects();
   private readonly overlay: Overlay;
@@ -202,6 +209,8 @@ export class FirstPersonView {
     this.billboards = new Billboards(this.scene3, this.uniforms, anisotropy);
     this.ground = this.makeGround(o.arena, o.ground, anisotropy);
     this.scene3.add(this.ground);
+    this.battleMarks = new GroundMarks(this.uniforms, BATTLE_MARK_LIFT);
+    this.scene3.add(this.battleMarks.mesh);
     this.scene3.add(this.decals.mesh);
     this.scene3.add(this.marks.mesh);
     this.scene3.add(this.fx.mesh);
@@ -331,6 +340,7 @@ export class FirstPersonView {
     this.drawStatics(view);
     this.drawWorld(world, alpha, time, f.delta, localId, view);
     this.drawWarnings(world, time);
+    this.battleMarks.update(f.marks);
     this.effects.update(f.step);
     this.drawEffects(eyeX, eyeY);
     this.billboards.end();
@@ -1064,6 +1074,7 @@ export class FirstPersonView {
     this.billboards.dispose();
     this.decals.dispose();
     this.marks.dispose();
+    this.battleMarks.dispose();
     this.fx.dispose();
     this.horizon.dispose();
     this.ground.geometry.dispose();

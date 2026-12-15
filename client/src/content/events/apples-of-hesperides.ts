@@ -188,9 +188,15 @@ const GARDEN_OF_HESPERIDES: RealmDefinition = {
     ...MAP_FRAME,
     terrain: {
       types: [
-        { id: 'orchard_grass', color: 0x4a6e36, texture: { kind: 'grass' } },
+        { id: 'orchard_grass', color: 0x4a6e36, texture: { kind: 'grass' }, clutter: ['leaves'] },
         { id: 'clover', color: 0x3e6a34, texture: { kind: 'moss', strength: 0.7 } },
-        { id: 'tilled_earth', color: 0x6a5838, texture: { kind: 'earth' } },
+        {
+          id: 'tilled_earth',
+          color: 0x6a5838,
+          texture: { kind: 'earth' },
+          clutter: ['leaves'],
+          clutterDensity: 0.6,
+        },
         { id: 'golden_slabs', color: 0xb0a070, texture: { kind: 'slabs' } },
         { id: 'cliff', color: 0x161a10 },
       ],

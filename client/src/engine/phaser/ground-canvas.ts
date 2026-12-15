@@ -3,6 +3,7 @@ import { MapGenConfig } from '../data/types';
 import { ArenaData } from '../maps/generate-arena';
 import { GROUND_SCALE, GroundPainter } from '../maps/ground';
 import { GraphicsQuality } from '../session';
+import { ClutterItem, scatterClutter } from '../maps/clutter';
 
 /** Rows painted per slice; slices continue until the frame's time budget is spent. */
 const SLICE = 16;
@@ -90,6 +91,9 @@ export class GroundBuilder {
         g.fillRect(x, y, Math.max(1, scale * 3), Math.max(1, scale * 3));
       }
     }
+
+    // Debris the realm names for its ground (spec: visual-atmosphere / ground clutter), under the roads.
+    for (const item of scatterClutter(arena, this.map)) paintClutter(g, item, scale);
 
     // Soft shadows under everything that stands on the ground (lit from the upper left).
     for (const o of arena.obstacles) {
@@ -193,4 +197,123 @@ export class GroundBuilder {
       );
     }
   }
+}
+
+/**
+ * One piece of clutter, small and dull so it reads as ground and never as a pickup (spec: LL-15). Lit from the upper
+ * left like the rest of the art; colours stay in the realm's desaturated earth and stone (docs/art-direction.md).
+ */
+function paintClutter(g: CanvasRenderingContext2D, item: ClutterItem, scale: number): void {
+  const s = Math.max(1.5, item.size * scale);
+  const t = item.tone;
+  g.save();
+  g.translate(item.x * scale, item.y * scale);
+  g.rotate(item.rotation);
+  switch (item.kind) {
+    case 'leaves': {
+      const tones = ['rgba(160,142,84,0.8)', 'rgba(170,128,70,0.75)', 'rgba(128,128,74,0.8)'];
+      g.fillStyle = tones[Math.floor(t * tones.length)];
+      g.beginPath();
+      g.ellipse(0, 0, s / 2, s / 4.5, 0, 0, Math.PI * 2);
+      g.fill();
+      g.strokeStyle = 'rgba(30,26,14,0.35)';
+      g.lineWidth = Math.max(0.5, s / 12);
+      g.beginPath();
+      g.moveTo(-s / 2, 0);
+      g.lineTo(s / 2, 0);
+      g.stroke();
+      break;
+    }
+    case 'shards': {
+      g.fillStyle = t < 0.5 ? 'rgba(214,208,192,0.9)' : 'rgba(186,180,164,0.85)';
+      g.beginPath();
+      g.moveTo(-s / 2, s / 4);
+      g.lineTo((s / 4) * (0.5 + t), -s / 2);
+      g.lineTo(s / 2, s / 3);
+      g.closePath();
+      g.fill();
+      g.strokeStyle = 'rgba(20,18,16,0.45)';
+      g.lineWidth = Math.max(0.5, s / 10);
+      g.stroke();
+      break;
+    }
+    case 'bones': {
+      // Weathered, dull and half sunk in the ground: they read as ground, not as things to pick up.
+      const bone = t < 0.5 ? 'rgba(150,142,124,0.55)' : 'rgba(128,120,104,0.5)';
+      if (t > 0.93) {
+        // Now and then a skull.
+        g.fillStyle = bone;
+        g.beginPath();
+        g.arc(0, 0, s / 3.4, 0, Math.PI * 2);
+        g.fill();
+        g.fillStyle = 'rgba(16,12,10,0.55)';
+        g.fillRect(-s / 7, -s / 14, s / 10, s / 10);
+        g.fillRect(s / 20, -s / 14, s / 10, s / 10);
+        break;
+      }
+      g.strokeStyle = bone;
+      g.lineCap = 'round';
+      g.lineWidth = Math.max(0.7, s / 9);
+      g.beginPath();
+      g.moveTo(-s / 2, s * 0.05);
+      g.quadraticCurveTo(0, -s * 0.08 * (t - 0.5), s / 2, 0);
+      g.stroke();
+      g.fillStyle = bone;
+      g.beginPath();
+      g.arc(s / 2, 0, Math.max(0.6, s / 9), 0, Math.PI * 2);
+      g.fill();
+      if (t < 0.35) {
+        // A second, shorter bone across it.
+        g.beginPath();
+        g.moveTo(-s / 5, -s / 4);
+        g.lineTo(s / 6, s / 5);
+        g.stroke();
+      }
+      break;
+    }
+    case 'cinders': {
+      g.fillStyle = 'rgba(18,14,12,0.7)';
+      g.beginPath();
+      g.arc(0, 0, s / 2, 0, Math.PI * 2);
+      g.fill();
+      if (t > 0.7) {
+        // A few still glow faintly; too small and dim to be mistaken for a pickup.
+        g.fillStyle = 'rgba(210,96,40,0.55)';
+        g.beginPath();
+        g.arc(0, 0, s / 5, 0, Math.PI * 2);
+        g.fill();
+      }
+      break;
+    }
+    case 'shells': {
+      g.fillStyle = t < 0.5 ? 'rgba(228,212,192,0.9)' : 'rgba(212,182,164,0.85)';
+      g.beginPath();
+      g.moveTo(0, s / 3);
+      g.arc(0, s / 3, s / 2, Math.PI * 1.1, Math.PI * 1.9);
+      g.closePath();
+      g.fill();
+      g.strokeStyle = 'rgba(60,46,38,0.4)';
+      g.lineWidth = Math.max(0.4, s / 14);
+      for (const a of [1.3, 1.5, 1.7]) {
+        g.beginPath();
+        g.moveTo(0, s / 3);
+        g.lineTo((Math.cos(Math.PI * a) * s) / 2, s / 3 + (Math.sin(Math.PI * a) * s) / 2);
+        g.stroke();
+      }
+      break;
+    }
+    case 'reeds': {
+      g.strokeStyle = t < 0.5 ? 'rgba(132,140,76,0.85)' : 'rgba(156,132,80,0.8)';
+      g.lineCap = 'round';
+      g.lineWidth = Math.max(0.6, s / 12);
+      for (let i = -1; i <= 1; i++) {
+        g.beginPath();
+        g.moveTo((i * s) / 6, s / 2);
+        g.lineTo((i * s) / 4 + ((t - 0.5) * s) / 3, -s / 2);
+        g.stroke();
+      }
+      break;
+    }
+  }
+  g.restore();
 }

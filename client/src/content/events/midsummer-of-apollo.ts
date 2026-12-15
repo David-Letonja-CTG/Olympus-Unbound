@@ -174,9 +174,27 @@ const SLOPES_OF_DELPHI: RealmDefinition = {
     ...MAP_FRAME,
     terrain: {
       types: [
-        { id: 'dry_grass', color: 0x8a8448, texture: { kind: 'grass', strength: 0.7 } },
-        { id: 'limestone', color: 0xa8a08a, texture: { kind: 'cracks', strength: 0.5 } },
-        { id: 'dust', color: 0x8a7656, texture: { kind: 'earth' } },
+        {
+          id: 'dry_grass',
+          color: 0x8a8448,
+          texture: { kind: 'grass', strength: 0.7 },
+          clutter: ['leaves'],
+          clutterDensity: 0.4,
+        },
+        {
+          id: 'limestone',
+          color: 0xa8a08a,
+          texture: { kind: 'cracks', strength: 0.5 },
+          clutter: ['shards'],
+          clutterDensity: 0.5,
+        },
+        {
+          id: 'dust',
+          color: 0x8a7656,
+          texture: { kind: 'earth' },
+          clutter: ['shards'],
+          clutterDensity: 0.6,
+        },
         { id: 'sacred_way', color: 0xc0b498, texture: { kind: 'slabs' } },
         { id: 'cliff', color: 0x1a160e },
       ],

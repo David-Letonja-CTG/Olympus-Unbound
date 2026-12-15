@@ -177,7 +177,13 @@ const PEAKS_OF_THRACE: RealmDefinition = {
     terrain: {
       types: [
         { id: 'snowfield', color: 0xb0bac8, texture: { kind: 'ash', strength: 0.4 } },
-        { id: 'bare_rock', color: 0x6a7080, texture: { kind: 'cracks', strength: 0.7 } },
+        {
+          id: 'bare_rock',
+          color: 0x6a7080,
+          texture: { kind: 'cracks', strength: 0.7 },
+          clutter: ['shards'],
+          clutterDensity: 0.5,
+        },
         // The frozen lakes slide (spec: arena-generation / footing).
         {
           id: 'frozen_lake',

@@ -10,6 +10,7 @@ import { WalkHold } from './walk-hold';
 import { applySprite, ResolvedSprite, SpriteResolver } from './assets';
 import { ATMOSPHERE_DEPTH, LightMap, LightSink, QualityProfile } from './atmosphere';
 import { DETAIL_TEXTURE, SHADOW_TEXTURE, shade } from './textures';
+import { CastShadow, castShadow } from './shadows';
 
 /**
  * Depth bands. The y-sorted world (obstacles, enemies) sits around 0–5000; fog and the light map cover it; the
@@ -194,6 +195,8 @@ export class WorldView {
   private readonly walk = new WalkHold();
   private walkPruned = 0;
   private profile!: QualityProfile;
+  /** Scratch for the shadow being cast. */
+  private readonly cast: CastShadow = { angle: 0, length: 0, alpha: 0 };
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -580,11 +583,7 @@ export class WorldView {
         .setScale(0.42, 0.26)
         .setTint(0xffd27a)
         .setAlpha(0.55);
-      p.shadow
-        .get(pl.id)
-        .setPosition(x, y + pl.radius * 0.7)
-        .setDepth(DEPTH.shadow)
-        .setScale((pl.radius * 2.6) / 64);
+      this.shadow(pl.id, sprite, x, y, pl.radius, 0.7, lights);
       lights.add(x, y, 360, 0xffe9c8, 0.95, 10);
     }
 
@@ -666,11 +665,7 @@ export class WorldView {
       if (sprite.isTinted) sil?.setTint(sprite.tintTopLeft).setTintMode(sprite.tintMode);
       else sil?.clearTint();
       if (this.profile.enemyShadows || e.elite || e.boss)
-        p.shadow
-          .get(e.id)
-          .setPosition(x, y + e.radius * 0.75)
-          .setDepth(DEPTH.shadow)
-          .setScale((e.radius * 2.6) / 64);
+        this.shadow(e.id, sprite, x, y, e.radius, 0.75, lights);
 
       if (e.elite || e.boss) {
         const pulse = 1 + Math.sin(time / 180 + e.id) * 0.08;
@@ -747,11 +742,7 @@ export class WorldView {
         .setRotation(0)
         .setTint(c.def.visual.tint)
         .setTintMode(multiply);
-      p.shadow
-        .get(c.id)
-        .setPosition(x, y + c.def.radius * 0.7)
-        .setDepth(DEPTH.shadow)
-        .setScale((c.def.radius * 2.6) / 64);
+      this.shadow(c.id, sprite, x, y, c.def.radius, 0.7, lights);
       lights.add(x, y, 90, c.def.visual.color, 0.45, 2);
     }
 
@@ -782,14 +773,50 @@ export class WorldView {
         .setRotation(0)
         .setTint(MERCHANT_TINT)
         .setTintMode(multiply);
-      p.shadow
-        .get(MERCHANT_ID)
-        .setPosition(m.x, m.y + 18)
-        .setDepth(DEPTH.shadow)
-        .setScale(1);
+      this.shadow(MERCHANT_ID, sprite, m.x, m.y, 24, 0.75, lights);
       const flicker = 0.9 + Math.sin(time / 130) * 0.06 + Math.sin(time / 47) * 0.04;
       lights.add(m.x, m.y, 240 * flicker, 0xffc870, 0.95, 8);
     }
+  }
+
+  /**
+   * A figure's shadow: at Medium and High its own shape laid on the ground, cast away from the strongest light near it
+   * (last frame's) or from the moon; at Low a round soft shadow under it (spec: visual-atmosphere / cast shadows).
+   */
+  private shadow(
+    id: number,
+    figure: Phaser.GameObjects.Sprite,
+    x: number,
+    y: number,
+    radius: number,
+    below: number,
+    lights: LightMap,
+  ): void {
+    const shadow = this.pools.shadow.get(id).setDepth(DEPTH.shadow);
+    if (!this.profile.castShadows) {
+      shadow
+        .setTexture(SHADOW_TEXTURE)
+        .setOrigin(0.5)
+        .setFlipX(false)
+        .setRotation(0)
+        .clearTint()
+        .setAlpha(1)
+        .setPosition(x, y + radius * below)
+        .setScale((radius * 2.6) / 64);
+      return;
+    }
+    const cast = castShadow(x, y, radius, lights.casters, this.cast);
+    shadow
+      .setTexture(figure.texture.key, figure.frame.name)
+      .setOrigin(figure.originX, figure.originY)
+      .setFlipX(figure.flipX)
+      .setPosition(figure.x, figure.y)
+      // The figure's up turned to point along the shadow, and flattened onto the ground.
+      .setRotation(cast.angle + Math.PI / 2)
+      .setScale(figure.scaleX, figure.scaleY * cast.length)
+      .setTint(0x000000)
+      .setTintMode(Phaser.TintModes.FILL)
+      .setAlpha(cast.alpha * figure.alpha);
   }
 
   private sprite(id: string, x: number, y: number, depth: number): Phaser.GameObjects.Sprite {

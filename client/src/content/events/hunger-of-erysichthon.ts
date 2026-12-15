@@ -178,8 +178,19 @@ const GROVE_OF_DEMETER: RealmDefinition = {
     terrain: {
       types: [
         { id: 'wheat', color: 0x9a8440, texture: { kind: 'grass', strength: 0.9 } },
-        { id: 'stubble', color: 0x7a6440, texture: { kind: 'earth' } },
-        { id: 'fallen_leaves', color: 0x7a4a2a, texture: { kind: 'moss', strength: 0.6 } },
+        {
+          id: 'stubble',
+          color: 0x7a6440,
+          texture: { kind: 'earth' },
+          clutter: ['leaves'],
+          clutterDensity: 0.5,
+        },
+        {
+          id: 'fallen_leaves',
+          color: 0x7a4a2a,
+          texture: { kind: 'moss', strength: 0.6 },
+          clutter: ['leaves'],
+        },
         { id: 'threshing_floor', color: 0xa8987a, texture: { kind: 'slabs' } },
         { id: 'cliff', color: 0x140e08 },
       ],

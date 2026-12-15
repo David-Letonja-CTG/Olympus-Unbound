@@ -6,6 +6,7 @@ import { FEATURES } from './features';
 import { CREATURES } from './creatures';
 import { SEASONAL } from './seasonal';
 import { WORLD } from './world';
+import { MARKS } from './marks';
 
 /**
  * Original placeholder art (D9), drawn with Canvas 2D at startup: no image files, no licences. Characters face
@@ -1080,6 +1081,7 @@ export const SPRITES: Readonly<Record<string, SpriteSpec>> = {
   ...FEATURES,
   ...CREATURES,
   ...SEASONAL,
+  ...MARKS,
   ...icons,
   ...crests,
 };
