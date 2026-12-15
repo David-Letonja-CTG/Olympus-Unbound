@@ -36,7 +36,7 @@ function walk(dir) {
 const errors = [];
 const listed = new Map();
 for (const file of ASSETS.files) {
-  for (const path of [file.url, file.data].filter(Boolean)) listed.set(path, file);
+  for (const path of [file.url, file.data, file.normals].filter(Boolean)) listed.set(path, file);
   if (!ALLOWED.includes(file.licence?.name))
     errors.push(`${file.id}: licence "${file.licence?.name}" is not allowed.`);
   if (file.licence?.name === 'commercial' && !file.licence.notes)
@@ -53,6 +53,22 @@ for (const [path, file] of listed)
 
 // Sprite sheets: the frame size must tile the PNG, and every frame a sprite uses must exist in it.
 const frameCounts = new Map();
+/** A PNG's width and height, or undefined when the file is not a PNG. */
+const pngSize = (path) => {
+  const png = readFileSync(path);
+  return png.toString('latin1', 12, 16) === 'IHDR'
+    ? [png.readUInt32BE(16), png.readUInt32BE(20)]
+    : undefined;
+};
+// Normal sheets: exactly half the colour sheet, so every frame lines up (spec: asset-pipeline / normal sheets).
+for (const file of ASSETS.files) {
+  if (!file.normals) continue;
+  const [colour, normals] = [join(publicDir, file.url), join(publicDir, file.normals)];
+  if (!existsSync(colour) || !existsSync(normals)) continue;
+  const [a, b] = [pngSize(colour), pngSize(normals)];
+  if (!a || !b || b[0] * 2 !== a[0] || b[1] * 2 !== a[1])
+    errors.push(`${file.id}: normal sheet ${b?.join('x')} is not half of ${a?.join('x')}.`);
+}
 for (const file of ASSETS.files) {
   const path = join(publicDir, file.url);
   if (file.type !== 'spritesheet' || !existsSync(path)) continue;

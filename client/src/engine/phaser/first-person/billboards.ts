@@ -7,6 +7,9 @@ import * as THREE from 'three';
  *
  * The opaque batches test alpha and write depth (no sorting); the glow batches add light, write no depth and ignore
  * fog (readability, D13); the soft batches blend smoke and dust over them. Batches are refilled every frame: `begin()`, `push(...)`, `end()`.
+ *
+ * At Medium and High, upright solid figures are shaded by the frame's lights and the moon through their normal
+ * sheets, as in the top-down view: the same floor, strength and moon (spec: first-person-view / FP-35).
  */
 
 /** The most point lights a first-person frame lights the world with (High; Low and Medium use fewer). */
@@ -25,6 +28,9 @@ export interface ViewUniforms {
   readonly uLights: { value: THREE.Vector4[] };
   readonly uLightColors: { value: THREE.Vector3[] };
   readonly uLightCount: { value: number };
+  /** The moon's colour times its strength, and 1 when figures are shaded (Medium, High). */
+  readonly uMoon: { value: THREE.Color };
+  readonly uShade: { value: number };
 }
 
 export function viewUniforms(): ViewUniforms {
@@ -36,8 +42,22 @@ export function viewUniforms(): ViewUniforms {
     uLights: { value: Array.from({ length: MAX_LIGHTS }, () => new THREE.Vector4()) },
     uLightColors: { value: Array.from({ length: MAX_LIGHTS }, () => new THREE.Vector3()) },
     uLightCount: { value: 0 },
+    uMoon: { value: new THREE.Color(0, 0, 0) },
+    uShade: { value: 0 },
   };
 }
+
+/** The shading of figures, as `figure-lighting.ts` sets Phaser's lights in the top-down view. */
+export const SHADE = {
+  /** A face turned away from every light keeps this much of its colour. */
+  floor: 0.85,
+  /** How much of a light reaches a figure. */
+  strength: 0.3,
+  /** A light's height above the ground, as a share of its radius. */
+  height: 0.3,
+  /** The moon's strength; it shines from the map's upper left, low. */
+  moon: 0.3,
+} as const;
 
 /**
  * The darkness with distance, shared by billboards and the ground: colour multiplied toward the realm's ambient light
@@ -84,10 +104,12 @@ varying vec2 vUv;
 varying vec4 vTint;
 varying vec2 vExtra;
 varying vec2 vGround;
+varying vec3 vWorld;
+varying float vFlip;
 void main() {
   vec2 local = vec2((corner.x - iSize.z) * iSize.x, (iSize.w - corner.y) * iSize.y);
   vec3 p;
-  if (iExtra.z > 0.5) {
+  if (iExtra.z > 0.5 && iExtra.z < 1.5) {
     // Flat on the ground: image x along the world's x, image down along the world's y (+z), turned by the rotation.
     float c = cos(iExtra.w);
     float s = sin(iExtra.w);
@@ -101,18 +123,45 @@ void main() {
   vExtra = iExtra.xy;
   // Distance is taken per pixel (large flat floors would darken wrongly if interpolated).
   vGround = p.xz;
+  vWorld = p;
+  // Only figures are shaded (0 leaves the rest as before); a mirrored one turns its normals' x around.
+  vFlip = iExtra.z > 1.5 ? sign(iUv.z) : 0.0;
   gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
 }
 `;
 
 const FRAGMENT = /* glsl */ `
 uniform sampler2D map;
+uniform sampler2D uNormals;
 uniform float uMode;
+uniform float uHasNormals;
+uniform float uShade;
+uniform vec3 uRight;
+uniform vec3 uMoon;
 varying vec2 vUv;
 varying vec4 vTint;
 varying vec2 vExtra;
 varying vec2 vGround;
+varying vec3 vWorld;
+varying float vFlip;
 ${FOG_GLSL}
+// The sheet's normals (x right, y up, z toward the viewer) stood up on the billboard, which faces the camera.
+vec3 shade(vec2 uv) {
+  vec3 t = texture2D(uNormals, uv).xyz * 2.0 - 1.0;
+  vec3 toward = vec3(-uRight.z, 0.0, uRight.x);
+  vec3 n = normalize(uRight * (t.x * vFlip) + vec3(0.0, t.y, 0.0) + toward * t.z);
+  vec3 light = vec3(${SHADE.floor.toFixed(2)});
+  for (int i = 0; i < MAX_LIGHTS; i++) {
+    if (i >= uLightCount) break;
+    vec4 l = uLights[i];
+    vec3 d = vec3(l.x, l.z * ${SHADE.height.toFixed(2)}, l.y) - vWorld;
+    float k = 1.0 - smoothstep(0.0, l.z, length(d.xz));
+    light += uLightColors[i] * (min(l.w, 1.0) * k * k * ${SHADE.strength.toFixed(2)}) * max(dot(n, normalize(d)), 0.0);
+  }
+  // The moon from the map's upper left, low over the horizon.
+  light += uMoon * max(dot(n, normalize(vec3(-1.0, 0.3, -1.0))), 0.0);
+  return light;
+}
 void main() {
   vec4 tex = texture2D(map, vUv);
   vec4 c = tex * vTint;
@@ -132,12 +181,15 @@ void main() {
   if (tex.a < 0.97 && max(tex.r, max(tex.g, tex.b)) < 0.1) discard;
   // A hit flashes the figure white (vExtra.x), as the top-down view's fill tint.
   c.rgb = mix(c.rgb, vec3(1.0), vExtra.x);
+  if (uShade * uHasNormals > 0.5 && vFlip != 0.0) c.rgb *= shade(vUv);
   gl_FragColor = vec4(darken(c.rgb, vGround, vExtra.y), 1.0);
 }
 `;
 
 /** What one quad shows: a rectangle of a texture source, in pixels of that source. */
 export interface QuadFrame {
+  /** The Phaser texture's key, to find its normal sheet. */
+  readonly key: string;
   readonly source: TexImageSource;
   readonly sourceWidth: number;
   readonly sourceHeight: number;
@@ -168,6 +220,8 @@ export interface QuadOptions {
   /** Lies on the ground, turned by `rotation`. */
   readonly flat?: boolean;
   readonly rotation?: number;
+  /** A figure (god, monster, companion, merchant), shaded by the lights at Medium and High (FP-35). */
+  readonly shaded?: boolean;
 }
 
 const STRIDE = { anchor: 3, size: 4, uv: 4, tint: 4, extra: 4 } as const;
@@ -188,6 +242,9 @@ class Batch {
   private uv!: THREE.InstancedBufferAttribute;
   private tint!: THREE.InstancedBufferAttribute;
   private extra!: THREE.InstancedBufferAttribute;
+  /** Solid batches look for their normal sheet once a frame until it is in. */
+  normals: 'wanted' | 'found' | 'none';
+  checked = -1;
 
   constructor(texture: THREE.Texture, uniforms: ViewUniforms, blend: Blend) {
     const glow = blend === 'glow';
@@ -198,7 +255,13 @@ class Batch {
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(new Array(12).fill(0), 3));
     geometry.setIndex([0, 2, 1, 0, 3, 2]);
     const material = new THREE.ShaderMaterial({
-      uniforms: { ...uniforms, map: { value: texture }, uMode: { value: MODE[blend] } },
+      uniforms: {
+        ...uniforms,
+        map: { value: texture },
+        uMode: { value: MODE[blend] },
+        uNormals: { value: texture },
+        uHasNormals: { value: 0 },
+      },
       vertexShader: VERTEX,
       fragmentShader: FRAGMENT,
       side: THREE.DoubleSide,
@@ -209,7 +272,14 @@ class Batch {
     this.mesh = new THREE.Mesh(geometry, material);
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = glow ? 3 : solid ? 0 : 2;
+    this.normals = solid ? 'wanted' : 'none';
     this.grow(64);
+  }
+
+  setNormals(texture: THREE.Texture): void {
+    this.mesh.material.uniforms['uNormals'].value = texture;
+    this.mesh.material.uniforms['uHasNormals'].value = 1;
+    this.normals = 'found';
   }
 
   private grow(capacity: number): void {
@@ -258,7 +328,8 @@ class Batch {
     const e = this.extra.array as Float32Array;
     e[i * 4] = o.flash ?? 0;
     e[i * 4 + 1] = o.readable ? 1 : 0;
-    e[i * 4 + 2] = o.flat ? 1 : 0;
+    // 0 upright, 1 flat on the ground, 2 an upright figure that is shaded.
+    e[i * 4 + 2] = o.flat ? 1 : o.shaded ? 2 : 0;
     e[i * 4 + 3] = o.rotation ?? 0;
   }
 
@@ -284,14 +355,18 @@ class Batch {
 export class Billboards {
   private readonly batches = new Map<TexImageSource, Partial<Record<Blend, Batch>>>();
   private readonly textures = new Map<TexImageSource, THREE.Texture>();
+  private frame = 0;
 
   constructor(
     private readonly scene: THREE.Scene,
     private readonly uniforms: ViewUniforms,
     private readonly anisotropy: number,
+    /** A texture's normal sheet once it is ready (Medium and High; see figure-lighting.ts). */
+    private readonly normalsOf: (key: string) => TexImageSource | undefined = () => undefined,
   ) {}
 
   begin(): void {
+    this.frame++;
     for (const entry of this.batches.values())
       for (const b of Object.values(entry)) if (b) b.count = 0;
   }
@@ -307,6 +382,11 @@ export class Billboards {
       batch = new Batch(this.texture(frame.source), this.uniforms, blend);
       this.scene.add(batch.mesh);
       entry[blend] = batch;
+    }
+    if (batch.normals === 'wanted' && batch.checked !== this.frame && this.uniforms.uShade.value) {
+      batch.checked = this.frame;
+      const normals = this.normalsOf(frame.key);
+      if (normals) batch.setNormals(this.texture(normals));
     }
     batch.push(frame, options);
   }

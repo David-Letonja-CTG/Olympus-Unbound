@@ -12,7 +12,8 @@ import { ResolvedSprite, SpriteResolver } from '../assets';
 import { LightSink } from '../atmosphere';
 import { WalkHold } from '../walk-hold';
 import { StaticSprite } from '../world-view';
-import { Billboards, FOG_GLSL, QuadFrame, QuadOptions, viewUniforms } from './billboards';
+import { Billboards, FOG_GLSL, QuadFrame, QuadOptions, SHADE, viewUniforms } from './billboards';
+import { moonlight } from '../figure-lighting';
 import { CombatEffects } from './combat-effects';
 import { Decals } from './decals';
 import { Horizon, HorizonOptions } from './horizon';
@@ -81,6 +82,8 @@ export interface FirstPersonOptions {
   /** The realm's ambient light (multiply) and the colour of the void. */
   readonly ambient: number;
   readonly background: number;
+  /** A texture's normal sheet once it is ready (Medium and High), for shading figures (spec: FP-35). */
+  readonly normalsOf?: (key: string) => TexImageSource | undefined;
   /** The realm's sky and skyline (spec: first-person-view / the horizon). */
   readonly horizon: Omit<HorizonOptions, 'ambient' | 'background'>;
   readonly look: LookState;
@@ -206,7 +209,8 @@ export class FirstPersonView {
     this.scene3.background = new THREE.Color().setRGB(sky.r, sky.g, sky.b, THREE.SRGBColorSpace);
     // Higher anisotropy turned the mipmapped ground black on some GPUs; 4 is sharp enough at eye level.
     const anisotropy = Math.min(4, this.renderer.capabilities.getMaxAnisotropy());
-    this.billboards = new Billboards(this.scene3, this.uniforms, anisotropy);
+    this.billboards = new Billboards(this.scene3, this.uniforms, anisotropy, o.normalsOf);
+    this.uniforms.uMoon.value.copy(rgb(moonlight(o.ambient))).multiplyScalar(SHADE.moon);
     this.ground = this.makeGround(o.arena, o.ground, anisotropy);
     this.scene3.add(this.ground);
     this.battleMarks = new GroundMarks(this.uniforms, BATTLE_MARK_LIFT);
@@ -232,6 +236,7 @@ export class FirstPersonView {
   configure(settings: FirstPersonSettings): void {
     this.quality = QUALITY[settings.quality];
     this.lights.budget = this.quality.lights;
+    this.uniforms.uShade.value = this.quality.shading ? 1 : 0;
     this.horizon.setDetail(settings.quality !== 'low');
     this.mouse.speed = settings.lookSpeed;
     this.effects.damageNumbers = settings.damageNumbers;
@@ -493,6 +498,7 @@ export class FirstPersonView {
         originX: r.originX,
         originY: r.originY,
         flip: r.faces === 'right' ? left : !left,
+        shaded: true,
         tint,
         alpha: Math.min(1, (time - fig.born) / FADE_IN),
         flash: e.hitFlash > 0 ? 0.6 : 0,
@@ -607,6 +613,7 @@ export class FirstPersonView {
         originX: r.originX,
         originY: r.originY,
         flip: r.faces === 'right' ? left : !left,
+        shaded: true,
         tint: c.def.visual.tint,
       });
       shadow(x, y + 2, c.def.radius * 1.1);
@@ -639,6 +646,7 @@ export class FirstPersonView {
         originX: r.originX,
         originY: r.originY,
         flip: r.faces === 'right',
+        shaded: true,
         tint: MERCHANT_TINT,
         readable: true,
       });
@@ -755,6 +763,7 @@ export class FirstPersonView {
       originX: r.originX,
       originY: r.originY,
       flip,
+      shaded: true,
       flash: pl.hurtFlash > 0 ? 0.5 : 0,
       alpha: pl.invulnerable > 0.4 && Math.floor(time / 80) % 2 === 0 ? 0.45 : 1,
     };
@@ -1050,6 +1059,7 @@ export class FirstPersonView {
     if (!q) {
       const source = frame.source;
       q = {
+        key: frame.texture.key,
         source: source.image as TexImageSource,
         sourceWidth: source.width,
         sourceHeight: source.height,

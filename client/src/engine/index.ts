@@ -3,6 +3,7 @@ export {
   CONTROL_SCHEMES,
   createCutsceneSession,
   createGameSession,
+  createLightingPreview,
   DEFAULT_SETTINGS,
   GRAPHICS_QUALITIES,
   LOOK_SPEED,

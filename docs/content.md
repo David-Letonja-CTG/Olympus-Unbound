@@ -50,7 +50,7 @@ All game content is typed TypeScript in `client/src/content/` (decision D4). The
 
 1. Check the licence is on the allow-list (CC0, CC-BY 3.0/4.0, CC-BY-SA 3.0/4.0, OFL, or a commercial licence you hold — keep the receipt reference) and that it fits [art-direction.md](art-direction.md).
 2. Put the files in `client/public/assets/<pack>/`. Convert other formats to a PNG plus a Phaser/TexturePacker JSON atlas, or a uniform sprite sheet; record conversions in `notes`.
-3. Add each file to `files` in `content/assets.ts` with `id`, `type`, `url` (and `data` for atlases, `frameWidth/frameHeight` for sheets) and its `licence` (name, author, title, source, notes).
+3. Add each file to `files` in `content/assets.ts` with `id`, `type`, `url` (and `data` for atlases, `frameWidth/frameHeight` for sheets) and its `licence` (name, author, title, source, notes). Optional `normals`: a normal sheet at exactly half the sheet's size, for figures shaded by light at Medium and High; rendered characters (`rendered()`) always have one (`<id>_n.png`, see `art/blender/README.md`), and other figures get soft normals from their outline.
 4. Map sprite keys in `sprites`: `file`, the still `frame`, optional `animations` (`idle`, `walk`, `attack`, `death`: frames + fps), `scale` (so the figure matches the enemy's gameplay radius), `originY` (feet at the entity position, ≈ 0.85) and `faces`.
 5. Run `npm run assets:check`, `npm test` (manifest validation) and look at the result in a run and in `/dev/art` (code-drawn fallbacks) — unmapped keys keep the code-drawn art. CC-BY credits appear on Settings → Credits.
 

@@ -17,6 +17,17 @@ How OLYMPUS UNBOUND should look and feel. Applies to code-drawn art (`client/src
 | Corruption | Sickly green `#9cff6a` in the eyes and cracks of corrupted creatures; beasts have ember-red eyes |
 | Palette | Desaturated earth, moss and stone; gold reserved for the divine and for rewards; blood red for health and danger |
 
+**Shaped by light** (Medium and High): gods with their gear, allies, companions, the merchant, elites and bosses are shaded by the lights near them through normal sheets rendered beside their colour sheets (code-drawn figures get a soft rounded "pillow" from their outline). Ordinary monsters stay flat in the top-down view, where a horde would cost too much; in first person every figure is shaded. The values, the same in both views:
+
+| Light | Value |
+|---|---|
+| Floor | A face turned away from every light keeps 85% of its colour; a face turned to one gets up to about 115% |
+| Lights | The frame's strongest lights (6 at Medium, 9 at High in top-down) at 30% of their light-map intensity, standing 0.3 of their radius above the ground |
+| Moon | The realm's ambient colour at full brightness, 30%, low from the upper left: the cold rim on the lit edge |
+| Stone relief (High) | Slabs, cobbles and cracks catch 50% of each light on the faces turned to it; flat ground and faces turned away are never darkened |
+
+Pickups, missiles, telegraphs and props are never shaded (D13).
+
 **Shadows** fall away from the strongest large light near a figure (a god's light, a brazier, an elite, a strike), or toward the lower right under the moon, as the figure's own outline squashed on the ground (Medium and High; Low keeps a round shadow). Passing missiles cast none, so shadows do not swing.
 
 **Battle marks**: strikes and fire leave scorches, kills leave a stain in a dulled tone of the creature's colour, and elites and bosses crack the ground. They are grey shapes tinted dark, fade after 30 seconds of play and never cover a telegraph, a pickup or a figure. **Ground clutter** (leaves, shards, bones, cinders, shells, reeds) is muted ground detail, dimmer and duller than any pickup.
@@ -26,7 +37,7 @@ Darkness is a light map multiplied over the world; anything that must be read in
 ## Forms and materials
 
 - **Top-down with a 3/4 tilt**, light from the upper left, figures facing right (the view flips them).
-- **Silhouettes first**: every creature must read at 32 px by outline alone. Dark outline (`rgba(8,6,10,.85)`), a thin cold rim light on the lit edge.
+- **Silhouettes first**: every creature must read at 32 px by outline alone. Dark outline (`rgba(8,6,10,.85)`), a thin cold rim light on the lit edge (the moon, through the normal sheets).
 - **Materials**: weathered marble, oxidised bronze, dark iron, bone, worn cloth, matted fur. Avoid clean, saturated plastic colours.
 - **Scale**: swarm < common < tank < elite (×1.5) < boss. Bosses own the screen.
 - **Motion** (code-drawn): a small bob and lean while moving; packs supply idle/walk/attack/death animations. Rendered sheets carry an in-between pose after every source frame, played at twice the rate (`art/blender/README.md`). The god swings when the ability fires, leans into a dash and is pushed back a few pixels by a blow (drawing only). A boss in its last phase glows through in embers, its eyes burn and it sheds embers.

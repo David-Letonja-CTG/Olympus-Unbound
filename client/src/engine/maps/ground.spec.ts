@@ -69,3 +69,49 @@ describe('ground patterns (spec: visual-atmosphere / painted ground)', () => {
     expect(spread({ kind: 'ripples' })).toBeGreaterThan(spread());
   });
 });
+
+describe('stone relief (spec: visual-atmosphere / stone relief)', () => {
+  const floor = (kind: 'slabs' | 'cobbles' | 'grass'): MapGenConfig => ({
+    ...olympus,
+    terrain: {
+      ...olympus.terrain,
+      types: [...olympus.terrain.types, { id: 'test_floor', color: 0x808080, texture: { kind } }],
+      bands: [{ below: 1.01, terrain: 'test_floor' }],
+    },
+  });
+  /** The heights of the middle third of the middle row. */
+  const heights = (kind: 'slabs' | 'cobbles' | 'grass') => {
+    const map = floor(kind);
+    const p = new GroundPainter(generateArena(map, 5), map, GROUND_SCALE.high);
+    const field = new Uint8Array(p.width * p.height);
+    const mid = Math.floor(p.height / 2);
+    p.paintRows(mid, mid + 1, field);
+    return Array.from(
+      field.subarray(
+        mid * p.width + Math.floor(p.width / 3),
+        mid * p.width + Math.floor((2 * p.width) / 3),
+      ),
+    );
+  };
+
+  it('raises slabs and cobbles above their grout', () => {
+    for (const kind of ['slabs', 'cobbles'] as const) {
+      const h = heights(kind);
+      expect(Math.max(...h)).toBeGreaterThan(200);
+      expect(Math.min(...h)).toBe(0);
+    }
+  });
+
+  it('leaves unpaved ground flat', () => {
+    expect(new Set(heights('grass'))).toEqual(new Set([0]));
+  });
+
+  it('paints the same colours with or without the relief', () => {
+    const map = floor('slabs');
+    const a = new GroundPainter(generateArena(map, 5), map, GROUND_SCALE.low);
+    const b = new GroundPainter(generateArena(map, 5), map, GROUND_SCALE.low);
+    expect(checksum(a.paintRows(0, 40, new Uint8Array(a.width * a.height)))).toBe(
+      checksum(b.paintRows(0, 40)),
+    );
+  });
+});

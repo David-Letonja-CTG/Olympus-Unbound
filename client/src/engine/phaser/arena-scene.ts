@@ -12,6 +12,7 @@ import { queueAssets, SpriteResolver } from './assets';
 import { Atmosphere, LightMap, QUALITY, viewAround } from './atmosphere';
 import { BattleMarks } from './battle-marks';
 import { MarksView } from './marks-view';
+import { FigureLighting, moonlight, queueNormals } from './figure-lighting';
 import { Ambience } from './ambience';
 import { Effects } from './effects';
 import type { FirstPersonSettings, FirstPersonView } from './first-person/first-person-view';
@@ -77,6 +78,8 @@ export class ArenaScene extends Phaser.Scene {
   /** The marks fights leave on the ground, for both views (spec: visual-atmosphere / battle marks). */
   private marks!: BattleMarks;
   private marksView!: MarksView;
+  /** Lights the figures the player follows most at Medium and High (spec: visual-atmosphere / figures shaped by light). */
+  private figureLighting!: FigureLighting;
   private atmosphere!: Atmosphere;
   private ambience!: Ambience;
   /** The first-person view, made the first time the run is drawn in first person (spec: first-person-view). */
@@ -109,6 +112,9 @@ export class ArenaScene extends Phaser.Scene {
       (progress) => this.host.emit({ type: 'loadProgress', progress, stage: 'art' }),
       runFiles(content, this.host.driver.realm, gods),
     );
+    // Normal sheets only at Medium and High, with the run's art, so lit figures start lit (spec: LL-3).
+    if (QUALITY[this.host.settings().quality].figureLights > 0)
+      queueNormals(this, content.assets, runFiles(content, this.host.driver.realm, gods));
   }
 
   create(): void {
@@ -124,7 +130,13 @@ export class ArenaScene extends Phaser.Scene {
     this.cameras.main.setBackgroundColor(this.host.backgroundColor);
     this.resolver = new SpriteResolver(this, content.assets, this.failedAssets);
     // The ground is painted over the next frames (spec: run-loading / progress stages); the world follows.
-    this.ground = new GroundBuilder(driver.arena, realm.map, this.host.settings().quality);
+    const quality = this.host.settings().quality;
+    this.ground = new GroundBuilder(
+      driver.arena,
+      realm.map,
+      quality,
+      QUALITY[quality].groundRelief,
+    );
     this.input$ = new InputReader(this, this.host.controls);
 
     window.addEventListener('blur', this.onBlur);
@@ -171,6 +183,14 @@ export class ArenaScene extends Phaser.Scene {
       this.ground.canvas,
       event?.currency.sprite,
     );
+    this.figureLighting = new FigureLighting(
+      this,
+      driver.index.content.assets,
+      moonlight(realm.atmosphere.ambient),
+    );
+    this.view.setLighting(this.figureLighting);
+    if (this.ground.normals)
+      this.figureLighting.setGround(this.view.groundImage, this.ground.normals);
     this.effects = new Effects(this);
     this.marks = new BattleMarks(arena.seed);
     this.marksView = new MarksView(this);
@@ -226,6 +246,7 @@ export class ArenaScene extends Phaser.Scene {
     this.marks.setQuality(settings.quality);
     this.view.setQuality(profile);
     this.lightMap.setQuality(profile);
+    this.figureLighting.setQuality(profile);
     this.atmosphere.setQuality(profile);
     this.ambience.setQuality(profile);
     this.firstPerson?.configure(firstPersonSettings(settings));
@@ -278,6 +299,7 @@ export class ArenaScene extends Phaser.Scene {
       statics: this.view.statics,
       ambient: realm.atmosphere.ambient,
       background: this.host.backgroundColor,
+      normalsOf: (key) => this.figureLighting.normalImage(key),
       horizon: {
         seed: realm.id,
         fog: realm.atmosphere.fog,
@@ -382,6 +404,7 @@ export class ArenaScene extends Phaser.Scene {
     this.ambience.update(dt, view, focus, world.players, this.lightMap);
     this.lightMap.setDarkness(world.darkness, dt);
     this.lightMap.render(view);
+    this.figureLighting.update(this.lightMap.frameLights, view);
     this.tickHud();
   }
 

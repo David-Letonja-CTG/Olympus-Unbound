@@ -4,30 +4,44 @@ import { ArenaData } from '../maps/generate-arena';
 import { GROUND_SCALE, GroundPainter } from '../maps/ground';
 import { GraphicsQuality } from '../session';
 import { ClutterItem, scatterClutter } from '../maps/clutter';
+import { heightNormals } from '../art/normals';
 
 /** Rows painted per slice; slices continue until the frame's time budget is spent. */
 const SLICE = 16;
-/** Share of the progress bar the base painting takes; the strokes, roads and shading take the rest. */
+/** Share of the progress bar the base painting (and the relief's normals) take; the strokes, roads and shading take the rest. */
 const BASE_SHARE = 0.9;
+/**
+ * How far a full step of relief over one ground pixel tilts the stone's normal: about 45° over a slab's bevel at
+ * High (design: light-and-life §2).
+ */
+const RELIEF_STEEPNESS = 3;
 
 /**
  * Builds a run's ground texture behind the loading screen (spec: visual-atmosphere / painted ground; run-loading
  * / progress stages): the base colours from `GroundPainter`, a few rows per frame within a time budget, then grass
  * strokes and pebbles, the worn roads, and soft shadows under ruins, walls and trees. Deterministic: every random
  * choice comes from the arena's seed.
+ *
+ * With `relief` (High quality), the painter's stone heights become a normal map of the ground, `normals`, a few rows
+ * per frame after the colours (spec: visual-atmosphere / stone relief). Only slabs, cobbles and cracks rise.
  */
 export class GroundBuilder {
   readonly canvas: HTMLCanvasElement;
   readonly scale: number;
+  /** The stone relief as a normal map, at the ground's size; only with `relief`. */
+  readonly normals?: HTMLCanvasElement;
   private readonly g: CanvasRenderingContext2D;
   private readonly painter: GroundPainter;
+  private heights?: Uint8Array;
   private row = 0;
+  private normalRow = 0;
   private done = false;
 
   constructor(
     private readonly arena: ArenaData,
     private readonly map: MapGenConfig,
     quality: GraphicsQuality,
+    relief = false,
   ) {
     this.scale = GROUND_SCALE[quality];
     this.painter = new GroundPainter(arena, map, this.scale);
@@ -35,11 +49,21 @@ export class GroundBuilder {
     this.canvas.width = this.painter.width;
     this.canvas.height = this.painter.height;
     this.g = this.canvas.getContext('2d') as CanvasRenderingContext2D;
+    if (relief) {
+      this.heights = new Uint8Array(this.painter.width * this.painter.height);
+      this.normals = document.createElement('canvas');
+      this.normals.width = this.painter.width;
+      this.normals.height = this.painter.height;
+    }
   }
 
   /** 0–1. */
   get progress(): number {
-    return this.done ? 1 : (BASE_SHARE * this.row) / this.painter.height;
+    if (this.done) return 1;
+    const rows = this.painter.height;
+    return this.normals
+      ? (BASE_SHARE * (this.row + this.normalRow)) / (2 * rows)
+      : (BASE_SHARE * this.row) / rows;
   }
 
   /** Paints for about `budgetMs`; true once the ground is complete. */
@@ -49,11 +73,29 @@ export class GroundBuilder {
     const { width, height } = this.painter;
     while (this.row < height && performance.now() - start < budgetMs) {
       const rows = Math.min(SLICE, height - this.row);
-      const pixels = this.painter.paintRows(this.row, this.row + rows);
+      const pixels = this.painter.paintRows(this.row, this.row + rows, this.heights);
       this.g.putImageData(new ImageData(pixels, width, rows), 0, this.row);
       this.row += rows;
     }
-    if (this.row >= height) {
+    // The relief's normals need the heights of the row below, so they follow once the colours are done.
+    const heights = this.heights;
+    const normals = this.normals?.getContext('2d');
+    while (heights && normals && this.row >= height && this.normalRow < height) {
+      if (performance.now() - start >= budgetMs) return false;
+      const rows = Math.min(SLICE * 4, height - this.normalRow);
+      const n = heightNormals(
+        heights,
+        width,
+        height,
+        this.normalRow,
+        this.normalRow + rows,
+        RELIEF_STEEPNESS,
+      );
+      normals.putImageData(new ImageData(n, width, rows), 0, this.normalRow);
+      this.normalRow += rows;
+    }
+    if (this.row >= height && (!heights || this.normalRow >= height)) {
+      this.heights = undefined;
       this.decorate();
       this.done = true;
     }

@@ -37,6 +37,14 @@ source frames and doubles them. A loop's last in-between leads back to its first
 `LOOPS = [(1, 4), (5, 12)]` (idle, walk) unless a character script names its own (the Stymphalian bird has one
 flapping cycle, `[(1, 8)]`). `INBETWEEN=0` renders the source frames only.
 
+**Normal sheets.** Each render also writes the frames' normals (camera space: x right, y up, z toward the
+viewer, as colour) to `normals/`, with every material replaced by one that emits the geometry's normal (Raw view
+transform, no shadow catcher or lamp). `render-all.mjs` packs them at half the frame size over the flat normal into
+`<name>_n.png`; the game shades gods, allies, elites and bosses with them (Medium and High). `NORMALS=0` skips
+them; `NORMALS_ONLY=1` renders and packs only the normals, leaving the colour sheets as they are.
+`NORMAL_AXES` (default `1,1,-1`) flips axes if a camera setup ever needs it. `npm run assets:check` fails on a
+missing normal sheet or one that is not exactly half its colour sheet.
+
 **Head anchors.** `anchors.json` (copied to `art/blender/anchors/<name>.json`) holds the top of the head per
 sheet frame, 0–1 from the frame's top left. It comes from the `HEAD` bone (default `Head`), and is `null` for
 models without one.
