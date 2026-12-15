@@ -1,0 +1,36 @@
+# Tasks
+
+## 1. Battle marks, clutter and cast shadows (PR 1)
+
+- [ ] 1.1 Code-drawn mark textures (scorch, stain, cracks) in `engine/art/marks.ts`, shown on `/dev/art`
+- [ ] 1.2 A view-side marks store: ring buffer capped by quality (24/64/128), oldest-first, 30 s life with an 8 s fade in run time, kinds from `attack`/`splash`/`kill` events by behavior and element; unit tests for LL-10, LL-11, LL-12 and that the simulation's events and state are unchanged (LL-14)
+- [ ] 1.3 Top-down marks layer: pooled images between ground and decoration depth, under shadows, telegraphs and pickups (LL-13)
+- [ ] 1.4 First-person marks: instanced quads just above the ground, below the warnings, fogged like the ground (FP-36)
+- [ ] 1.5 `clutter`/`clutterDensity` on terrain types, painted in `GroundBuilder.decorate()` with the ground's stream and blend weights; unit tests for LL-15, LL-16, LL-17
+- [ ] 1.6 Clutter data for the six realms and the event realms, recorded in `docs/content.md`
+- [ ] 1.7 Silhouette shadows in top-down at Medium and High: the figure's frame, black, squashed, skewed away from the strongest near light or toward the lower right; Low keeps ellipses; unit test of the direction choice (LL-7, LL-8, LL-9)
+- [ ] 1.8 Measure a full horde in both views at Low, Medium and High; play Olympus, the Underworld and the Labyrinth in both views; `npm run check`, `npm run e2e`; PR
+
+## 2. Figures and stone shaped by light (PR 2)
+
+- [ ] 2.1 Normal render in `flare_render.py` (material override, camera-space normals, 1 sample, shadow catcher hidden) and `pack-sheet.mjs --normals` packing with the colour sheet's crop; try it on one character and check it with a moving light on `/dev/art`
+- [ ] 2.2 Render normal sheets for the whole cast and every layer sheet; add them to the manifest (`normals: true`) and credits; `assets:check` fails on a missing or mis-sized normal sheet (LL-18)
+- [ ] 2.3 Silhouette normals for drawn packs and code-drawn figures (`engine/art/normals.ts`), with a unit test on a disc
+- [ ] 2.4 Run loader: queue normal sheets only at Medium and High, background-load on raising the quality mid-run, leave a figure unlit on failure; recoloured sheets share their source's normals (LL-3, LL-4, LL-19, LL-20)
+- [ ] 2.5 Top-down: lighting on figures, gear layers and crowns at Medium and High; a pool of scene lights fed from the frame's lights (6/10) plus the moon; ambient floor tuned so nothing is darker than ~0.85 of today (LL-1, LL-2)
+- [ ] 2.6 Ground relief at High: a height canvas for slabs, cobbles and cracks, turned into a normal map, the ground lit with it (LL-5, LL-6)
+- [ ] 2.7 First person: normal sampling in the billboard shader with the same lights, moon and floor (FP-35)
+- [ ] 2.8 Check D13 on `the_underworld` at Low and High in both views; record the light values in `docs/art-direction.md`
+- [ ] 2.9 Measure a full horde in both views at Medium and High, and the download size per run; `npm run check`, `npm run e2e`; PR
+
+## 3. Glow and colour in first person (PR 3)
+
+- [ ] 3.1 Post-processing chain in the first-person chunk: render, half-resolution bloom at Medium and High, one grading-and-vignette pass at every quality (FP-37, FP-38)
+- [ ] 3.2 Warnings and enemy missiles drawn after the glow, unbloomed; a test that a warning keeps its colour (FP-39)
+- [ ] 3.3 Measure the first-person chunk size and frame times at Low, Medium and High; top-down downloads nothing new (FP-28)
+
+## 4. Validation
+
+- [ ] 4.1 `npm run check`, `npm run e2e` (and `E2E_NO_GPU=1` for first person), `openspec validate light-and-life --strict`
+- [ ] 4.2 Play each realm in both views at Low and High; compare against every LL and FP scenario
+- [ ] 4.3 Docs: `docs/art-direction.md` (light, marks, clutter, shadows, first-person glow), `docs/architecture.md` (the new layers and their cost), `art/blender/README.md` (the normal pass), and new docs pictures
