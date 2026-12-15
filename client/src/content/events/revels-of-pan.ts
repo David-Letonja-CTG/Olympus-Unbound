@@ -179,6 +179,8 @@ const WOODS_OF_ARCADIA: RealmDefinition = {
     ambient: 0x8a9a78,
     fog: 0xa8b890,
     particles: 0xe8f0a0,
+    // What stands on the far horizon in first person (spec: first-person-view / the horizon).
+    skyline: { landmark: { kind: 'tree' }, fires: 2 },
     ambience: {
       weather: { kind: 'leaves', sprite: 'petal_blossom', rate: 4, color: 0xfff0f0, wind: 12 },
       clouds: 0.18,

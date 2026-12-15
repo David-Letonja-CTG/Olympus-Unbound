@@ -1,17 +1,20 @@
 import * as THREE from 'three';
+import type { Skyline } from '../../data/types';
+import { FOOT, Point, SEGMENTS, SkylineShape, heightAt, random, skyline } from './skyline';
 
 /**
  * The first-person horizon (spec: first-person-view / the horizon): a sky that darkens from a glowing horizon to the
- * zenith, with stars, a moon, drifting clouds and lightning where the realm has them, and layers of distant
- * mountains, cliffs and ruins standing round the arena. All of it follows the eye, so it never comes closer; its
- * colours and shapes come from the realm's own data (D4) and its id, so each realm keeps the same skyline.
+ * zenith, with stars, the Milky Way, shooting stars, a moon, clouds and lightning where the realm has them, and
+ * layers of distant mountains, cavern walls, ruins and the realm's landmark standing round the arena, with fires on
+ * the hills and fog drifting between the ranges. All of it follows the eye, so it never comes closer; its colours
+ * come from the realm's own data (D4) and its shapes from `skyline`, seeded by the realm's id.
  */
 export interface HorizonOptions {
   /** The realm's id: seeds the skyline. */
   readonly seed: string;
   readonly ambient: number;
   readonly fog: number;
-  /** The realm's particle colour tints the glow low on the horizon. */
+  /** The realm's particle colour tints the glow low on the horizon and lights its fires. */
   readonly glow: number;
   readonly background: number;
   /** False for realms under the earth (no stars, no moon): taller, jagged walls instead of mountains. */
@@ -19,15 +22,22 @@ export interface HorizonOptions {
   /** 0–1 cloud cover. */
   readonly clouds: number;
   readonly lightning?: { readonly every: readonly [number, number]; readonly color: number };
+  readonly skyline?: Skyline;
 }
 
 /** The sky's radius and the layers' (inside the camera's near and far, whatever the quality). */
 const SKY_RADIUS = 500;
-const LAYER_RADIUS = 450;
-/** Segments round a layer: half a degree each. */
-const SEGMENTS = 720;
+const RADIUS = 450;
 /** How long a lightning flash lasts (s). */
 const FLASH = 0.35;
+/** Shooting stars: seconds between them, and how long one takes to cross. */
+const METEOR_EVERY: readonly [number, number] = [7, 16];
+const METEOR_TIME = 0.8;
+/** Segments of a lightning bolt, its trunk and one branch. */
+const BOLT_TRUNK = 16;
+const BOLT_BRANCH = 8;
+/** Draw order: the sky first, then each layer (far to near) with what stands on it. */
+const ORDER = { sky: -40, layer: -36, step: 4, water: -20, bolt: -35 };
 
 type Rgb = [number, number, number];
 const rgb = (c: number): Rgb => [
@@ -42,137 +52,16 @@ const add = (...parts: [Rgb, number][]): Rgb =>
   );
 const vec = (c: Rgb) => new THREE.Vector3(c[0], c[1], c[2]);
 
-/** A small seeded random for the skyline: the same realm always gets the same one. */
-function random(seed: string): () => number {
-  let h = 2166136261;
-  for (let i = 0; i < seed.length; i++) h = Math.imul(h ^ seed.charCodeAt(i), 16777619);
-  let s = (h >>> 0) % 2147483646 || 1;
-  return () => {
-    s = (s * 16807) % 2147483647;
-    return (s - 1) / 2147483646;
-  };
-}
-
-/** Periodic smooth noise round the circle (`points` control points), in 0–1. */
-function ring(next: () => number, points: number): (t: number) => number {
-  const v = Array.from({ length: points }, () => next());
-  return (t) => {
-    const x = (((t % 1) + 1) % 1) * points;
-    const i = Math.floor(x);
-    const f = x - i;
-    const k = (1 - Math.cos(f * Math.PI)) / 2;
-    return v[i % points] * (1 - k) + v[(i + 1) % points] * k;
-  };
-}
-
-interface Layer {
-  /** Highest and lowest elevation (tan of the angle above the horizon). */
-  readonly high: number;
-  readonly low: number;
-  /** Detail: control points of the broad shape and of the fine one. */
-  readonly broad: number;
-  readonly fine: number;
-  /** Sharp, broken ridges (cliffs, cavern walls) rather than rounded ones. */
-  readonly jagged: boolean;
-  /** Broken columns stamped on the ridge. */
-  readonly ruins: number;
-  readonly color: Rgb;
-}
-
-/**
- * A shape standing on a ridge (a column, a lintel, half a pediment): from `a0` to `a1` (turns), its foot at
- * `foot` and its top rising from `top0` to `top1` (tan of elevation).
- */
-interface Block {
-  readonly a0: number;
-  readonly a1: number;
-  readonly foot: number;
-  readonly top0: number;
-  readonly top1: number;
-}
-
-/** Column width and gap, in turns. */
-const COLUMN = 0.4 / 360;
-const GAP = 0.6 / 360;
-
-/** The ridge of one layer: heights (tan of elevation) per segment, and the ruins standing on it. */
-function ridge(next: () => number, layer: Layer): { heights: Float32Array; blocks: Block[] } {
-  const broad = ring(next, layer.broad);
-  const fine = ring(next, layer.fine);
-  const finer = ring(next, layer.fine * 3);
-  const heights = new Float32Array(SEGMENTS);
-  for (let i = 0; i < SEGMENTS; i++) {
-    const t = i / SEGMENTS;
-    let n = broad(t) * 0.65 + fine(t) * 0.25 + finer(t) * 0.1;
-    if (layer.jagged) n = Math.pow(1 - Math.abs(fine(t) * 2 - 1), 1.5) * 0.45 + broad(t) * 0.55;
-    // Peaks stand out of lower ground: lift the high parts more than the low.
-    n = Math.pow(n, 1.6);
-    heights[i] = layer.low + (layer.high - layer.low) * n;
-  }
-  // Ruins on levelled ground (D9: original silhouettes, drawn here): a temple with its pediment, or a colonnade
-  // broken off at many heights.
-  const blocks: Block[] = [];
-  for (let r = 0; r < layer.ruins; r++) {
-    const columns = 4 + Math.floor(next() * 5);
-    const width = columns * COLUMN + (columns - 1) * GAP;
-    const a0 = next();
-    const first = Math.floor(a0 * SEGMENTS);
-    const last = Math.ceil((a0 + width) * SEGMENTS);
-    let level = Infinity;
-    for (let i = first; i <= last; i++) level = Math.min(level, heights[i % SEGMENTS]);
-    // Level the ground under it, easing into the ridge on either side.
-    const ease = 6;
-    for (let i = first - ease; i <= last + ease; i++) {
-      const j = ((i % SEGMENTS) + SEGMENTS) % SEGMENTS;
-      const k = i < first ? (first - i) / ease : i > last ? (i - last) / ease : 0;
-      heights[j] = level + (heights[j] - level) * k;
-    }
-    const tall = (layer.high - layer.low) * (0.55 + 0.25 * next());
-    const temple = next() < 0.5;
-    for (let c = 0; c < columns; c++) {
-      const c0 = a0 + c * (COLUMN + GAP);
-      const height = temple ? tall : tall * (0.25 + 0.75 * next());
-      blocks.push({
-        a0: c0,
-        a1: c0 + COLUMN,
-        foot: level,
-        top0: level + height,
-        top1: level + height,
-      });
-      // Now and then a lintel still lies across two broken columns.
-      if (!temple && c > 0 && next() < 0.3) {
-        const top = level + height;
-        blocks.push({
-          a0: c0 - GAP - COLUMN * 0.6,
-          a1: c0 + COLUMN,
-          foot: top - tall * 0.08,
-          top0: top,
-          top1: top,
-        });
-      }
-    }
-    if (temple) {
-      const top = level + tall;
-      const beam = tall * 0.12;
-      const l0 = a0 - COLUMN * 0.4;
-      const l1 = a0 + width + COLUMN * 0.4;
-      const mid = (l0 + l1) / 2;
-      const apex = top + beam + (l1 - l0) * Math.PI * 2 * 0.22;
-      blocks.push({ a0: l0, a1: l1, foot: top, top0: top + beam, top1: top + beam });
-      blocks.push({ a0: l0, a1: mid, foot: top + beam, top0: top + beam, top1: apex });
-      blocks.push({ a0: mid, a1: l1, foot: top + beam, top0: apex, top1: top + beam });
-    }
-  }
-  return { heights, blocks };
-}
-
-const SKY_VERTEX = /* glsl */ `
-varying vec3 vDir;
-void main() {
-  vDir = position;
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-}
-`;
+/** A point on the horizon's cylinder. */
+const place = (t: number, e: number, radius = RADIUS): [number, number, number] => {
+  const a = t * Math.PI * 2;
+  return [Math.cos(a) * radius, e * radius, Math.sin(a) * radius];
+};
+/** A direction in the sky at a turn and an elevation angle. */
+const direction = (t: number, e: number) => {
+  const a = t * Math.PI * 2;
+  return new THREE.Vector3(Math.cos(a) * Math.cos(e), Math.sin(e), Math.sin(a) * Math.cos(e));
+};
 
 const NOISE_GLSL = /* glsl */ `
 float hash(vec3 p) {
@@ -189,15 +78,27 @@ float noise(vec3 x) {
     mix(mix(hash(i + vec3(0, 0, 1)), hash(i + vec3(1, 0, 1)), f.x), mix(hash(i + vec3(0, 1, 1)), hash(i + vec3(1, 1, 1)), f.x), f.y),
     f.z);
 }
-float fbm(vec3 p) {
+float fbm(vec3 p, int octaves) {
   float v = 0.0;
   float a = 0.5;
   for (int i = 0; i < 4; i++) {
+    if (i >= octaves) break;
     v += a * noise(p);
     p *= 2.03;
     a *= 0.5;
   }
   return v;
+}
+float noise2(vec2 p) {
+  return noise(vec3(p, 0.5));
+}
+`;
+
+const SKY_VERTEX = /* glsl */ `
+varying vec3 vDir;
+void main() {
+  vDir = position;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
 }
 `;
 
@@ -210,45 +111,72 @@ uniform vec3 uCloud;
 uniform vec3 uMoonDir;
 uniform vec3 uMoonColor;
 uniform vec3 uFlashColor;
+uniform vec3 uGalaxy;
+uniform vec3 uMeteorFrom;
+uniform vec3 uMeteorTo;
+uniform float uMeteor;
 uniform float uStars;
 uniform float uClouds;
 uniform float uFlash;
 uniform float uTime;
+uniform float uDetail;
 varying vec3 vDir;
 ${NOISE_GLSL}
 void main() {
   vec3 d = normalize(vDir);
   float h = d.y;
   vec3 c = mix(uHorizon, uZenith, smoothstep(0.0, 0.6, h));
-  // The glow that hugs the horizon, warm or cold with the realm; below it, the far land's haze.
-  c += uGlow * exp(-max(h, 0.0) * 12.0);
-  c = mix(c, uHaze, 1.0 - smoothstep(-0.03, 0.0, h));
+  // The glow that hugs the horizon, warm or cold with the realm, and a wider one above it.
+  float above = max(h, 0.0);
+  c += uGlow * (exp(-above * 12.0) + 0.35 * exp(-above * 3.5));
   if (uStars > 0.5) {
-    // Stars: one cell in a hundred holds one, twinkling; fewer down toward the haze.
+    // The Milky Way: a faint band of light and dust round the sky, thick with small stars.
+    float band = exp(-pow(dot(d, uGalaxy), 2.0) * 30.0) * smoothstep(0.02, 0.3, h);
+    float dust = uDetail > 0.5 ? fbm(d * 7.0, 4) : 0.5;
+    float rift = exp(-pow(dot(d, uGalaxy) - 0.03, 2.0) * 900.0) * smoothstep(0.45, 0.7, dust);
+    c += mix(uMoonColor, uGlow * 3.0, 0.25) * band * (0.35 + 0.9 * dust) * 0.14 * (1.0 - rift * 0.8);
+    // Stars: one cell in a hundred holds one, more in the band, twinkling; fewer down toward the haze.
     vec3 p = d * 260.0;
     vec3 cell = floor(p);
     float r = hash(cell);
-    if (r > 0.99) {
+    float rare = 0.99 - band * 0.02;
+    if (r > rare) {
       float s = 1.0 - smoothstep(0.0, 0.32, length(fract(p) - 0.5));
-      float twinkle = 0.55 + 0.45 * sin(uTime * 0.0021 + r * 900.0);
-      c += vec3(0.85, 0.88, 1.0) * s * twinkle * smoothstep(0.03, 0.3, h) * (0.35 + (r - 0.99) * 120.0);
+      float twinkle = 0.55 + 0.45 * sin(uTime * 2.1 + r * 900.0);
+      c += vec3(0.85, 0.88, 1.0) * s * twinkle * smoothstep(0.03, 0.3, h) * (0.35 + (r - rare) * 80.0);
+    }
+    // A shooting star: a short bright streak with a fading tail.
+    if (uMeteor >= 0.0) {
+      vec3 head = normalize(mix(uMeteorFrom, uMeteorTo, uMeteor));
+      vec3 tail = normalize(mix(uMeteorFrom, uMeteorTo, max(0.0, uMeteor - 0.3)));
+      vec3 seg = head - tail;
+      float s = clamp(dot(d - tail, seg) / max(dot(seg, seg), 1e-6), 0.0, 1.0);
+      float dist = length(d - (tail + seg * s));
+      float fade = sin(uMeteor * 3.14159);
+      c += vec3(0.95, 0.95, 1.0) * s * s * exp(-dist * dist * 4.0e6) * fade * 1.4;
     }
     // The moon: a pale disc with darker seas, and its halo.
     float a = acos(clamp(dot(d, uMoonDir), -1.0, 1.0));
     float disc = 1.0 - smoothstep(0.046, 0.05, a);
     float seas = 0.82 + 0.18 * noise(d * 90.0);
     c = mix(c, uMoonColor * seas, disc);
-    c += uMoonColor * 0.22 * exp(-a * 9.0) * (1.0 - disc);
+    c += uMoonColor * (0.22 * exp(-a * 9.0) + 0.06 * exp(-a * 2.5)) * (1.0 - disc);
   }
-  if (uClouds > 0.0) {
-    // A band of slow clouds over the horizon, lit at the edges by the sky behind them.
-    vec3 q = vec3(d.x * 3.0 + uTime * 0.000012, h * 11.0, d.z * 3.0);
-    float n = fbm(q * 1.6);
-    float band = smoothstep(0.01, 0.07, h) * (1.0 - smoothstep(0.15, 0.5, h));
-    float cover = smoothstep(0.62 - uClouds * 0.35, 0.8 - uClouds * 0.3, n) * band;
-    vec3 cloud = uCloud + uFlashColor * uFlash * 0.8;
-    c = mix(c, cloud, cover * 0.9);
+  if (uClouds > 0.0 && h > 0.0) {
+    // Clouds on a ceiling over the land, so they flatten and crowd toward the horizon: dark against the glow,
+    // silvered near the moon, lit from below by the realm's glow.
+    vec2 plane = d.xz / (h + 0.12);
+    vec3 q = vec3(plane * 0.9 + vec2(uTime * 0.006, 0.0), uTime * 0.002);
+    float n = fbm(q, uDetail > 0.5 ? 4 : 2);
+    float threshold = 0.62 - uClouds * 0.4;
+    float dense = smoothstep(threshold, threshold + 0.28, n) * smoothstep(0.0, 0.05, h);
+    float moonNear = pow(max(dot(d, uMoonDir), 0.0), 8.0) * uStars;
+    c = mix(c, uCloud, dense * 0.75);
+    c += uMoonColor * dense * moonNear * 0.45;
+    c += uGlow * dense * exp(-above * 8.0) * 0.8;
+    c += uFlashColor * uFlash * dense * 0.7;
   }
+  c = mix(c, uHaze, 1.0 - smoothstep(-0.03, 0.0, h));
   // Lightning lights the whole sky for a moment.
   c += uFlashColor * uFlash * 0.25 * smoothstep(-0.05, 0.5, h);
   gl_FragColor = vec4(c, 1.0);
@@ -258,14 +186,26 @@ void main() {
 const LAYER_VERTEX = /* glsl */ `
 attribute float aTop;
 attribute float aEdge;
+attribute float aLight;
+attribute float aLit;
+attribute float aSnow;
+attribute float aTurn;
 varying float vRise;
 varying float vTop;
 varying float vEdge;
+varying float vLight;
+varying float vLit;
+varying float vSnow;
+varying float vTurn;
 void main() {
-  // Height over the horizon (tan of elevation), the ridge's height here, and where its lit edge is.
-  vRise = position.y / ${LAYER_RADIUS.toFixed(1)};
+  // Height over the horizon (tan of elevation), the ridge's height here, where its rim is, and what lights it.
+  vRise = position.y / ${RADIUS.toFixed(1)};
   vTop = aTop;
   vEdge = aEdge;
+  vLight = aLight;
+  vLit = aLit;
+  vSnow = aSnow;
+  vTurn = aTurn;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
 }
 `;
@@ -274,175 +214,637 @@ const LAYER_FRAGMENT = /* glsl */ `
 uniform vec3 uColor;
 uniform vec3 uBase;
 uniform vec3 uRim;
+uniform vec3 uLightColor;
+uniform vec3 uMoonLit;
+uniform vec3 uSnow;
 uniform vec3 uFlashColor;
 uniform float uFlash;
+uniform float uTime;
 varying float vRise;
 varying float vTop;
 varying float vEdge;
+varying float vLight;
+varying float vLit;
+varying float vSnow;
+varying float vTurn;
+float hash1(float x) {
+  return fract(sin(x * 12.9898) * 43758.5453);
+}
+float noise1(float x) {
+  float i = floor(x);
+  float f = fract(x);
+  return mix(hash1(i), hash1(i + 1.0), f * f * (3.0 - 2.0 * f));
+}
 void main() {
-  // Misty at the foot (the far darkness the world fades into), solid toward the ridge, a faint rim on top.
+  // Misty at the foot (the far darkness the world fades into), solid toward the ridge.
   float k = smoothstep(-0.006, max(vTop, 0.004) * 0.4, vRise);
   vec3 c = mix(uBase, uColor, k);
+  // Slopes facing the moon catch its light, most near the ridge.
+  c += uMoonLit * vLit * smoothstep(vTop * 0.3, vTop, vRise) * k;
+  if (vSnow > 0.0) {
+    // Snow on the heights, its lower edge ragged.
+    float line = vTop - vSnow * (0.55 + 0.45 * noise1(vTurn * 2400.0));
+    float s = smoothstep(line - 0.0015, line + 0.0015, vRise);
+    c = mix(c, uSnow * (0.7 + 0.6 * vLit), s);
+  }
   c += uRim * smoothstep(vEdge - 0.003, vEdge, vRise);
-  c += uFlashColor * uFlash * 0.12;
+  // Lit pieces (a temple's light, lava, windows) flicker a little, as fire does.
+  float flicker = 0.85 + 0.15 * noise1(uTime * 3.0 + vTurn * 900.0);
+  c = mix(c, uLightColor * flicker, vLight);
+  c += uFlashColor * uFlash * 0.12 * (1.0 - vLight);
   gl_FragColor = vec4(c, 1.0);
 }
 `;
+
+const GLOW_VERTEX = /* glsl */ `
+attribute vec2 aCorner;
+attribute float aSeed;
+attribute float aFlicker;
+attribute vec3 aColor;
+varying vec2 vCorner;
+varying float vSeed;
+varying float vFlicker;
+varying vec3 vColor;
+void main() {
+  vCorner = aCorner;
+  vSeed = aSeed;
+  vFlicker = aFlicker;
+  vColor = aColor;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+}
+`;
+
+const GLOW_FRAGMENT = /* glsl */ `
+uniform float uTime;
+varying vec2 vCorner;
+varying float vSeed;
+varying float vFlicker;
+varying vec3 vColor;
+void main() {
+  float r = length(vCorner);
+  float core = 1.0 - smoothstep(0.0, 0.2, r);
+  float halo = exp(-r * r * 7.0) * 0.6;
+  // Fires flicker; a landmark's light only breathes.
+  float fire = 0.72 + 0.2 * sin(uTime * 9.0 + vSeed * 40.0) * sin(uTime * 5.3 + vSeed * 17.0)
+    + 0.12 * sin(uTime * 23.0 + vSeed * 7.0);
+  float f = mix(0.92 + 0.08 * sin(uTime * 0.8 + vSeed * 6.0), fire, vFlicker);
+  gl_FragColor = vec4(vColor * (core * 1.3 + halo) * f, 1.0);
+}
+`;
+
+const BAND_VERTEX = /* glsl */ `
+attribute float aTurn;
+attribute float aEnd;
+varying float vRise;
+varying float vTurn;
+varying float vEnd;
+void main() {
+  vRise = position.y / ${RADIUS.toFixed(1)};
+  vTurn = aTurn;
+  vEnd = aEnd;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+}
+`;
+
+/** Fog lying between two ranges, drifting slowly along them. */
+const MIST_FRAGMENT = /* glsl */ `
+uniform vec3 uColor;
+uniform float uTime;
+uniform float uSeed;
+uniform float uAlpha;
+varying float vRise;
+varying float vTurn;
+varying float vEnd;
+${NOISE_GLSL}
+void main() {
+  float x = vTurn * 60.0 + uTime * 0.05 + uSeed;
+  float n = noise2(vec2(x, vRise * 30.0)) * 0.6 + noise2(vec2(x * 2.3 - uTime * 0.03, vRise * 70.0)) * 0.4;
+  float rise = smoothstep(-0.02, 0.0, vRise) * (1.0 - smoothstep(0.0, 0.055, vRise));
+  gl_FragColor = vec4(uColor, smoothstep(0.38, 0.75, n) * rise * uAlpha);
+}
+`;
+
+/** Open sea under the moon: its light in a glittering path, the horizon's glow on the far water. */
+const SEA_FRAGMENT = /* glsl */ `
+uniform vec3 uWater;
+uniform vec3 uMoonColor;
+uniform vec3 uGlow;
+uniform vec3 uFlashColor;
+uniform float uMoonTurn;
+uniform float uTime;
+uniform float uFlash;
+varying float vRise;
+varying float vTurn;
+varying float vEnd;
+${NOISE_GLSL}
+void main() {
+  float d = vTurn - uMoonTurn;
+  d -= floor(d + 0.5);
+  float near = max(-vRise, 0.0);
+  // Only a sliver of the sea shows over the ground's far edge: the sky's glow on the far water, a bright line
+  // where sea meets sky, and the moon's glittering path.
+  vec3 c = uWater * 0.8 + uGlow * (1.6 * exp(-near * 45.0) + 1.2 * exp(-near * 600.0));
+  float w = 0.01 + near * 0.6;
+  float path = exp(-(d * d) / (w * w));
+  float glitter = smoothstep(0.5, 0.8, noise2(vec2(vTurn * 2600.0, near * 1800.0 + uTime * 1.6)));
+  c += uMoonColor * path * (0.25 + 1.1 * glitter);
+  c += uFlashColor * uFlash * 0.25;
+  gl_FragColor = vec4(c, vEnd * (1.0 - smoothstep(-0.0005, 0.0, vRise)));
+}
+`;
+
+/** A glowing river at the foot of the far hills, flowing, with mist rising off it. */
+const RIVER_FRAGMENT = /* glsl */ `
+uniform vec3 uColor;
+uniform float uTime;
+varying float vRise;
+varying float vTurn;
+varying float vEnd;
+${NOISE_GLSL}
+void main() {
+  // Its banks wind: wider where it bends toward the eye, narrowing to nothing at either end.
+  float bend = noise2(vec2(vTurn * 90.0, 7.1));
+  float width = (0.007 + 0.016 * bend) * pow(vEnd, 0.7);
+  float bank = -0.001 - 0.003 * noise2(vec2(vTurn * 140.0, 1.3));
+  float core = smoothstep(bank - width - 0.002, bank - width, vRise) * (1.0 - smoothstep(bank - 0.0015, bank, vRise));
+  float ripple = smoothstep(0.4, 0.85, noise2(vec2(vTurn * 1500.0 - uTime * 0.7, vRise * 600.0)));
+  float mist = exp(-max(vRise - bank, 0.0) * 50.0) * smoothstep(bank - 0.003, bank + 0.002, vRise);
+  float drift = noise2(vec2(vTurn * 260.0 + uTime * 0.06, vRise * 90.0 - uTime * 0.15));
+  vec3 c = uColor * (core * (0.35 + 0.6 * ripple) + mist * 0.45 * drift * vEnd);
+  gl_FragColor = vec4(c, 1.0);
+}
+`;
+
+const PLUME_VERTEX = /* glsl */ `
+attribute vec2 aUv;
+varying vec2 vUv;
+void main() {
+  vUv = aUv;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+}
+`;
+
+/** A volcano's smoke, lit red from the crater below. */
+const PLUME_FRAGMENT = /* glsl */ `
+uniform vec3 uSmoke;
+uniform vec3 uGlow;
+uniform float uTime;
+varying vec2 vUv;
+${NOISE_GLSL}
+void main() {
+  vec3 p = vec3(vUv.x * 3.0, vUv.y * 4.0 - uTime * 0.12, uTime * 0.02);
+  float n = fbm(p, 3);
+  float side = 1.0 - smoothstep(0.15, 0.5, abs(vUv.x - 0.5));
+  float a = smoothstep(0.18, 0.5, n) * side * (1.0 - smoothstep(0.55, 1.0, vUv.y)) * smoothstep(0.0, 0.04, vUv.y);
+  vec3 c = mix(uGlow, uSmoke, smoothstep(0.0, 0.3, vUv.y));
+  gl_FragColor = vec4(c, a * 0.9);
+}
+`;
+
+const BOLT_VERTEX = /* glsl */ `
+attribute float aAcross;
+varying float vAcross;
+void main() {
+  vAcross = aAcross;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+}
+`;
+
+const BOLT_FRAGMENT = /* glsl */ `
+uniform vec3 uColor;
+uniform float uFlash;
+varying float vAcross;
+void main() {
+  float a = abs(vAcross);
+  vec3 c = mix(vec3(1.0), uColor, smoothstep(0.0, 0.5, a)) * (1.0 - smoothstep(0.35, 1.0, a));
+  gl_FragColor = vec4(c * uFlash * 1.6, 1.0);
+}
+`;
+
+type Mesh = THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
+
+/**
+ * See-through horizon pieces blend over what is behind them yet stay in the opaque pass: three draws transparent
+ * objects after the world, where fog and water would cover enemies near the horizon (D13: readable darkness).
+ */
+const BLEND = {
+  blending: THREE.CustomBlending,
+  blendSrc: THREE.SrcAlphaFactor,
+  blendDst: THREE.OneMinusSrcAlphaFactor,
+} as const;
+
+/** A band round (part of) the horizon, from `e0` to `e1`: `from` to `to` turns, fading at the ends if `taper`. */
+function band(
+  from: number,
+  to: number,
+  e0: number,
+  e1: number,
+  taper: boolean,
+): THREE.BufferGeometry {
+  const steps = Math.max(8, Math.ceil((to - from) * 360));
+  const positions: number[] = [];
+  const turns: number[] = [];
+  const ends: number[] = [];
+  const index: number[] = [];
+  for (let i = 0; i <= steps; i++) {
+    const t = from + ((to - from) * i) / steps;
+    const end = taper ? Math.sin((i / steps) * Math.PI) ** 0.6 : 1;
+    positions.push(...place(t, e0), ...place(t, e1));
+    turns.push(t, t);
+    ends.push(end, end);
+    if (i < steps) index.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('aTurn', new THREE.Float32BufferAttribute(turns, 1));
+  geometry.setAttribute('aEnd', new THREE.Float32BufferAttribute(ends, 1));
+  geometry.setIndex(index);
+  return geometry;
+}
 
 export class Horizon {
   readonly group = new THREE.Group();
   /** The colour at the horizon: where the world's far darkness fades to (uSky). */
   readonly haze: THREE.Color;
-  private readonly sky: THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial>;
-  private readonly layers: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>[] = [];
-  private readonly flashUniform = { value: 0 };
+  /** The skyline's shapes (for tests). */
+  readonly shape: SkylineShape;
+  private readonly meshes: Mesh[] = [];
+  private readonly sky: Mesh;
+  private readonly bolt: Mesh;
+  private readonly flash = { value: 0 };
   private readonly time = { value: 0 };
-  private flash = 0;
+  private readonly detail = { value: 1 };
+  private readonly meteor = { value: -1 };
+  private readonly meteorFrom = { value: new THREE.Vector3() };
+  private readonly meteorTo = { value: new THREE.Vector3() };
+  private flashLeft = 0;
   private nextFlash = 0;
-  /** Game time (s), for lightning: it holds while the run is paused. */
+  private meteorLeft = 0;
+  private nextMeteor = 0;
+  /** Game time (s), for lightning and shooting stars: they hold while the run is paused. */
   private clock = 0;
+  /** The view's own random for when and where the sky does things. */
   private readonly next: () => number;
 
   constructor(private readonly o: HorizonOptions) {
-    this.next = random(o.seed);
+    this.next = random(`${o.seed}:sky`);
+    const shape = skyline({ seed: o.seed, sky: o.sky, skyline: o.skyline });
+    this.shape = shape;
     const bg = rgb(o.background);
     const ambient = rgb(o.ambient);
     const fog = rgb(o.fog);
     const glow = rgb(o.glow);
+    const light = rgb(o.skyline?.landmark?.glow ?? o.glow);
     // Under the earth the vault is darker and the glow stronger: firelight on cavern walls.
     const zenith = o.sky ? add([bg, 0.9], [ambient, 0.07]) : add([bg, 0.6], [ambient, 0.03]);
     const horizon = add([ambient, 0.3], [fog, 0.12], [bg, 0.3]);
-    const band = o.sky ? add([glow, 0.16], [fog, 0.05]) : add([glow, 0.18], [fog, 0.08]);
+    const glowBand = o.sky ? add([glow, 0.24], [fog, 0.05]) : add([glow, 0.24], [fog, 0.08]);
     const dark = add([zenith, 0.6], [bg, 0.4]);
     // The far land the world fades into: the glowing horizon, darkened, as land against the sky.
-    const haze = add([horizon, 0.3], [band, 0.3], [dark, 0.7]);
+    const haze = add([horizon, 0.3], [glowBand, 0.3], [dark, 0.7]);
     this.haze = new THREE.Color(haze[0], haze[1], haze[2]);
+    const moonColor = add([ambient, 0.35], [[1, 1, 1], 0.62]);
     const flashColor = vec(rgb(o.lightning?.color ?? 0xffffff));
+    const time = this.time;
+    const flash = this.flash;
 
-    const moonAzimuth = this.next() * Math.PI * 2;
-    const moonElevation = 0.32 + this.next() * 0.25;
-    const moonDir = new THREE.Vector3(
-      Math.cos(moonAzimuth) * Math.cos(moonElevation),
-      Math.sin(moonElevation),
-      Math.sin(moonAzimuth) * Math.cos(moonElevation),
+    this.sky = this.add(
+      new THREE.SphereGeometry(SKY_RADIUS, 48, 24),
+      new THREE.ShaderMaterial({
+        uniforms: {
+          uZenith: { value: vec(zenith) },
+          uHorizon: { value: vec(horizon) },
+          uHaze: { value: vec(haze) },
+          uGlow: { value: vec(glowBand) },
+          uCloud: { value: vec(add([dark, 0.75], [horizon, 0.35], [ambient, 0.04])) },
+          uMoonDir: { value: direction(shape.moon.t, shape.moon.e) },
+          uMoonColor: { value: vec(moonColor) },
+          uFlashColor: { value: flashColor },
+          uGalaxy: { value: new THREE.Vector3(...shape.galaxy) },
+          uMeteorFrom: this.meteorFrom,
+          uMeteorTo: this.meteorTo,
+          uMeteor: this.meteor,
+          uStars: { value: o.sky ? 1 : 0 },
+          uClouds: { value: o.sky ? Math.max(0, Math.min(1, o.clouds)) : 0 },
+          uFlash: flash,
+          uTime: time,
+          uDetail: this.detail,
+        },
+        vertexShader: SKY_VERTEX,
+        fragmentShader: SKY_FRAGMENT,
+        side: THREE.BackSide,
+      }),
+      ORDER.sky,
     );
-    const sky = new THREE.ShaderMaterial({
-      uniforms: {
-        uZenith: { value: vec(zenith) },
-        uHorizon: { value: vec(horizon) },
-        uHaze: { value: vec(haze) },
-        uGlow: { value: vec(band) },
-        uCloud: { value: vec(add([horizon, 0.55], [zenith, 0.35], [ambient, 0.08])) },
-        uMoonDir: { value: moonDir },
-        uMoonColor: { value: vec(add([ambient, 0.35], [[1, 1, 1], 0.62])) },
-        uFlashColor: { value: flashColor },
-        uStars: { value: o.sky ? 1 : 0 },
-        uClouds: { value: Math.max(0, Math.min(1, o.clouds)) },
-        uFlash: this.flashUniform,
-        uTime: this.time,
-      },
-      vertexShader: SKY_VERTEX,
-      fragmentShader: SKY_FRAGMENT,
-      side: THREE.BackSide,
-      depthTest: false,
-      depthWrite: false,
-    });
-    this.sky = new THREE.Mesh(new THREE.SphereGeometry(SKY_RADIUS, 48, 24), sky);
-    this.sky.renderOrder = -10;
-    this.sky.frustumCulled = false;
-    this.group.add(this.sky);
 
-    // Three layers, far to near: paler and taller far off, darker and lower near (aerial perspective).
-    // Layers from the glowing sky toward the dark: paler far off (aerial perspective), near ones almost black.
-    const lit = add([horizon, 1], [band, 1]);
-    const tone = (k: number): Rgb => add([lit, 1 - k], [dark, k]);
-    const layer = (
-      high: number,
-      low: number,
-      broad: number,
-      fine: number,
-      ruins: number,
-      k: number,
-    ): Layer => ({ high, low, broad, fine, jagged: !o.sky, ruins, color: tone(k) });
-    const layers: Layer[] = o.sky
-      ? [
-          layer(0.2, 0.035, 9, 40, 0, 0.38),
-          layer(0.12, 0.02, 14, 60, 2, 0.62),
-          layer(0.06, 0.008, 22, 90, 1, 0.86),
-        ]
-      : [
-          layer(0.36, 0.12, 12, 50, 0, 0.4),
-          layer(0.22, 0.05, 18, 70, 0, 0.65),
-          layer(0.09, 0.01, 26, 110, 2, 0.88),
-        ];
-    layers.forEach((layer, i) => {
-      const mesh = this.layer(layer, haze, add([band, 0.6], [ambient, 0.05]));
-      mesh.renderOrder = -9 + i;
-      this.layers.push(mesh);
-      this.group.add(mesh);
+    // The ranges, far to near: from the glowing sky toward the dark (aerial perspective), near ones almost black.
+    const lit = add([horizon, 1], [glowBand, 1]);
+    const tones = [0.4, 0.62, 0.84];
+    const rim = add([glowBand, 0.6], [ambient, 0.05]);
+    const moonLit = o.sky ? add([moonColor, 0.16]) : add([glowBand, 0.4]);
+    const snow = add([moonColor, 0.5], [lit, 0.35]);
+    const mist = add([lit, 0.55], [haze, 0.6]);
+    shape.layers.forEach((layer, l) => {
+      const color = add([lit, 1 - tones[l]], [dark, tones[l]]);
+      this.add(
+        this.layerGeometry(layer),
+        new THREE.ShaderMaterial({
+          uniforms: {
+            uColor: { value: vec(color) },
+            uBase: { value: vec(haze) },
+            uRim: { value: vec(rim) },
+            uLightColor: { value: vec(light) },
+            uMoonLit: { value: vec(moonLit) },
+            uSnow: { value: vec(snow) },
+            uFlashColor: { value: flashColor },
+            uFlash: flash,
+            uTime: time,
+          },
+          vertexShader: LAYER_VERTEX,
+          fragmentShader: LAYER_FRAGMENT,
+          side: THREE.DoubleSide,
+        }),
+        ORDER.layer + l * ORDER.step,
+      );
+      // Its lights: fires on the hills, the landmark's glow.
+      const glows = shape.glows.filter((g) => g.layer === l);
+      if (glows.length > 0) {
+        this.add(
+          this.glowGeometry(glows, glow, light),
+          new THREE.ShaderMaterial({
+            uniforms: { uTime: time },
+            vertexShader: GLOW_VERTEX,
+            fragmentShader: GLOW_FRAGMENT,
+            blending: THREE.AdditiveBlending,
+          }),
+          ORDER.layer + l * ORDER.step + 1,
+        );
+      }
+      // Fog drifting in front of the far and middle ranges.
+      if (l < 2) {
+        this.add(
+          band(0, 1, -0.03, 0.07, false),
+          new THREE.ShaderMaterial({
+            uniforms: {
+              uColor: { value: vec(mist) },
+              uTime: time,
+              uSeed: { value: l * 37.0 },
+              uAlpha: { value: o.sky ? 0.5 : 0.6 },
+            },
+            vertexShader: BAND_VERTEX,
+            fragmentShader: MIST_FRAGMENT,
+            ...BLEND,
+          }),
+          ORDER.layer + l * ORDER.step + 2,
+        );
+      }
     });
+
+    // A volcano's smoke, rising behind the nearer ranges.
+    if (shape.plume) {
+      this.add(
+        this.plumeGeometry(shape.plume.t, shape.plume.e),
+        new THREE.ShaderMaterial({
+          uniforms: {
+            uSmoke: { value: vec(add([haze, 1.1], [light, 0.08])) },
+            uGlow: { value: vec(add([light, 0.75])) },
+            uTime: time,
+          },
+          vertexShader: PLUME_VERTEX,
+          fragmentShader: PLUME_FRAGMENT,
+          ...BLEND,
+        }),
+        ORDER.layer + 3,
+      );
+    }
+
+    if (shape.water?.kind === 'sea') {
+      const { t, half } = shape.water;
+      this.add(
+        band(t - half, t + half, FOOT, 0, true),
+        new THREE.ShaderMaterial({
+          uniforms: {
+            uWater: { value: vec(add([haze, 0.75], [zenith, 0.25])) },
+            uMoonColor: { value: vec(moonColor) },
+            uGlow: { value: vec(glowBand) },
+            uFlashColor: { value: flashColor },
+            uMoonTurn: { value: shape.moon.t },
+            uTime: time,
+            uFlash: flash,
+          },
+          vertexShader: BAND_VERTEX,
+          fragmentShader: SEA_FRAGMENT,
+          ...BLEND,
+        }),
+        ORDER.water,
+      );
+    } else if (shape.water?.kind === 'river') {
+      const { t, half } = shape.water;
+      this.add(
+        band(t - half, t + half, -0.04, 0.06, true),
+        new THREE.ShaderMaterial({
+          uniforms: { uColor: { value: vec(light) }, uTime: time },
+          vertexShader: BAND_VERTEX,
+          fragmentShader: RIVER_FRAGMENT,
+          blending: THREE.AdditiveBlending,
+        }),
+        ORDER.water,
+      );
+    }
+
+    // A lightning bolt striking the far range, rebuilt at each strike.
+    const verts = (BOLT_TRUNK + BOLT_BRANCH) * 4;
+    const boltGeometry = new THREE.BufferGeometry();
+    boltGeometry.setAttribute(
+      'position',
+      new THREE.BufferAttribute(new Float32Array(verts * 3), 3),
+    );
+    const across = new Float32Array(verts);
+    const boltIndex: number[] = [];
+    for (let s = 0; s < BOLT_TRUNK + BOLT_BRANCH; s++) {
+      across.set([-1, 1, -1, 1], s * 4);
+      const v = s * 4;
+      boltIndex.push(v, v + 1, v + 3, v, v + 3, v + 2);
+    }
+    boltGeometry.setAttribute('aAcross', new THREE.BufferAttribute(across, 1));
+    boltGeometry.setIndex(boltIndex);
+    this.bolt = this.add(
+      boltGeometry,
+      new THREE.ShaderMaterial({
+        uniforms: { uColor: { value: flashColor }, uFlash: flash },
+        vertexShader: BOLT_VERTEX,
+        fragmentShader: BOLT_FRAGMENT,
+        blending: THREE.AdditiveBlending,
+      }),
+      ORDER.bolt,
+    );
+    this.bolt.visible = false;
+
     this.scheduleFlash();
+    this.scheduleMeteor();
   }
 
-  private layer(
-    layer: Layer,
-    base: Rgb,
-    rim: Rgb,
-  ): THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial> {
-    const { heights, blocks } = ridge(this.next, layer);
-    // Every layer at the same distance: they never move, so only their order (far first) matters.
-    const radius = LAYER_RADIUS;
-    const turn = this.next();
+  /** Full detail (the Milky Way's dust, finer clouds) or less, with the graphics quality. */
+  setDetail(high: boolean): void {
+    this.detail.value = high ? 1 : 0;
+  }
+
+  private add(geometry: THREE.BufferGeometry, material: THREE.ShaderMaterial, order: number): Mesh {
+    // Drawn first, in this order, without depth: the world stands in front of all of it.
+    material.depthTest = false;
+    material.depthWrite = false;
+    // Seen from inside, whichever way its triangles wind.
+    if (material.side === THREE.FrontSide) material.side = THREE.DoubleSide;
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.renderOrder = order;
+    mesh.frustumCulled = false;
+    this.meshes.push(mesh);
+    this.group.add(mesh);
+    return mesh;
+  }
+
+  private layerGeometry(layer: SkylineShape['layers'][number]): THREE.BufferGeometry {
     const positions: number[] = [];
-    const tops: number[] = [];
-    const edges: number[] = [];
+    const attrs: Record<'aTop' | 'aEdge' | 'aLight' | 'aLit' | 'aSnow' | 'aTurn', number[]> = {
+      aTop: [],
+      aEdge: [],
+      aLight: [],
+      aLit: [],
+      aSnow: [],
+      aTurn: [],
+    };
     const index: number[] = [];
-    const at = (t: number, y: number, top: number, edge: number) => {
-      const a = (turn + t) * Math.PI * 2;
-      positions.push(Math.cos(a) * radius, y * radius, Math.sin(a) * radius);
-      tops.push(top);
-      edges.push(edge);
-      return tops.length - 1;
+    const at = (t: number, e: number, top: number, edge: number, light = 0, lit = 0, snow = 0) => {
+      positions.push(...place(t, e));
+      attrs.aTop.push(top);
+      attrs.aEdge.push(edge);
+      attrs.aLight.push(light);
+      attrs.aLit.push(lit);
+      attrs.aSnow.push(snow);
+      attrs.aTurn.push(t);
+      return attrs.aTop.length - 1;
     };
     for (let i = 0; i <= SEGMENTS; i++) {
-      const top = heights[i % SEGMENTS];
-      at(i / SEGMENTS, top, top, top);
-      at(i / SEGMENTS, -0.12, top, top);
+      const j = i % SEGMENTS;
+      const top = layer.heights[j];
+      at(i / SEGMENTS, top, top, top, 0, layer.lit[j], layer.snow[j]);
+      at(i / SEGMENTS, FOOT, top, top, 0, layer.lit[j], layer.snow[j]);
     }
     for (let i = 0; i < SEGMENTS; i++) {
       const a = i * 2;
       index.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
     }
-    // Ruins: solid down to their foot, no rim but along the top.
-    for (const b of blocks) {
-      const p = at(b.a0, b.foot, b.foot, Math.min(b.top0, b.top1));
-      at(b.a1, b.foot, b.foot, Math.min(b.top0, b.top1));
-      at(b.a1, b.top1, b.foot, Math.min(b.top0, b.top1));
-      at(b.a0, b.top0, b.foot, Math.min(b.top0, b.top1));
-      index.push(p, p + 1, p + 2, p, p + 2, p + 3);
+    // What stands on the ridge, in order: later pieces cover earlier ones.
+    for (const piece of layer.pieces) {
+      const edge = piece.rim ?? 99;
+      piece.points.forEach(([t, e]: Point) => index.push(at(t, e, piece.foot, edge, piece.light)));
     }
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-    geometry.setAttribute('aTop', new THREE.Float32BufferAttribute(tops, 1));
-    geometry.setAttribute('aEdge', new THREE.Float32BufferAttribute(edges, 1));
+    for (const [name, values] of Object.entries(attrs)) {
+      geometry.setAttribute(name, new THREE.Float32BufferAttribute(values, 1));
+    }
     geometry.setIndex(index);
-    const material = new THREE.ShaderMaterial({
-      uniforms: {
-        uColor: { value: vec(layer.color) },
-        uBase: { value: vec(base) },
-        uRim: { value: vec(rim) },
-        uFlashColor: { value: vec(rgb(this.o.lightning?.color ?? 0xffffff)) },
-        uFlash: this.flashUniform,
-      },
-      vertexShader: LAYER_VERTEX,
-      fragmentShader: LAYER_FRAGMENT,
-      side: THREE.DoubleSide,
-      depthTest: false,
-      depthWrite: false,
+    return geometry;
+  }
+
+  private glowGeometry(
+    glows: SkylineShape['glows'],
+    fire: Rgb,
+    landmark: Rgb,
+  ): THREE.BufferGeometry {
+    const positions: number[] = [];
+    const corners: number[] = [];
+    const seeds: number[] = [];
+    const flickers: number[] = [];
+    const colors: number[] = [];
+    const index: number[] = [];
+    glows.forEach((g, n) => {
+      const color = g.kind === 'fire' ? fire : landmark;
+      const dt = g.size / (Math.PI * 2);
+      for (const [cx, cy] of [
+        [-1, -1],
+        [1, -1],
+        [1, 1],
+        [-1, 1],
+      ]) {
+        positions.push(...place(g.t + cx * dt, g.e + cy * g.size, RADIUS - 1));
+        corners.push(cx, cy);
+        seeds.push(n * 1.618);
+        flickers.push(g.kind === 'fire' ? 1 : 0);
+        colors.push(...color);
+      }
+      const v = n * 4;
+      index.push(v, v + 1, v + 2, v, v + 2, v + 3);
     });
-    const mesh = new THREE.Mesh(geometry, material);
-    mesh.frustumCulled = false;
-    return mesh;
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geometry.setAttribute('aCorner', new THREE.Float32BufferAttribute(corners, 2));
+    geometry.setAttribute('aSeed', new THREE.Float32BufferAttribute(seeds, 1));
+    geometry.setAttribute('aFlicker', new THREE.Float32BufferAttribute(flickers, 1));
+    geometry.setAttribute('aColor', new THREE.Float32BufferAttribute(colors, 3));
+    geometry.setIndex(index);
+    return geometry;
+  }
+
+  private plumeGeometry(t: number, e: number): THREE.BufferGeometry {
+    // Narrow at the crater, spreading and leaning with the wind as it rises.
+    const corners: [number, number, number, number][] = [
+      [-0.012, 0, 0, 0],
+      [0.012, 0, 1, 0],
+      [0.2, 0.32, 1, 1],
+      [-0.06, 0.32, 0, 1],
+    ];
+    const positions: number[] = [];
+    const uvs: number[] = [];
+    for (const [x, y, u, v] of corners) {
+      positions.push(...place(t + x / (Math.PI * 2), e + y, RADIUS - 2));
+      uvs.push(u, v);
+    }
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geometry.setAttribute('aUv', new THREE.Float32BufferAttribute(uvs, 2));
+    geometry.setIndex([0, 1, 2, 0, 2, 3]);
+    return geometry;
+  }
+
+  /** A jagged bolt from high in the sky down to the far ridge at turn `t`, with one branch. */
+  private strike(t: number): void {
+    const ground = heightAt(this.shape.layers[0], t);
+    const top = ground + 0.3 + this.next() * 0.15;
+    const position = this.bolt.geometry.getAttribute('position') as THREE.BufferAttribute;
+    const out = position.array as Float32Array;
+    const trunk: [number, number][] = [[t, top]];
+    let x = t;
+    for (let s = 1; s <= BOLT_TRUNK; s++) {
+      x += (this.next() - 0.5) * 0.004;
+      trunk.push([x, top + ((ground - top) * s) / BOLT_TRUNK]);
+    }
+    const from = trunk[4 + Math.floor(this.next() * 6)];
+    const branch: [number, number][] = [from];
+    const lean = this.next() < 0.5 ? -1 : 1;
+    let bx = from[0];
+    for (let s = 1; s <= BOLT_BRANCH; s++) {
+      bx += lean * 0.0012 + (this.next() - 0.5) * 0.003;
+      branch.push([bx, from[1] - s * 0.012]);
+    }
+    let v = 0;
+    const segment = (a: [number, number], b: [number, number], width: number) => {
+      for (const [p, w] of [
+        [a, width],
+        [b, width * 0.85],
+      ] as const) {
+        const half = w / 2 / (Math.PI * 2);
+        out.set(place(p[0] - half, p[1], RADIUS - 3), v * 3);
+        out.set(place(p[0] + half, p[1], RADIUS - 3), (v + 1) * 3);
+        v += 2;
+      }
+    };
+    for (let s = 0; s < BOLT_TRUNK; s++) segment(trunk[s], trunk[s + 1], 0.005);
+    for (let s = 0; s < BOLT_BRANCH; s++)
+      segment(branch[s], branch[s + 1], 0.0028 * (1 - s / BOLT_BRANCH));
+    position.needsUpdate = true;
+    this.bolt.visible = true;
   }
 
   private scheduleFlash(): void {
@@ -451,32 +853,53 @@ export class Horizon {
     this.nextFlash = this.clock + every[0] + (every[1] - every[0]) * this.next();
   }
 
+  private scheduleMeteor(): void {
+    if (!this.o.sky) return;
+    const [a, b] = METEOR_EVERY;
+    this.nextMeteor = this.clock + a + (b - a) * this.next();
+  }
+
   /**
-   * Keeps the sky round the eye and plays its time: twinkling, drifting clouds, lightning. Returns how bright the
-   * sky's lightning is (0–1), so the world can flash with it.
+   * Keeps the sky round the eye and plays its time: twinkling, drifting clouds and fog, fires, shooting stars and
+   * lightning (striking where the view `facing`, in turns, can see it). Returns how bright the lightning is (0–1),
+   * so the world can flash with it.
    */
-  update(eye: THREE.Vector3, time: number, step: number): number {
+  update(eye: THREE.Vector3, time: number, step: number, facing = 0): number {
     this.group.position.copy(eye);
-    this.time.value = time;
+    this.time.value = time / 1000;
     this.clock += step;
-    const dt = step;
     if (this.o.lightning && this.clock >= this.nextFlash) {
-      this.flash = FLASH;
+      this.flashLeft = FLASH;
+      this.strike(facing + (this.next() - 0.5) * 0.22);
       this.scheduleFlash();
     }
-    this.flash = Math.max(0, this.flash - dt);
+    this.flashLeft = Math.max(0, this.flashLeft - step);
     // A double flicker, as lightning does.
-    const k = this.flash / FLASH;
-    this.flashUniform.value = k > 0 ? k * (0.6 + 0.4 * Math.abs(Math.sin(k * 18))) : 0;
-    return this.flashUniform.value;
+    const k = this.flashLeft / FLASH;
+    this.flash.value = k > 0 ? k * (0.6 + 0.4 * Math.abs(Math.sin(k * 18))) : 0;
+    this.bolt.visible = this.flash.value > 0;
+
+    if (this.o.sky && this.clock >= this.nextMeteor) {
+      // High in the sky, ahead of the view, falling at a slant.
+      const t = facing + (this.next() - 0.5) * 0.2;
+      const e = 0.45 + this.next() * 0.35;
+      const side = this.next() < 0.5 ? -1 : 1;
+      this.meteorFrom.value.copy(direction(t, e));
+      this.meteorTo.value.copy(direction(t + side * 0.06, e - 0.18));
+      this.meteorLeft = METEOR_TIME;
+      this.scheduleMeteor();
+    }
+    if (this.meteorLeft > 0) {
+      this.meteorLeft = Math.max(0, this.meteorLeft - step);
+      this.meteor.value = this.meteorLeft > 0 ? 1 - this.meteorLeft / METEOR_TIME : -1;
+    }
+    return this.flash.value;
   }
 
   dispose(): void {
-    this.sky.geometry.dispose();
-    this.sky.material.dispose();
-    for (const l of this.layers) {
-      l.geometry.dispose();
-      l.material.dispose();
+    for (const mesh of this.meshes) {
+      mesh.geometry.dispose();
+      mesh.material.dispose();
     }
   }
 }

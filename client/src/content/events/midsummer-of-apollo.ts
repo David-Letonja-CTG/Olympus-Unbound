@@ -162,6 +162,8 @@ const SLOPES_OF_DELPHI: RealmDefinition = {
     ambient: 0xb0a080,
     fog: 0xd0b890,
     particles: 0xffe090,
+    // What stands on the far horizon in first person (spec: first-person-view / the horizon).
+    skyline: { landmark: { kind: 'summit', glow: 0xffe090 }, fires: 3 },
     ambience: {
       weather: { kind: 'dust', rate: 6, color: 0xffe0a0, wind: 10 },
       clouds: 0.12,

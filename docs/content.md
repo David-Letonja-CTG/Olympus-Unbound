@@ -2,18 +2,18 @@
 
 All game content is typed TypeScript in `client/src/content/` (decision D4). The schema is `client/src/engine/data/types.ts`; `validateContent` (run by `run-simulation.spec.ts`) checks IDs and cross-references.
 
-| File | Holds |
-|---|---|
-| `gods.ts` | gods with base stats, starting weapon, ability, passive, affinities |
-| `weapons.ts` | weapons (behavior, element, base stats, per-level deltas, effects) |
-| `items.ts` | armour, relics, skills, synergies, fusions, ascensions, instant blessings |
-| `enemies.ts` | enemies and bosses |
-| `events/` | seasonal events: one pack per event (realm, host, boss, items, shop, achievements) |
-| `realms.ts` | realms: map generation, spawn timeline, events, scaling, elites, boss, rewards |
-| `assets.ts` | external art manifest: files with licences, sprite key → frame/animation (D12) |
-| `cutscenes/intro.ts` | the intro scene: actors, cues and captions (D14) |
-| `chaos.ts` | the Director of Chaos: its balance, encounters and boons |
-| `index.ts` | balance, permanent upgrades, and the assembled `CONTENT` |
+| File                 | Holds                                                                              |
+| -------------------- | ---------------------------------------------------------------------------------- |
+| `gods.ts`            | gods with base stats, starting weapon, ability, passive, affinities                |
+| `weapons.ts`         | weapons (behavior, element, base stats, per-level deltas, effects)                 |
+| `items.ts`           | armour, relics, skills, synergies, fusions, ascensions, instant blessings          |
+| `enemies.ts`         | enemies and bosses                                                                 |
+| `events/`            | seasonal events: one pack per event (realm, host, boss, items, shop, achievements) |
+| `realms.ts`          | realms: map generation, spawn timeline, events, scaling, elites, boss, rewards     |
+| `assets.ts`          | external art manifest: files with licences, sprite key → frame/animation (D12)     |
+| `cutscenes/intro.ts` | the intro scene: actors, cues and captions (D14)                                   |
+| `chaos.ts`           | the Director of Chaos: its balance, encounters and boons                           |
+| `index.ts`           | balance, permanent upgrades, and the assembled `CONTENT`                           |
 
 ## Conventions
 
@@ -34,7 +34,7 @@ All game content is typed TypeScript in `client/src/content/` (decision D4). The
 
 **Co-op balance:** `balance.coop` in `content/index.ts` sets what each extra player adds (enemy health, spawn rate, enemies alive at once, boss health).
 
-**New realm:** a `RealmDefinition` with `atmosphere` (ambient light ≥ 30% brightness, fog and particle colours), loading-screen `tips`, an optional `atmosphere.ambience` (`weather`, `lightning`, `clouds`, `glints` on water terrain, `smoke`, `wildlife`; view only, off on Low) and `sway` on tree and reed kinds, terrain types (each with an optional ground `texture`: `slabs`, `cobbles`, `cracks`, `ripples`, `ash`, `mud`, `grass`, `earth`, `moss`, with `size` and `strength`, and an optional `footing`: `speed` for every walker, `grip` for gods) and bands, obstacle kinds, `roads` (width, wander), points of interest (a `landmark`: one great obstacle kind on its own site, off the roads, with optional `ground` — its painter in `engine/art/landmarks.ts`; `ring` ruins, a `temple` landmark with column/fallen/altar/light kinds, `walls`, `cluster` groves, `plazaLights`, a `maze` of wall blocks — set `minObstacleGap` below a god's width, 28, so its walls block), `roads.thread` for a line along the road to the boss, scatter and decoration rules, `props` (breakable prop kinds, each `{ id, radius, visual }` with the shards' `color`, and `clusters`; painters in `engine/art/props.ts`; their drops are `balance.props`), `features` (hazards `vent`, `teetering` for an obstacle kind, `crusher` on the roads, and helpers `spring`, `brazier`; painters in `engine/art/features.ts`; at most 32 per arena), a timeline, events, scaling, elite multipliers, a boss and rewards → painters for its sprites → it appears in realm selection automatically.
+**New realm:** a `RealmDefinition` with `atmosphere` (ambient light ≥ 30% brightness, fog and particle colours), loading-screen `tips`, an optional `atmosphere.ambience` (`weather`, `lightning`, `clouds`, `glints` on water terrain, `smoke`, `wildlife`; view only, off on Low), an optional `atmosphere.skyline` for the first-person horizon (a `landmark`: `summit`, `volcano`, `sea`, `river`, `tree` or `palace`, with an optional `glow`; `fires` on the far hills; `snow` on the peaks) and `sway` on tree and reed kinds, terrain types (each with an optional ground `texture`: `slabs`, `cobbles`, `cracks`, `ripples`, `ash`, `mud`, `grass`, `earth`, `moss`, with `size` and `strength`, and an optional `footing`: `speed` for every walker, `grip` for gods) and bands, obstacle kinds, `roads` (width, wander), points of interest (a `landmark`: one great obstacle kind on its own site, off the roads, with optional `ground` — its painter in `engine/art/landmarks.ts`; `ring` ruins, a `temple` landmark with column/fallen/altar/light kinds, `walls`, `cluster` groves, `plazaLights`, a `maze` of wall blocks — set `minObstacleGap` below a god's width, 28, so its walls block), `roads.thread` for a line along the road to the boss, scatter and decoration rules, `props` (breakable prop kinds, each `{ id, radius, visual }` with the shards' `color`, and `clusters`; painters in `engine/art/props.ts`; their drops are `balance.props`), `features` (hazards `vent`, `teetering` for an obstacle kind, `crusher` on the roads, and helpers `spring`, `brazier`; painters in `engine/art/features.ts`; at most 32 per arena), a timeline, events, scaling, elite multipliers, a boss and rewards → painters for its sprites → it appears in realm selection automatically.
 
 **New achievement or daily quest:** an entry in `content/achievements.ts` (`ACHIEVEMENTS` or `DAILY_QUESTS`) with a `Goal` (measure, target, `run` or `total`, optional `god`, `mode`, `everyGod` for achievements) and its gold; an achievement also names an icon sprite. Validation checks IDs, gods and targets; quests may not ask for every god, and there must be at least three.
 
@@ -62,51 +62,51 @@ A `CutsceneDefinition` names its realm, arena seed, duration (the intro is 45–
 
 ### Weapons
 
-| ID | Gods | Behavior | Element | Notes |
-|---|---|---|---|---|
-| `thunder_spear` | Zeus, Poseidon, Athena | projectile | lightning | Zeus's start; pierces, may shock |
-| `divine_bow` | all | projectile | physical | volleys, homing, high crit |
-| `trident` | Poseidon | projectile | physical | Poseidon's start; 3-prong fan, pierce, heavy knockback |
-| `lightning_orb` | Zeus, Athena | orbit | lightning | circling orbs, shock |
-| `war_hammer` | all | nova | physical | shockwave when enemies are close, stun |
-| `flaming_sword` | all | sweep | fire | arc toward the nearest foe, burn |
-| `thunderbolt` | Zeus | chain | lightning | jumps between enemies, shock |
-| `soul_scythe` | Hades | sweep (360°) | shadow | slow, 3% lifesteal |
-| `bident` | Hades | sweep (narrow thrust) | shadow | Hades's start; long reach, slow, 3% lifesteal |
-| `spear_of_athena` | Athena | projectile | physical | Athena's start; piercing javelin, high crit |
+| ID                | Gods                   | Behavior              | Element   | Notes                                                  |
+| ----------------- | ---------------------- | --------------------- | --------- | ------------------------------------------------------ |
+| `thunder_spear`   | Zeus, Poseidon, Athena | projectile            | lightning | Zeus's start; pierces, may shock                       |
+| `divine_bow`      | all                    | projectile            | physical  | volleys, homing, high crit                             |
+| `trident`         | Poseidon               | projectile            | physical  | Poseidon's start; 3-prong fan, pierce, heavy knockback |
+| `lightning_orb`   | Zeus, Athena           | orbit                 | lightning | circling orbs, shock                                   |
+| `war_hammer`      | all                    | nova                  | physical  | shockwave when enemies are close, stun                 |
+| `flaming_sword`   | all                    | sweep                 | fire      | arc toward the nearest foe, burn                       |
+| `thunderbolt`     | Zeus                   | chain                 | lightning | jumps between enemies, shock                           |
+| `soul_scythe`     | Hades                  | sweep (360°)          | shadow    | slow, 3% lifesteal                                     |
+| `bident`          | Hades                  | sweep (narrow thrust) | shadow    | Hades's start; long reach, slow, 3% lifesteal          |
+| `spear_of_athena` | Athena                 | projectile            | physical  | Athena's start; piercing javelin, high crit            |
 
 ### Synergies
 
-| ID | Requires | Grants |
-|---|---|---|
-| `storm` | 2 lightning weapons + `zeus_eye` | +25% lightning damage, +1 chain |
-| `tempest` | `thunder_spear` + `trident` | +25% projectile speed, +1 pierce |
-| `inferno` | `flaming_sword` lv 3 + `fury_of_flames` lv 2 | +30% fire damage, +10% area |
-| `soul_reaper` | `soul_scythe` + `soul_lantern` | +4% lifesteal, +25% shadow damage |
-| `divine_bulwark` | `aegis_of_olympus` lv 3 + `bulwark` | +3 armour, +40 max health |
-| `wrath_of_the_sky` | `thunderbolt` lv 3 + `lightning_orb` lv 3 | attacks 10% faster, +40% crit damage |
-| `earthshaker` | `war_hammer` lv 3 + `titans_strength` lv 2 | +20% area, +50% knockback |
+| ID                 | Requires                                     | Grants                               |
+| ------------------ | -------------------------------------------- | ------------------------------------ |
+| `storm`            | 2 lightning weapons + `zeus_eye`             | +25% lightning damage, +1 chain      |
+| `tempest`          | `thunder_spear` + `trident`                  | +25% projectile speed, +1 pierce     |
+| `inferno`          | `flaming_sword` lv 3 + `fury_of_flames` lv 2 | +30% fire damage, +10% area          |
+| `soul_reaper`      | `soul_scythe` + `soul_lantern`               | +4% lifesteal, +25% shadow damage    |
+| `divine_bulwark`   | `aegis_of_olympus` lv 3 + `bulwark`          | +3 armour, +40 max health            |
+| `wrath_of_the_sky` | `thunderbolt` lv 3 + `lightning_orb` lv 3    | attacks 10% faster, +40% crit damage |
+| `earthshaker`      | `war_hammer` lv 3 + `titans_strength` lv 2   | +20% area, +50% knockback            |
 
 ### Fusions
 
 Offered once every requirement is met; modifiers stack per level. Tier II needs tier I at its top, tier III all of tier II.
 
-| ID | Tier | Requires | Per level | Levels |
-|---|---|---|---|---|
-| `hunters_volley` | I | `divine_bow` 6 + `multishot` 2 | +1 pierce, +10% projectile speed, +10% physical | 3 |
-| `forge_of_hephaestus` | I | `flaming_sword` 6 + `war_hammer` 6 | +15% fire, +15% physical, +5% area | 3 |
-| `titans_hide` | I | `vitality` 4 + `bulwark` 3 | +25 health, +1 armour, +0.3 regen | 3 |
-| `sandals_of_hermes` | I | `swiftness` 3 + `magnetism` 3 | +5% speed, +20% magnet, +5% XP | 3 |
-| `oracle_of_delphi` | I | `wisdom` 3 + `precision` 3 | +4% crit chance, +15% crit damage | 3 |
-| `grace_of_chronos` | I | `haste` 4 + `persistence` 3 | −4% cooldown, +10% duration | 3 |
-| `sky_father` (Zeus) | I | `thunderbolt` 6 + `storm_caller` 4 | +20% lightning, −3% cooldown | 3 |
-| `lord_of_the_dead` (Hades) | I | `soul_scythe` 6 + `bident` 6 | +20% shadow, +1% lifesteal | 3 |
-| `wrath_of_the_deep` (Poseidon) | I | `trident` 6 + `thunder_spear` 6 | +12% physical, +12% lightning, +1 pierce | 3 |
-| `strategos` (Athena) | I | `spear_of_athena` 6 + `lightning_orb` 6 | +12% physical, +8% area, +1 armour | 3 |
-| `wrath_of_the_twelve` | II | `forge_of_hephaestus` 3 + `hunters_volley` 3 | +12% damage, +20% crit damage | 2 |
-| `ichor_of_the_immortals` | II | `titans_hide` 3 + `grace_of_chronos` 3 | +40 health, +0.8 regen | 2 |
-| `eyes_of_olympus` | II | `oracle_of_delphi` 3 + `sandals_of_hermes` 3 | +10% damage, +10% XP, +5% crit chance | 2 |
-| `apotheosis` | III | all three tier II at 2 | +25% damage, −5% cooldown, +10% area, +50 health | 1 |
+| ID                             | Tier | Requires                                     | Per level                                        | Levels |
+| ------------------------------ | ---- | -------------------------------------------- | ------------------------------------------------ | ------ |
+| `hunters_volley`               | I    | `divine_bow` 6 + `multishot` 2               | +1 pierce, +10% projectile speed, +10% physical  | 3      |
+| `forge_of_hephaestus`          | I    | `flaming_sword` 6 + `war_hammer` 6           | +15% fire, +15% physical, +5% area               | 3      |
+| `titans_hide`                  | I    | `vitality` 4 + `bulwark` 3                   | +25 health, +1 armour, +0.3 regen                | 3      |
+| `sandals_of_hermes`            | I    | `swiftness` 3 + `magnetism` 3                | +5% speed, +20% magnet, +5% XP                   | 3      |
+| `oracle_of_delphi`             | I    | `wisdom` 3 + `precision` 3                   | +4% crit chance, +15% crit damage                | 3      |
+| `grace_of_chronos`             | I    | `haste` 4 + `persistence` 3                  | −4% cooldown, +10% duration                      | 3      |
+| `sky_father` (Zeus)            | I    | `thunderbolt` 6 + `storm_caller` 4           | +20% lightning, −3% cooldown                     | 3      |
+| `lord_of_the_dead` (Hades)     | I    | `soul_scythe` 6 + `bident` 6                 | +20% shadow, +1% lifesteal                       | 3      |
+| `wrath_of_the_deep` (Poseidon) | I    | `trident` 6 + `thunder_spear` 6              | +12% physical, +12% lightning, +1 pierce         | 3      |
+| `strategos` (Athena)           | I    | `spear_of_athena` 6 + `lightning_orb` 6      | +12% physical, +8% area, +1 armour               | 3      |
+| `wrath_of_the_twelve`          | II   | `forge_of_hephaestus` 3 + `hunters_volley` 3 | +12% damage, +20% crit damage                    | 2      |
+| `ichor_of_the_immortals`       | II   | `titans_hide` 3 + `grace_of_chronos` 3       | +40 health, +0.8 regen                           | 2      |
+| `eyes_of_olympus`              | II   | `oracle_of_delphi` 3 + `sandals_of_hermes` 3 | +10% damage, +10% XP, +5% crit chance            | 2      |
+| `apotheosis`                   | III  | all three tier II at 2                       | +25% damage, −5% cooldown, +10% area, +50 health | 1      |
 
 **New fusion:** data plus a crest in `FUSION_CRESTS` (`engine/art/sprites.ts`: its glyphs, tier and colour): requirements (synergy types plus `fusion` with `minLevel`), a tier one above its highest fusion requirement, per-level modifiers. Validation checks ids, top levels and tiers.
 
@@ -114,18 +114,18 @@ Offered once every requirement is met; modifiers stack per level. Tier II needs 
 
 A weapon at level 6 with the relic below evolves once (weight 3.5): one more step of numbers, a gilded icon, and a **splash**: every hit also strikes the foes within the radius of its target for the given share of the weapon's damage (through the damage pipeline; the burst's own strikes never splash).
 
-| Evolution | Weapon + relic | Step | Splash |
-|---|---|---|---|
-| `spear_of_olympus` | `thunder_spear` + `zeus_eye` | +10 damage, +1 pierce | 70, 50% |
-| `keraunos` | `thunderbolt` + `zeus_eye` | +14 damage, +2 jumps | 80, 45% |
-| `orbs_of_the_aether` | `lightning_orb` + `eye_of_horus` | +2 orbs, +6 damage | 55, 40% |
-| `bow_of_apollo` | `divine_bow` + `trident_fragment` | +2 arrows, +8 damage, homing 2 | 60, 45% |
-| `trident_of_the_abyss` | `trident` + `trident_fragment` | +12 damage, +2 pierce | 75, 50% |
-| `hammer_of_hephaestus` | `war_hammer` + `golden_fleece` | +20 damage, +40 quake | 60, 35% |
-| `phoenix_blade` | `flaming_sword` + `phoenix_feather` | +14 damage, +0.6 arc | 65, 50% |
-| `scythe_of_thanatos` | `soul_scythe` + `soul_lantern` | +12 damage, +30 reach | 60, 45% |
-| `bident_of_tartarus` | `bident` + `soul_lantern` | +16 damage, +40 reach | 70, 50% |
-| `spear_of_pallas` | `spear_of_athena` + `eye_of_horus` | +12 damage, +2 pierce | 70, 50% |
+| Evolution              | Weapon + relic                      | Step                           | Splash  |
+| ---------------------- | ----------------------------------- | ------------------------------ | ------- |
+| `spear_of_olympus`     | `thunder_spear` + `zeus_eye`        | +10 damage, +1 pierce          | 70, 50% |
+| `keraunos`             | `thunderbolt` + `zeus_eye`          | +14 damage, +2 jumps           | 80, 45% |
+| `orbs_of_the_aether`   | `lightning_orb` + `eye_of_horus`    | +2 orbs, +6 damage             | 55, 40% |
+| `bow_of_apollo`        | `divine_bow` + `trident_fragment`   | +2 arrows, +8 damage, homing 2 | 60, 45% |
+| `trident_of_the_abyss` | `trident` + `trident_fragment`      | +12 damage, +2 pierce          | 75, 50% |
+| `hammer_of_hephaestus` | `war_hammer` + `golden_fleece`      | +20 damage, +40 quake          | 60, 35% |
+| `phoenix_blade`        | `flaming_sword` + `phoenix_feather` | +14 damage, +0.6 arc           | 65, 50% |
+| `scythe_of_thanatos`   | `soul_scythe` + `soul_lantern`      | +12 damage, +30 reach          | 60, 45% |
+| `bident_of_tartarus`   | `bident` + `soul_lantern`           | +16 damage, +40 reach          | 70, 50% |
+| `spear_of_pallas`      | `spear_of_athena` + `eye_of_horus`  | +12 damage, +2 pierce          | 70, 50% |
 
 **New evolution:** data in `content/weapons.ts` (`EVOLUTIONS`: weapon, requirements, `upgrade` like a level, `splash`) plus an `evolved_*` crest (tier 0) in `FUSION_CRESTS`. One per weapon.
 
@@ -137,20 +137,20 @@ No top level; offered only when fewer than three other upgrades remain (weight 1
 
 `content/events/` keeps each event in one file exporting an `EventPack`: its `EventDefinition` (id, name, tagline, `window` `MM-DD`, accent colour, `currency` with its picture `sprite`), its realm (`event` set: outside the chain), its host and boss, its weapons and relics (`event` set: offered only in its runs), its shop rewards and its achievements (`goal.realm`). `content/events/index.ts` lists the packs in calendar order; `content/index.ts` merges them into the lists, event realms last. `content/events/shared.ts` has the boss attack builders, the event realm `MAP_FRAME`, `hostRealm` (the eight-phase timeline, hordes and elites from four monster ids: fodder, quick, ranged, heavy; the boss at 7 minutes), `eventShop` (a blessing at 40, the relic at 60, the weapon at 80) and `eventAchievements` (clear the realm, 400 gold; last 10 minutes from it, 250). Validation checks the dates, the event ids and that a realm outside events remains; tests check that no two windows overlap and that every month has an event.
 
-| Event | Window | Realm | Host | Boss | Items |
-|---|---|---|---|---|---|
-| `longest_night` | 12-15 – 01-05 | `starlit_wood` | `oneiros` (shade), `nightmare` (fury), `star_bearer` (lampad, ranged), `wolf_of_night` (orthrus, charger) | `nyx` (siren ×2.3, 0x8c84ff): guard 0.35 while `hypnos` (slowing zone 150, no damage) or `thanatos` (1,700 health, regrow 20 s) lives | `stars_of_nyx` (orbit, shadow, slow), `veil_of_nyx` |
-| `winds_of_boreas` | 01-10 – 01-31 | `peaks_of_thrace` | `frozen_warrior` (curete), `snow_harpy` (harpy), `hyperborean_archer` (centaur, ranged), `frost_gigas` (cyclops, heavy) | `boreas` (Zeus ×2.3, 0xd0ecff): charges, `chargeStun` 2 | `breath_of_boreas` (projectile, physical, pierce, slow), `cloak_of_boreas` |
-| `festival_of_eros` | 02-07 – 02-21 | `garden_of_aphrodite` | `lovestruck_satyr` (satyr), `erote` (siren ×0.8), `siren_of_paphos` (siren, ranged), `phobos` (minotaur, charger) | `eros` (siren ×2.2, 0xffd8e4): guard 0.25 while `golden_arrow` or `leaden_arrow` (1,500, regrow 16 s) lives; exposed 6 s ×1.8 | `arrows_of_eros` (chain, physical, stun), `girdle_of_aphrodite` |
-| `apples_of_hesperides` | 03-10 – 03-24 | `garden_of_hesperides` | `golden_serpent` (serpent), `hesperian_harpy` (harpy), `hesperid` (naiad, ranged), `garden_colossus` (sentinel, heavy) | `ladon` (hydra ×1.75, 0xe0d860): `anchored` 170, five attack-only heads (two from phase 2) | `apple_of_discord` (strike, physical), `burden_of_atlas` |
-| `revels_of_pan` | 04-01 – 04-14 | `woods_of_arcadia` | `revelling_satyr` (satyr), `paniskos` (satyr ×0.85), `dryad` (naiad, ranged), `silenus` (satyr ×1.6, heavy) | `pan` (satyr ×2.4, 0xd8a070): four attack-only echoes `from: 'arena'` | `pipes_of_pan` (sweep, shadow, knockback), `reeds_of_syrinx` |
-| `hunt_of_artemis` | 05-01 – 05-14 | `forest_of_calydon` | `curete_raider` (curete), `hunting_hound` (orthrus ×0.85), `nymph_of_artemis` (lampad, ranged), `wild_centaur` (centaur, charger) | `calydonian_boar` (orthrus ×2.6, 0x7a5a48): charges, `chargeStun` 3 | `moonbow_of_artemis` (projectile, physical, crit), `hide_of_the_boar` |
-| `midsummer_of_apollo` | 06-15 – 06-28 | `slopes_of_delphi` | `python_spawn` (serpent), `sunbird` (Stymphalian bird), `mad_pythia` (fallen oracle, ranged), `tripod_guardian` (bronze guardian, heavy) | `python` (serpent ×4, 0xa0b050): `devour` coils | `rays_of_apollo` (projectile, fire, burn), `lyre_of_apollo` |
-| `theft_of_fire` | 07-01 – 07-14 | `peaks_of_caucasus` | `ash_shade` (shade), `cinder_harpy` (harpy), `kabeiros` (ally smith, ranged), `forge_cyclops` (cyclops, heavy) | `caucasian_eagle` (Stymphalian bird ×2.6, 0xd8a060): guard 0.4 while any of three stolen fires (`from: 'arena'`, 1,400, regrow 22 s, zone dps 10, slow 0.25) burns | `stolen_fire` (chain, fire, burn), `fennel_stalk` |
-| `stars_of_perseus` | 08-06 – 08-19 | `isle_of_gorgons` | `gorgon_brood` (serpent), `stone_lamia` (lamia), `graea` (fallen oracle, ranged), `petrified_hero` (sentinel, heavy) | `medusa` (lamia ×2.4, 0x9ae0a0): guard 0.2 while `stheno` or `euryale` (ordered, 1,600, regrow 18 s) lives; exposed 7 s ×1.6 | `shield_of_perseus` (nova, physical, stun), `winged_sandals` |
-| `vintage_of_dionysus` | 09-15 – 09-28 | `vineyards_of_naxos` | `tyrrhenian_pirate` (drowned sailor), `panther_of_dionysus` (orthrus ×0.9), `bacchant` (siren, ranged), `drunken_centaur` (centaur, charger) | `dionysus` (Hades ×2.3, 0xd8a0f0): guard 0.3 while either panther (2,600, no regrow) lives | `thyrsus` (orbit, physical, slow), `cup_of_dionysus` |
-| `night_of_hecate` | 10-24 – 11-07 | `crossroads_of_hecate` | `restless_dead` (shade, 0xa8ffc8), `empusa` (lamia, 0xff8ad0), `lampad_of_hecate` (lampad, 0xffb060, ranged), `hound_of_hecate` (orthrus, 0x7a9a8a, charger) | `hecate` (snake priestess ×2.3, 0xd0c0ff): guard 0.35 while any of three torch parts (1,600 health, regrow 18 s) lives | `hecates_torches` (orbit, fire, burn), `key_of_hecate` |
-| `hunger_of_erysichthon` | 11-16 – 11-30 | `grove_of_demeter` | `famished_shade` (shade), `famine_crow` (Stymphalian bird), `priestess_of_demeter` (snake priestess, ranged), `famished_giant` (cyclops, heavy) | `erysichthon` (ally warrior ×2.5, 0xe0c898): charges (`chargeStun` 1.5); phase 2 `devour` | `sickle_of_demeter` (sweep, physical, life steal), `cornucopia` |
+| Event                   | Window        | Realm                  | Host                                                                                                                                                         | Boss                                                                                                                                                               | Items                                                                      |
+| ----------------------- | ------------- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------- |
+| `longest_night`         | 12-15 – 01-05 | `starlit_wood`         | `oneiros` (shade), `nightmare` (fury), `star_bearer` (lampad, ranged), `wolf_of_night` (orthrus, charger)                                                    | `nyx` (siren ×2.3, 0x8c84ff): guard 0.35 while `hypnos` (slowing zone 150, no damage) or `thanatos` (1,700 health, regrow 20 s) lives                              | `stars_of_nyx` (orbit, shadow, slow), `veil_of_nyx`                        |
+| `winds_of_boreas`       | 01-10 – 01-31 | `peaks_of_thrace`      | `frozen_warrior` (curete), `snow_harpy` (harpy), `hyperborean_archer` (centaur, ranged), `frost_gigas` (cyclops, heavy)                                      | `boreas` (Zeus ×2.3, 0xd0ecff): charges, `chargeStun` 2                                                                                                            | `breath_of_boreas` (projectile, physical, pierce, slow), `cloak_of_boreas` |
+| `festival_of_eros`      | 02-07 – 02-21 | `garden_of_aphrodite`  | `lovestruck_satyr` (satyr), `erote` (siren ×0.8), `siren_of_paphos` (siren, ranged), `phobos` (minotaur, charger)                                            | `eros` (siren ×2.2, 0xffd8e4): guard 0.25 while `golden_arrow` or `leaden_arrow` (1,500, regrow 16 s) lives; exposed 6 s ×1.8                                      | `arrows_of_eros` (chain, physical, stun), `girdle_of_aphrodite`            |
+| `apples_of_hesperides`  | 03-10 – 03-24 | `garden_of_hesperides` | `golden_serpent` (serpent), `hesperian_harpy` (harpy), `hesperid` (naiad, ranged), `garden_colossus` (sentinel, heavy)                                       | `ladon` (hydra ×1.75, 0xe0d860): `anchored` 170, five attack-only heads (two from phase 2)                                                                         | `apple_of_discord` (strike, physical), `burden_of_atlas`                   |
+| `revels_of_pan`         | 04-01 – 04-14 | `woods_of_arcadia`     | `revelling_satyr` (satyr), `paniskos` (satyr ×0.85), `dryad` (naiad, ranged), `silenus` (satyr ×1.6, heavy)                                                  | `pan` (satyr ×2.4, 0xd8a070): four attack-only echoes `from: 'arena'`                                                                                              | `pipes_of_pan` (sweep, shadow, knockback), `reeds_of_syrinx`               |
+| `hunt_of_artemis`       | 05-01 – 05-14 | `forest_of_calydon`    | `curete_raider` (curete), `hunting_hound` (orthrus ×0.85), `nymph_of_artemis` (lampad, ranged), `wild_centaur` (centaur, charger)                            | `calydonian_boar` (orthrus ×2.6, 0x7a5a48): charges, `chargeStun` 3                                                                                                | `moonbow_of_artemis` (projectile, physical, crit), `hide_of_the_boar`      |
+| `midsummer_of_apollo`   | 06-15 – 06-28 | `slopes_of_delphi`     | `python_spawn` (serpent), `sunbird` (Stymphalian bird), `mad_pythia` (fallen oracle, ranged), `tripod_guardian` (bronze guardian, heavy)                     | `python` (serpent ×4, 0xa0b050): `devour` coils                                                                                                                    | `rays_of_apollo` (projectile, fire, burn), `lyre_of_apollo`                |
+| `theft_of_fire`         | 07-01 – 07-14 | `peaks_of_caucasus`    | `ash_shade` (shade), `cinder_harpy` (harpy), `kabeiros` (ally smith, ranged), `forge_cyclops` (cyclops, heavy)                                               | `caucasian_eagle` (Stymphalian bird ×2.6, 0xd8a060): guard 0.4 while any of three stolen fires (`from: 'arena'`, 1,400, regrow 22 s, zone dps 10, slow 0.25) burns | `stolen_fire` (chain, fire, burn), `fennel_stalk`                          |
+| `stars_of_perseus`      | 08-06 – 08-19 | `isle_of_gorgons`      | `gorgon_brood` (serpent), `stone_lamia` (lamia), `graea` (fallen oracle, ranged), `petrified_hero` (sentinel, heavy)                                         | `medusa` (lamia ×2.4, 0x9ae0a0): guard 0.2 while `stheno` or `euryale` (ordered, 1,600, regrow 18 s) lives; exposed 7 s ×1.6                                       | `shield_of_perseus` (nova, physical, stun), `winged_sandals`               |
+| `vintage_of_dionysus`   | 09-15 – 09-28 | `vineyards_of_naxos`   | `tyrrhenian_pirate` (drowned sailor), `panther_of_dionysus` (orthrus ×0.9), `bacchant` (siren, ranged), `drunken_centaur` (centaur, charger)                 | `dionysus` (Hades ×2.3, 0xd8a0f0): guard 0.3 while either panther (2,600, no regrow) lives                                                                         | `thyrsus` (orbit, physical, slow), `cup_of_dionysus`                       |
+| `night_of_hecate`       | 10-24 – 11-07 | `crossroads_of_hecate` | `restless_dead` (shade, 0xa8ffc8), `empusa` (lamia, 0xff8ad0), `lampad_of_hecate` (lampad, 0xffb060, ranged), `hound_of_hecate` (orthrus, 0x7a9a8a, charger) | `hecate` (snake priestess ×2.3, 0xd0c0ff): guard 0.35 while any of three torch parts (1,600 health, regrow 18 s) lives                                             | `hecates_torches` (orbit, fire, burn), `key_of_hecate`                     |
+| `hunger_of_erysichthon` | 11-16 – 11-30 | `grove_of_demeter`     | `famished_shade` (shade), `famine_crow` (Stymphalian bird), `priestess_of_demeter` (snake priestess, ranged), `famished_giant` (cyclops, heavy)              | `erysichthon` (ally warrior ×2.5, 0xe0c898): charges (`chargeStun` 1.5); phase 2 `devour`                                                                          | `sickle_of_demeter` (sweep, physical, life steal), `cornucopia`            |
 
 Currencies (2% of kills, 3 per elite, 15 from the boss): star shards, hailstones, roses, golden apples, painted eggs, silver arrowheads, laurel leaves, embers, meteor stones, grapes, honey cakes, wheat sheaves. Shops: `starlight` (+5% area), `north_wind` (+4% speed), `aphrodites_favour` (+10 health), `hesperides_gift` (+8% gold), `arcadian_spring` (+0.3 regen), `huntress_eye` (+3% crit), `midsummer_sun` (+3% damage), `forethought` (+15% pickup range), `starfall` (+10% critical damage), `good_vintage` (+1% life steal), `harvest_home` (+5% gold and XP), each 40, then each event's relic (60) and weapon (80); Hecate's: `hecates_blessing` (+5% XP, 40), `keykeeper` (60), `torchbearer` (80), `ward_of_the_crossroads` (+1 armour, 120). Lamps in the snow realms shine at about half strength, since the snow throws light back.
 
@@ -160,22 +160,22 @@ Currencies (2% of kills, 3 per elite, 15 from the boss): star shards, hailstones
 
 Offered at a level-up or chest like any upgrade, used at once, never kept, offered again whenever valid. One rule per effect type in `progression/instants.ts` (`INSTANT_RULES`).
 
-| ID | Effect | Offered when | Weight |
-|---|---|---|---|
-| `call_of_hermes` | `gather` `xp`: every XP gem flies to the nearest god | ≥ 40 XP gems beyond every god's magnet | 1.4 |
+| ID               | Effect                                               | Offered when                           | Weight |
+| ---------------- | ---------------------------------------------------- | -------------------------------------- | ------ |
+| `call_of_hermes` | `gather` `xp`: every XP gem flies to the nearest god | ≥ 40 XP gems beyond every god's magnet | 1.4    |
 
 ### Enemies of Mount Olympus
 
-| ID | Role (behavior) |
-|---|---|
-| `satyr` | basic chaser |
-| `harpy` | fast, weaving chaser |
-| `stymphalian_bird` | swarm unit (flocks; summoned by oracles) |
-| `corrupted_hoplite` | tank chaser |
-| `centaur_archer` | ranged |
-| `minotaur` | charger |
-| `fallen_oracle` | summoner |
-| `marble_sentinel` | heavy tank |
+| ID                  | Role (behavior)                          |
+| ------------------- | ---------------------------------------- |
+| `satyr`             | basic chaser                             |
+| `harpy`             | fast, weaving chaser                     |
+| `stymphalian_bird`  | swarm unit (flocks; summoned by oracles) |
+| `corrupted_hoplite` | tank chaser                              |
+| `centaur_archer`    | ranged                                   |
+| `minotaur`          | charger                                  |
+| `fallen_oracle`     | summoner                                 |
+| `marble_sentinel`   | heavy tank                               |
 
 Boss: `cyclops` (two phases; `ground_slam`, `boulder_throw`, `rampage_charge`, `call_the_legion`).
 
@@ -187,19 +187,19 @@ Boss: `cyclops` (two phases; `ground_slam`, `boulder_throw`, `rampage_charge`, `
 
 ## Assets and licences
 
-| Asset | Source | Licence |
-|---|---|---|
-| All sprites, tiles, icons except the characters below | Drawn in code (`engine/art/sprites.ts`, `engine/phaser/textures.ts`) | Original, project-owned |
-| Synthesized sound effects (interface chimes, fanfares, wind-ups, and every cue until its recordings load) | Synthesized in code (`engine/audio/sound-player.ts`) | Original, project-owned |
-| `client/public/assets/sounds/kenney/*.ogg` (impacts, stone, metal, punches, slices, coins, latch) | [Impact Sounds](https://kenney.nl/assets/impact-sounds) and [RPG Audio](https://kenney.nl/assets/rpg-audio) by Kenney, unmodified, a selection | CC0 (`LICENSE-kenney.txt` alongside) |
-| `client/public/assets/sounds/spells/*.wav` (lightning, fire, ice, water) | [Basic Spell Impacts](https://lentikula.itch.io/freecc0-basic-spell-impacts-sfx) by lentikula; cut, faded, normalized, 22 kHz mono | CC0 |
-| `client/public/assets/sounds/thunder/*.wav` (thunderclap, thunder roll) | [Rain + Long Thunder](https://opengameart.org/content/rain-long-thunder) by WuxiaScrub; the thunder cut out, faded, normalized, 22 kHz mono | CC0 |
-| `client/public/favicon.svg` | Drawn by hand (SVG) | Original, project-owned |
-| `client/public/ui/*.svg` (frame, divider, stone grain) | Drawn by hand (SVG) | Original, project-owned |
+| Asset                                                                                                                                                        | Source                                                                                                                                                                                                                                                                                                                                                                                                                                      | Licence                                                         |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| All sprites, tiles, icons except the characters below                                                                                                        | Drawn in code (`engine/art/sprites.ts`, `engine/phaser/textures.ts`)                                                                                                                                                                                                                                                                                                                                                                        | Original, project-owned                                         |
+| Synthesized sound effects (interface chimes, fanfares, wind-ups, and every cue until its recordings load)                                                    | Synthesized in code (`engine/audio/sound-player.ts`)                                                                                                                                                                                                                                                                                                                                                                                        | Original, project-owned                                         |
+| `client/public/assets/sounds/kenney/*.ogg` (impacts, stone, metal, punches, slices, coins, latch)                                                            | [Impact Sounds](https://kenney.nl/assets/impact-sounds) and [RPG Audio](https://kenney.nl/assets/rpg-audio) by Kenney, unmodified, a selection                                                                                                                                                                                                                                                                                              | CC0 (`LICENSE-kenney.txt` alongside)                            |
+| `client/public/assets/sounds/spells/*.wav` (lightning, fire, ice, water)                                                                                     | [Basic Spell Impacts](https://lentikula.itch.io/freecc0-basic-spell-impacts-sfx) by lentikula; cut, faded, normalized, 22 kHz mono                                                                                                                                                                                                                                                                                                          | CC0                                                             |
+| `client/public/assets/sounds/thunder/*.wav` (thunderclap, thunder roll)                                                                                      | [Rain + Long Thunder](https://opengameart.org/content/rain-long-thunder) by WuxiaScrub; the thunder cut out, faded, normalized, 22 kHz mono                                                                                                                                                                                                                                                                                                 | CC0                                                             |
+| `client/public/favicon.svg`                                                                                                                                  | Drawn by hand (SVG)                                                                                                                                                                                                                                                                                                                                                                                                                         | Original, project-owned                                         |
+| `client/public/ui/*.svg` (frame, divider, stone grain)                                                                                                       | Drawn by hand (SVG)                                                                                                                                                                                                                                                                                                                                                                                                                         | Original, project-owned                                         |
 | `client/public/assets/olympus/*.png` (Zeus, Hades, satyr, harpy, Stymphalian bird, centaur archer, fallen oracle, marble sentinel, Cyclops, intro defenders) | Rendered by this project in Blender (`art/blender/`) from [Isometric Hero and Heroine](https://opengameart.org/content/isometric-hero-and-heroine) by Clint Bellanger, [FLARE Model - Troll](https://opengameart.org/content/flare-model-troll) by VWolfdog, [FLARE Model - Horse](https://opengameart.org/content/flare-model-horse) by VWolfdog on [3D Horse](https://opengameart.org/content/3d-horse-rigged-laking-textures) by _canyon | Derivatives of CC-BY 3.0 works — credited in Settings → Credits |
-| `client/public/assets/flare/skeleton.png` (`corrupted_hoplite`) | "Skeleton Warrior" by Clint Bellanger, [OpenGameArt](https://opengameart.org/node/3102); right-facing row re-packed | CC-BY 3.0 |
-| `client/public/assets/flare/minotaur.png` (`minotaur`) | "Minotaur" by Clint Bellanger, [OpenGameArt](https://opengameart.org/content/minotaur); right-facing row re-packed | CC-BY 3.0 |
-| `client/public/fonts/cinzel/Cinzel-wght.ttf` (display font) | Cinzel by Natanael Gama and The Cinzel Project Authors, [GitHub](https://github.com/NDISCOVER/Cinzel), unmodified | SIL OFL 1.1 (`OFL.txt` alongside) |
+| `client/public/assets/flare/skeleton.png` (`corrupted_hoplite`)                                                                                              | "Skeleton Warrior" by Clint Bellanger, [OpenGameArt](https://opengameart.org/node/3102); right-facing row re-packed                                                                                                                                                                                                                                                                                                                         | CC-BY 3.0                                                       |
+| `client/public/assets/flare/minotaur.png` (`minotaur`)                                                                                                       | "Minotaur" by Clint Bellanger, [OpenGameArt](https://opengameart.org/content/minotaur); right-facing row re-packed                                                                                                                                                                                                                                                                                                                          | CC-BY 3.0                                                       |
+| `client/public/fonts/cinzel/Cinzel-wght.ttf` (display font)                                                                                                  | Cinzel by Natanael Gama and The Cinzel Project Authors, [GitHub](https://github.com/NDISCOVER/Cinzel), unmodified                                                                                                                                                                                                                                                                                                                           | SIL OFL 1.1 (`OFL.txt` alongside)                               |
 
 A sprite in the manifest may name a `recolor`: the game multiplies a copy of its sheet by that colour once at load (keeping transparency, so status tints still show) and recolours its menu portrait too. Mount Othrys's cast is built this way from existing sheets: `titan_soldier` (bronze guardian, 0x8a5a44), `gigas` (Cyclops, 0x8a849a), `ker` (Fury, 0xff5a5a), `kampe_scorpion` (giant crab, 0xc0402a) and `kronos` (marble sentinel ×2.9, 0xd8a84a).
 
@@ -227,14 +227,14 @@ Autopilot probe (6 seeds; adding her spear to the pool changes everyone's first 
 
 `balance.endless`, per realm cleared (health and damage compound):
 
-| Factor | Value |
-|---|---|
-| Enemy health | ×3.5 (was ×3) |
-| Enemy damage | ×1.65 (was ×1.5) |
-| Spawn rate | +35% (was +25%) |
-| Enemies alive at once | +30% (was +25%) |
-| Boss health | ×2.8 (was ×2.4) |
-| Boss attack damage | ×1.65 (was ×1.5) |
+| Factor                    | Value                |
+| ------------------------- | -------------------- |
+| Enemy health              | ×3.5 (was ×3)        |
+| Enemy damage              | ×1.65 (was ×1.5)     |
+| Spawn rate                | +35% (was +25%)      |
+| Enemies alive at once     | +30% (was +25%)      |
+| Boss health               | ×2.8 (was ×2.4)      |
+| Boss attack damage        | ×1.65 (was ×1.5)     |
 | Spawn timeline head start | 120 s, at most 180 s |
 
 Raised on 2026-10-26: the owner let a quick event run play itself after 10 minutes with a full build. On top of these, the **difficulty dial** (D23, admin page) multiplies enemy health, damage and spawn rate for every player, and its realm growth compounds once more per realm cleared.
@@ -244,6 +244,7 @@ The owner found realm 2 far too easy. With the old +60% a fresh realm-2 enemy ha
 `balance.revive`: reach 70, 3 s, 50% health, 2 s invulnerable. Mount Olympus's `rewards.bossGold` is the old victory bonus, 250.
 
 Headless checks (autopilot):
+
 - **Strong build** (`might` +6, `maxHealth` +3,000, `armor` +8, `regen` +20): survives 60 minutes and reaches realm 8 on two seeds, so the gate and travel loop holds up over many realms.
 - **No permanent upgrades:** the kiting bot falls around 01:30–03:00. It is a weak player, so these numbers set a floor, not the real pacing.
 

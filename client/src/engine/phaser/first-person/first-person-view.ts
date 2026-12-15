@@ -234,6 +234,7 @@ export class FirstPersonView {
   configure(settings: FirstPersonSettings): void {
     this.quality = QUALITY[settings.quality];
     this.lights.budget = this.quality.lights;
+    this.horizon.setDetail(settings.quality !== 'low');
     this.mouse.speed = settings.lookSpeed;
     this.effects.damageNumbers = settings.damageNumbers;
     this.effects.particleScale = settings.particles;
@@ -317,7 +318,7 @@ export class FirstPersonView {
     );
     this.camera.far = this.quality.far * 1.2;
     this.camera.updateProjectionMatrix();
-    const lightning = this.horizon.update(this.camera.position, time, f.step);
+    const lightning = this.horizon.update(this.camera.position, time, f.step, yaw / (Math.PI * 2));
     // Billboards turn to the camera's right; the view's right of east is south (+z).
     this.uniforms.uRight.value.set(-dirY, 0, dirX);
     // An eclipse darkens the realm further, falling and lifting over about a second (spec: first-person-view).

@@ -205,10 +205,13 @@ ground image + grain → marble plazas → cliff shadow → decorations → shad
   - sparks (glow) and dust (`soft` billboards, blended and darkened);
   - floating numbers, which the view projects to the screen for the `Overlay`, with the health bars it gathers over figures;
   - the red edge of the local god's wounds and the fusion flash.
-  Screen shake turns the camera a little instead of moving Phaser's.
+    Screen shake turns the camera a little instead of moving Phaser's.
 - **Lights:** `PointLights` takes the same `add` calls as the top-down `LightMap` (both are a `LightSink`): the arena's lights through `WorldView.addArenaLights`, plus figures, missiles and effects. The strongest near the eye, up to the quality's budget (4, 8 or 16), go to the shaders as uniforms.
 - **Sound:** in first person the listener carries the view's `yaw`, so `placement` pans by left and right of where the god looks.
-- **Horizon:** `Horizon` draws a sky dome and three layers of skyline (mountains, or cavern walls where the realm has `moon: false`, with ruins), centred on the eye and drawn first without depth. Its colours come from the realm's atmosphere (ambient, fog, particles, background), and its shapes are seeded by the realm's id. Clouds and lightning follow the realm's ambience. Its `haze` is the colour the world's far darkness fades into, so the ground meets the skyline without a seam.
+- **Horizon:** `skyline.ts` builds the realm's skyline as plain numbers, seeded by the realm's id. That is three ranges (mountains, or cavern walls where the realm has `moon: false`), ruins, the realm's `atmosphere.skyline` landmark and fires, moonlit slopes and snow. `Horizon` draws it with the sky dome (glow, stars, Milky Way, shooting stars, moon, clouds), drifting fog, water, smoke and lightning bolts. Its colours come from the realm's atmosphere; clouds and lightning follow the realm's ambience.
+  - It is centred on the eye and drawn first, without depth. Every piece stays in the opaque pass with blending, because three draws transparent objects after the world, where they would cover enemies (D13).
+  - Its `haze` is the colour the world's far darkness fades into, so the ground meets the skyline without a seam.
+  - Only a sliver of the horizon below eye level shows past the ground's far edge, so seas and rivers are drawn to read in it.
 - **Darkness:** the shaders darken by distance toward the realm's ambient colour, then fade into the sky at the draw distance. Point lights add to the light, and a lit place shows through the far darkness. Monsters and pickups keep a minimum brightness. Enemy missiles and warnings ignore it (D13). An eclipse dims the ambient colour, eased like the light map's.
 
 ## Loading a run
@@ -216,6 +219,7 @@ ground image + grain → marble plazas → cliff shadow → decorations → shad
 `ArenaScene` loads in stages and emits `loadProgress` with a `stage`: `art` (Phaser's loader, the asset manifest), `realm` (`GroundBuilder` paints the arena's ground a few rows per frame within a 10 ms budget — base colours from the pure `GroundPainter` in `engine/maps/ground.ts`, then grass, roads and shading on a canvas) and `scene` (the `WorldView`, light map and atmosphere are built). Only then does it emit `ready` and start stepping the simulation, so a run starts at 00:00. `PlayScreen` shows `RunLoading` (realm, party, stage, tips) until `ready` and fades it out. The ground's resolution follows the graphics quality (`GROUND_SCALE`).
 
 **Between realms** (spec: endless-run): travel happens inside a simulation step. `RunState.enterRealm` swaps the realm, arena and collision, and `realmEntered` follows.
+
 - **Host:** `LocalDriver` stops stepping (not loaded) and `RoomHost.newRealm` sends a `waiting` frame at once. `ArenaScene` emits `realmEntered` to Angular and calls `scene.restart()`. `create` rebuilds the realm through the same stages, drops the old ground texture and calls `markLoaded` again. Assets, textures and animations already exist, so `preload` is quick.
 - **Guests:** a snapshot with a larger `depth` makes the guest rebuild the same realm and arena (`realmAt`, `realmSeed`). It drops its buffered frames and prediction, emits its own `realmEntered`, and reports `loaded { depth }` when its scene is ready. The host resumes when every guest has loaded that depth.
 
@@ -239,7 +243,7 @@ flowchart LR
 ```
 
 - **Lobby** (`app/core/rooms/room-service.ts`): the host opens a room through a `RoomNetwork` and keeps the member list (seat, name, god, ready, and each member's skins and crowns as `looks`, cleaned of anything unknown). Guests send `hello` (with the room version: protocol, snapshot format and a hash of the content), then `update`s. `start` gives every member the same run ID, realm, seed and party in seat order. `RoomNetwork` is `ServerNetwork` (`server-network.ts`, a lazy chunk), through the game server (see below), or a `BroadcastChannel` between tabs with `?debug&net=local` (docs capture). A public lobby publishes its listing (`RoomListing.publish`), and `quickPlay` joins the fullest open room or opens a public one (spec: matchmaking). The session receives the links as `RoomSeat` (`room` in `GameSessionOptions`).
-- **Driver:** `ArenaScene` runs on a `RunDriver` (`engine/net/driver.ts`). `LocalDriver` steps the simulation (solo, or with a `RoomHost` for a host). On a shared screen (`GameSessionOptions.local`, one `ControlScheme` per local seat) `InputReader` reads one input per scheme (keys by `KeyboardEvent.code`, gamepads by number), `LocalDriver` passes them in seat order, forwards every local player's choices and accepts their answers, and `focus()`/`spread()` frame the living local gods for the camera. `GuestDriver` (`engine/net/guest.ts`) builds a `WorldFrame` between the two snapshots around *newest − 100 ms*, and releases each frame's events when the drawn time reaches it. It moves the guest's own god at once with the same movement and collision rules, and corrects it by the host's error at the acknowledged input. The views (`WorldView`, `Effects`) read only `WorldFrame`, which `RunState` satisfies as it is.
+- **Driver:** `ArenaScene` runs on a `RunDriver` (`engine/net/driver.ts`). `LocalDriver` steps the simulation (solo, or with a `RoomHost` for a host). On a shared screen (`GameSessionOptions.local`, one `ControlScheme` per local seat) `InputReader` reads one input per scheme (keys by `KeyboardEvent.code`, gamepads by number), `LocalDriver` passes them in seat order, forwards every local player's choices and accepts their answers, and `focus()`/`spread()` frame the living local gods for the camera. `GuestDriver` (`engine/net/guest.ts`) builds a `WorldFrame` between the two snapshots around _newest − 100 ms_, and releases each frame's events when the drawn time reaches it. It moves the guest's own god at once with the same movement and collision rules, and corrects it by the host's error at the acknowledged input. The views (`WorldView`, `Effects`) read only `WorldFrame`, which `RunState` satisfies as it is.
 - **Host:** `RoomHost` (`engine/net/host.ts`) applies each guest's inputs one per step, in order (none queued: the god stands still). It routes each choice to its player and sends frames, HUDs (every 10th with the result so far) and `ended`. A closed link calls `RunSimulation.leave`.
 - **Loading:** after the scene is built, a room's run waits in the `party` stage until every guest has loaded (host) or the first frame has come (guest). In rooms, pause and lost focus do not stop the run.
 
@@ -278,7 +282,6 @@ A quick run is `pace: 2` plus `xpGain +1`.
 
 `RunConfig.variant` (`quick`, `daily` or `challenge`) is not read by the simulation. It comes back in `RunResult.variant`, so the application files the result in the right high-score table.
 
-
 `RunRules.enemies` multiplies every enemy's health, damage and speed when it is created, and the spawn rate in the director.
 
 ## Daily Trial and challenges (D19)
@@ -302,13 +305,13 @@ A quick run is `pace: 2` plus `xpGain +1`.
 
 ## State ownership and phases
 
-| State | Owner |
-|---|---|
-| Selected god, realm, seed; last run result and rewards | Angular `RunSetup` (memory) |
-| Gold, permanent upgrades, codex, statistics, settings (incl. graphics quality), intro seen | Angular `Progression` over `SaveStore` (localStorage) |
-| Run phase, timer, entities, loadout, stats, XP, run gold | `RunSimulation` |
+| State                                                                                                                                                                           | Owner                                                    |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| Selected god, realm, seed; last run result and rewards                                                                                                                          | Angular `RunSetup` (memory)                              |
+| Gold, permanent upgrades, codex, statistics, settings (incl. graphics quality), intro seen                                                                                      | Angular `Progression` over `SaveStore` (localStorage)    |
+| Run phase, timer, entities, loadout, stats, XP, run gold                                                                                                                        | `RunSimulation`                                          |
 | Director of Chaos: pressure, encounters under way, cooldowns, realm state (corruption, grudge), decisions; realm modifiers (`omen`), world markers (`sites`), blessings on gods | `ChaosDirector` and `RunState` (simulation, one per run) |
-| Sprites, particles, camera, input devices, sounds | Phaser layer |
+| Sprites, particles, camera, input devices, sounds                                                                                                                               | Phaser layer                                             |
 
 Application states are routes (`/`, `/gods`, `/realms`, `/coop`, `/play`, `/summary`, `/progression`, `/settings`); guards keep `/play` and `/summary` unreachable without a setup (or a room's started run) or a result. A room's lobby lives in `RoomService` (memory) and lasts until its run ends. Run phases: `playing ⇄ choosing`, `playing|choosing → paused → back`, `* → ended` (terminal, entered once).
 
@@ -318,12 +321,12 @@ Application states are routes (`/`, `/gods`, `/realms`, `/coop`, `/play`, `/summ
 
 ## Testing
 
-| Level | Tool | What |
-|---|---|---|
-| Simulation | Vitest (`ng test`), Node + jsdom | the Director of Chaos (determinism, eligibility, pacing and recovery, lifecycle, endings once, cleanup, the grudge chain, adaptive bounds, blessings, contracts, snapshots), RNG, stats, collision, arena generation, damage/status, every weapon and enemy behavior, spawning, offers, synergies, boss attacks, run phases, co-op, deterministic replays, headless autopilot runs through the gate and to defeat, endless realms and reviving, content validation; rooms over in-memory links (`engine/testing/memory-link.ts`): snapshots, host + guest, prediction, leaving |
-| Angular | Vitest + TestBed, stubbed `GAME_SESSION_FACTORY`, `ROOM_NETWORK` and storage | save parsing/migration, rewards, progression, screens, guards, PlayScreen ↔ session, the lobby protocol |
-| Browser | Playwright (Chromium, dev server, `?debug`; `E2E_NO_GPU=1` for software rendering) | the Daily Trial (from the menu to its summary, Share saving the picture and copying the link, the Hall showing the best, the challenge link starting the same run), a quick run (the boss at 3:30, the Quick table), the installed game offline (a production build served by `scripts/serve-dist.mjs`, whose connections are dropped once the service worker has every file: a deep link, the Co-op screen offline, a solo run), the intro (first launch, skip, no replay, replay from the menu), a run on a phone (Pixel 7 sideways: moving, dashing and pausing by touch, the HUD clear of the thumbs, a choice by tap), the full vertical-slice path, defeat, pause/abandon, buying upgrades and persistence, a room played by two tabs (`net=local`; the guest joins from the host's invite link) |
-| Assets | `npm run assets:check` | every external file has an allowed licence entry, every entry has a file |
+| Level      | Tool                                                                               | What                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| ---------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Simulation | Vitest (`ng test`), Node + jsdom                                                   | the Director of Chaos (determinism, eligibility, pacing and recovery, lifecycle, endings once, cleanup, the grudge chain, adaptive bounds, blessings, contracts, snapshots), RNG, stats, collision, arena generation, damage/status, every weapon and enemy behavior, spawning, offers, synergies, boss attacks, run phases, co-op, deterministic replays, headless autopilot runs through the gate and to defeat, endless realms and reviving, content validation; rooms over in-memory links (`engine/testing/memory-link.ts`): snapshots, host + guest, prediction, leaving                                                                                                                                                                                                                         |
+| Angular    | Vitest + TestBed, stubbed `GAME_SESSION_FACTORY`, `ROOM_NETWORK` and storage       | save parsing/migration, rewards, progression, screens, guards, PlayScreen ↔ session, the lobby protocol                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| Browser    | Playwright (Chromium, dev server, `?debug`; `E2E_NO_GPU=1` for software rendering) | the Daily Trial (from the menu to its summary, Share saving the picture and copying the link, the Hall showing the best, the challenge link starting the same run), a quick run (the boss at 3:30, the Quick table), the installed game offline (a production build served by `scripts/serve-dist.mjs`, whose connections are dropped once the service worker has every file: a deep link, the Co-op screen offline, a solo run), the intro (first launch, skip, no replay, replay from the menu), a run on a phone (Pixel 7 sideways: moving, dashing and pausing by touch, the HUD clear of the thumbs, a choice by tap), the full vertical-slice path, defeat, pause/abandon, buying upgrades and persistence, a room played by two tabs (`net=local`; the guest joins from the host's invite link) |
+| Assets     | `npm run assets:check`                                                             | every external file has an allowed licence entry, every entry has a file                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 
 ## Performance
 
@@ -368,13 +371,13 @@ flowchart TB
 - **Limits:** frame size, frames per 5 s, sockets per address, guests per room, and runs per address per hour. Addresses are held in memory only.
 - **Routes:**
 
-| Route | What |
-|---|---|
-| `GET /health` | 200 when the database answers |
-| `GET /api/rooms?version=` | open public rooms of a game version, fullest first |
-| `POST /api/scores` | a finished run: checked, scored by the server, each run once |
+| Route                                            | What                                                                    |
+| ------------------------------------------------ | ----------------------------------------------------------------------- |
+| `GET /health`                                    | 200 when the database answers                                           |
+| `GET /api/rooms?version=`                        | open public rooms of a game version, fullest first                      |
+| `POST /api/scores`                               | a finished run: checked, scored by the server, each run once            |
 | `GET /api/leaderboards/:board?date=&god=&limit=` | the best of a board (`solo`, `allies`, `coop`, `quick`, `daily` + date) |
-| `POST /api/admin/scores/:id/hide` | hides an entry (`Authorization: Bearer ADMIN_TOKEN`) |
+| `POST /api/admin/scores/:id/hide`                | hides an entry (`Authorization: Bearer ADMIN_TOKEN`)                    |
 
 **A room through the server:**
 
@@ -397,6 +400,7 @@ sequenceDiagram
 **Data:** PostgreSQL holds one table, `scores`: run ID (unique), board and date, names, god, realm, party, figures, score, version, time and a hidden flag. Migrations run at startup (`infrastructure/migrations.ts`). Rooms and listings live only in memory.
 
 **The game's side:**
+
 - `GameServer` (`app/core/game-server.ts`) knows the address from the build (`OLYMPUS_SERVER`). Without one, co-op and the World tables are not offered.
 - `WorldScores` sends finished runs (co-op by the host, with the party's names) and queues those it could not send.
 

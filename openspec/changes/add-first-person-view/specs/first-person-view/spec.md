@@ -136,7 +136,23 @@ Everything the player must react to SHALL stay readable in first person at every
 
 ### Requirement: The horizon in first person
 
-In first person, the realm SHALL stand under its own sky. Near the horizon the sky SHALL glow in the realm's own colours, darkening toward the zenith. Distant mountains, with the ruins of temples and colonnades, SHALL stand round the arena. Realms open to the sky SHALL show stars and a moon, plus clouds and lightning where the realm has them. Realms under the earth SHALL show no sky: tall cavern walls stand round them instead. The same realm SHALL always show the same skyline. The far ground SHALL fade into the foot of the skyline without a visible seam.
+In first person, the realm SHALL stand under its own sky. Near the horizon the sky SHALL glow in the realm's own colours, darkening toward the zenith.
+
+Distant ranges of rocky mountains SHALL stand round the arena, with the ruins of temples and colonnades on them. Their slopes SHALL catch the moonlight, and snow SHALL lie on the highest peaks where the realm has snow. Fog SHALL drift between the ranges.
+
+Realms open to the sky SHALL show stars, the Milky Way, now and then a shooting star, and a moon. They SHALL also show clouds where the realm has them, and lightning bolts striking the far ranges where the realm has lightning. Realms under the earth SHALL show no sky: tall cavern walls stand round them instead.
+
+A realm MAY name one great sight on its horizon, and the view SHALL draw it:
+- a summit with a lit temple on top;
+- a volcano with a glowing crater, lava and smoke;
+- a bay of open sea under the moon;
+- a glowing river;
+- a vast tree, with glowing fruit if the realm gives it a glow;
+- a stepped palace with lit windows.
+
+A realm MAY also name a number of fires burning on the far hills, in the realm's own glow.
+
+The same realm SHALL always show the same skyline. The far ground SHALL fade into the foot of the skyline without a visible seam. Nothing on the horizon SHALL ever be drawn in front of the world.
 
 #### Scenario: FP-29 A night sky over an open realm
 
@@ -147,6 +163,16 @@ In first person, the realm SHALL stand under its own sky. Near the horizon the s
 
 - **WHEN** the player looks around in first person in the Underworld
 - **THEN** cavern walls stand round the arena, with no stars or moon
+
+#### Scenario: FP-32 The realm's great sight
+
+- **WHEN** the player looks around in first person on Mount Olympus, the Aegean Shore or the Underworld
+- **THEN** respectively a summit with a lit temple, a bay of sea with the moon's glittering path, or a glowing river stands on the horizon
+
+#### Scenario: FP-33 Fires on the far hills
+
+- **WHEN** the realm names fires on its skyline
+- **THEN** that many fires flicker on the far hills, clear of its great sight
 
 #### Scenario: FP-31 The same skyline
 

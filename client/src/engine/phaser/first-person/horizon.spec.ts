@@ -11,59 +11,84 @@ const olympus: HorizonOptions = {
   sky: true,
   clouds: 0.35,
   lightning: { every: [14, 26], color: 0xdde6ff },
+  skyline: { landmark: { kind: 'summit', glow: 0xffd890 }, fires: 4, snow: true },
 };
 
 type Mesh = THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
 const meshes = (h: Horizon) => h.group.children as Mesh[];
-const heights = (m: Mesh) => Array.from(m.geometry.getAttribute('position').array as Float32Array);
-const uniform = (h: Horizon, name: string) => meshes(h)[0].material.uniforms[name].value as unknown;
+const sky = (h: Horizon) => meshes(h)[0].material.uniforms;
+/** The pieces that have a uniform of this name, to tell them apart. */
+const has = (h: Horizon, name: string) => meshes(h).filter((m) => name in m.material.uniforms);
 
 describe('Horizon', () => {
-  it('stands the same skyline for the same realm, another for another (FP-31)', () => {
-    const a = new Horizon(olympus);
-    const b = new Horizon(olympus);
-    const c = new Horizon({ ...olympus, seed: 'aegean_shore' });
-    expect(heights(meshes(a)[1])).toEqual(heights(meshes(b)[1]));
-    expect(heights(meshes(a)[1])).not.toEqual(heights(meshes(c)[1]));
-  });
-
-  it('shows stars and a moon over open realms, cavern walls under the earth (FP-29, FP-30)', () => {
+  it('shows stars and a moon over open realms, none under the earth (FP-29, FP-30)', () => {
     const open = new Horizon(olympus);
     const under = new Horizon({ ...olympus, seed: 'the_underworld', sky: false });
-    expect(uniform(open, 'uStars')).toBe(1);
-    expect(uniform(under, 'uStars')).toBe(0);
-    // Sky dome and three layers each.
-    expect(meshes(open)).toHaveLength(4);
-    // Cavern walls rise higher than mountains.
-    const top = (h: Horizon) =>
-      Math.max(
-        ...meshes(h)
-          .slice(1)
-          .flatMap((m) => heights(m).filter((_, i) => i % 3 === 1)),
-      );
-    expect(top(under)).toBeGreaterThan(top(open));
+    expect(sky(open)['uStars'].value).toBe(1);
+    expect(sky(under)['uStars'].value).toBe(0);
+    expect(sky(under)['uClouds'].value).toBe(0);
+  });
+
+  it('draws three ranges, their lights and fog, all before the world and in the opaque pass (D13)', () => {
+    const h = new Horizon(olympus);
+    expect(has(h, 'uBase')).toHaveLength(3);
+    expect(has(h, 'uSeed')).toHaveLength(2);
+    for (const m of meshes(h)) {
+      expect(m.renderOrder).toBeLessThan(0);
+      expect(m.material.transparent).toBe(false);
+      expect(m.material.depthTest).toBe(false);
+      // Seen from the middle of the circle, whichever way its triangles wind.
+      expect(m.material.side).not.toBe(THREE.FrontSide);
+    }
+  });
+
+  it('draws the realm’s sea or river (FP-32)', () => {
+    const sea = new Horizon({ ...olympus, skyline: { landmark: { kind: 'sea' } } });
+    expect(has(sea, 'uWater')).toHaveLength(1);
+    const river = new Horizon({ ...olympus, sky: false, skyline: { landmark: { kind: 'river' } } });
+    expect(has(river, 'uColor').some((m) => !('uBase' in m.material.uniforms))).toBe(true);
   });
 
   it('fades the far land into a haze darker than the glowing horizon above it', () => {
     const h = new Horizon(olympus);
-    const glow = uniform(h, 'uHorizon') as THREE.Vector3;
+    const glow = sky(h)['uHorizon'].value as THREE.Vector3;
     const haze = h.haze;
     expect(haze.r + haze.g + haze.b).toBeLessThan(glow.x + glow.y + glow.z);
   });
 
-  it('flashes with lightning only as game time passes', () => {
+  it('flashes with lightning, striking where the view looks, only as game time passes', () => {
     const h = new Horizon(olympus);
     const eye = new THREE.Vector3(10, 52, 20);
     // Paused: no time passes, no lightning, however long.
-    for (let i = 0; i < 100; i++) expect(h.update(eye, i * 1000, 0)).toBe(0);
+    for (let i = 0; i < 100; i++) expect(h.update(eye, i * 1000, 0, 0.25)).toBe(0);
     expect(h.group.position.x).toBe(10);
+    const bolt = meshes(h).find((m) => m.geometry.getAttribute('aAcross') !== undefined)!;
     let flashed = false;
-    for (let i = 0; i < 60 * 30; i++) flashed ||= h.update(eye, i * 16, 1 / 60) > 0;
+    for (let i = 0; i < 60 * 30 && !flashed; i++) flashed = h.update(eye, i * 16, 1 / 60, 0.25) > 0;
     expect(flashed).toBe(true);
+    expect(bolt.visible).toBe(true);
+    // The bolt stands within about 40° of where the view looks (a quarter turn: +z).
+    const p = bolt.geometry.getAttribute('position');
+    const turn = Math.atan2(p.getZ(0), p.getX(0)) / (Math.PI * 2);
+    expect(Math.abs(turn - 0.25)).toBeLessThan(0.12);
     // Without lightning in the realm, never.
     const calm = new Horizon({ ...olympus, lightning: undefined });
     let any = false;
     for (let i = 0; i < 60 * 30; i++) any ||= calm.update(eye, i * 16, 1 / 60) > 0;
     expect(any).toBe(false);
+  });
+
+  it('sends shooting stars over open realms only', () => {
+    const eye = new THREE.Vector3();
+    const open = new Horizon(olympus);
+    const under = new Horizon({ ...olympus, sky: false });
+    let seen = false;
+    for (let i = 0; i < 60 * 20; i++) {
+      open.update(eye, i * 16, 1 / 60);
+      under.update(eye, i * 16, 1 / 60);
+      seen ||= sky(open)['uMeteor'].value >= 0;
+      expect(sky(under)['uMeteor'].value).toBe(-1);
+    }
+    expect(seen).toBe(true);
   });
 });

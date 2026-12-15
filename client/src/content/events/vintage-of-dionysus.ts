@@ -188,6 +188,8 @@ const VINEYARDS_OF_NAXOS: RealmDefinition = {
     ambient: 0x9a8098,
     fog: 0xb090a8,
     particles: 0xffd0f0,
+    // What stands on the far horizon in first person (spec: first-person-view / the horizon).
+    skyline: { landmark: { kind: 'sea' }, fires: 4 },
     ambience: {
       weather: { kind: 'leaves', sprite: 'leaf_vine', rate: 4, color: 0x8a9a3a, wind: 12 },
       clouds: 0.12,

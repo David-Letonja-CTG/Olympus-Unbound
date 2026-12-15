@@ -164,6 +164,8 @@ const GROVE_OF_DEMETER: RealmDefinition = {
     ambient: 0xa08a6a,
     fog: 0xb89a70,
     particles: 0xffd890,
+    // What stands on the far horizon in first person (spec: first-person-view / the horizon).
+    skyline: { landmark: { kind: 'tree' }, fires: 4 },
     ambience: {
       weather: { kind: 'leaves', sprite: 'leaf_autumn', rate: 7, color: 0xc8702a, wind: 22 },
       clouds: 0.2,

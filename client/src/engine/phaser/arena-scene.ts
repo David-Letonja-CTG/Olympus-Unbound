@@ -277,6 +277,7 @@ export class ArenaScene extends Phaser.Scene {
         sky: realm.atmosphere.moon ?? true,
         clouds: realm.atmosphere.ambience?.clouds ?? 0,
         lightning: realm.atmosphere.ambience?.lightning,
+        skyline: realm.atmosphere.skyline,
       },
       look: this.host.look,
       tokenSprite: event?.currency.sprite,
