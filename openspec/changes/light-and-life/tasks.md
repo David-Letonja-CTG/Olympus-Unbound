@@ -24,17 +24,20 @@
 - [x] 2.7 First person: normal sampling in the billboard shader with the same lights, moon and floor (FP-35)
   - *Found in play:* only figures are shaded (a `shaded` quad option): shading pickups dimmed the gems (D13).
 - [x] 2.8 Check D13 on `the_underworld` at Low and High in both views; record the light values in `docs/art-direction.md`
-- [ ] 2.9 Measure a full horde in both views at Medium and High, and the download size per run; `npm run check`, `npm run e2e`; PR
+- [x] 2.9 Measure a full horde in both views at Medium and High, and the download size per run; `npm run check`, `npm run e2e`; PR
   - *Measured* (desktop, CPU ×4, full horde on `mount_olympus`): top-down Medium 33.4 ms median, High 33–50 ms (all lighting off also gave 49.9 ms: this machine sits on the 33/50 ms frame boundary, and the lighting adds nothing measurable); first person 16.7 ms at Medium and High. A run fetches about 1 MB of normal sheets at Medium and High (22 sheets, 1.05 MB on `mount_olympus`), none at Low.
 
 ## 3. Glow and colour in first person (PR 3)
 
-- [ ] 3.1 Post-processing chain in the first-person chunk: render, half-resolution bloom at Medium and High, one grading-and-vignette pass at every quality (FP-37, FP-38)
-- [ ] 3.2 Warnings and enemy missiles drawn after the glow, unbloomed; a test that a warning keeps its colour (FP-39)
-- [ ] 3.3 Measure the first-person chunk size and frame times at Low, Medium and High; top-down downloads nothing new (FP-28)
+- [x] 3.1 Post-processing chain in the first-person chunk: render, half-resolution bloom at Medium and High, one grading-and-vignette pass at every quality (FP-37, FP-38)
+  - *Found in play:* own passes rather than three.js's composer (design §6); the glow starts at 0.8, not 0.7, so a monster flashing at the eye does not bloom into a blot.
+- [x] 3.2 Warnings and enemy missiles drawn after the glow, unbloomed; a test that a warning keeps its colour (FP-39)
+- [x] 3.3 Measure the first-person chunk size and frame times at Low, Medium and High; top-down downloads nothing new (FP-28)
+  - *Measured* (desktop, CPU ×4, full horde, first person, before → after): Low 46 → 49 fps, Medium 47.5 → 45.4 fps, High 45.4 → 43–46 fps (one run 38.7); median 16.7 ms throughout. The first-person chunk grew 613.10 → 617.86 kB (133.84 → 135.21 kB transferred); the initial and top-down chunks are unchanged.
 
 ## 4. Validation
 
-- [ ] 4.1 `npm run check`, `npm run e2e` (and `E2E_NO_GPU=1` for first person), `openspec validate light-and-life --strict`
-- [ ] 4.2 Play each realm in both views at Low and High; compare against every LL and FP scenario
-- [ ] 4.3 Docs: `docs/art-direction.md` (light, marks, clutter, shadows, first-person glow), `docs/architecture.md` (the new layers and their cost), `art/blender/README.md` (the normal pass), and new docs pictures
+- [x] 4.1 `npm run check`, `npm run e2e` (and `E2E_NO_GPU=1` for first person), `openspec validate light-and-life --strict`
+- [x] 4.2 Play each realm in both views at Low and High; compare against every LL and FP scenario
+  - *Played* (2026-12-16): every realm in first person and in top-down at Low and High; the Cyclops's warnings beside glowing strikes, Zeus's bolts at High.
+- [x] 4.3 Docs: `docs/art-direction.md` (light, marks, clutter, shadows, first-person glow), `docs/architecture.md` (the new layers and their cost), `art/blender/README.md` (the normal pass), and new docs pictures

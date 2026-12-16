@@ -25,6 +25,7 @@ import { QUALITY, cameraFar } from './quality';
 import { LookState } from './view-math';
 import { GroundMarks } from './ground-marks';
 import { BattleMarks } from '../battle-marks';
+import { LATE_LAYER, PostChain } from './post';
 
 /** The god's eyes above the ground (world px): about two thirds of a god's figure. */
 const EYE = 52;
@@ -149,6 +150,9 @@ export class FirstPersonView {
   private readonly billboards: Billboards;
   private readonly ground: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
   private readonly decals = new Decals(DECAL_LIFT);
+  /** Attack warnings: drawn after the glow is taken, so they never bloom (D13, FP-39). */
+  private readonly warnings = new Decals(DECAL_LIFT);
+  private readonly post = new PostChain();
   private readonly marks = new Decals(MARK_LIFT);
   private readonly fx = new Decals(FX_LIFT, true);
   private readonly battleMarks: GroundMarks;
@@ -161,6 +165,7 @@ export class FirstPersonView {
   private readonly labels: ScreenLabel[] = [];
   private barCount = 0;
   private readonly projected = new THREE.Vector3();
+  private readonly drawing = new THREE.Vector2();
   private enemyHealthBars = true;
   /** Shake: when it ends (scene ms), how long it lasts and how hard. */
   private shakeUntil = 0;
@@ -205,8 +210,9 @@ export class FirstPersonView {
     // The world's far darkness fades into the haze at the foot of the sky.
     const sky = this.horizon.haze;
     this.uniforms.uSky.value.copy(sky);
-    // Under the sky dome nothing shows of the background; it is the haze, in the output colour space, all the same.
-    this.scene3.background = new THREE.Color().setRGB(sky.r, sky.g, sky.b, THREE.SRGBColorSpace);
+    // Under the sky dome nothing shows of the background; it is the haze all the same. The world is drawn off-screen
+    // (post.ts), where three.js clears with the working colour space's values: the haze's raw values, as the shaders.
+    this.scene3.background = new THREE.Color(sky.r, sky.g, sky.b);
     // Higher anisotropy turned the mipmapped ground black on some GPUs; 4 is sharp enough at eye level.
     const anisotropy = Math.min(4, this.renderer.capabilities.getMaxAnisotropy());
     this.billboards = new Billboards(this.scene3, this.uniforms, anisotropy, o.normalsOf);
@@ -216,6 +222,8 @@ export class FirstPersonView {
     this.battleMarks = new GroundMarks(this.uniforms, BATTLE_MARK_LIFT);
     this.scene3.add(this.battleMarks.mesh);
     this.scene3.add(this.decals.mesh);
+    this.warnings.mesh.layers.set(LATE_LAYER);
+    this.scene3.add(this.warnings.mesh);
     this.scene3.add(this.marks.mesh);
     this.scene3.add(this.fx.mesh);
     this.mouse = new MouseLook(canvas, o.look, o.onRelease);
@@ -337,6 +345,7 @@ export class FirstPersonView {
     const view: View = { x: eyeX, y: eyeY, dirX, dirY, far: this.quality.far };
     this.billboards.begin();
     this.decals.begin();
+    this.warnings.begin();
     this.marks.begin();
     this.fx.begin();
     this.lights.begin();
@@ -350,10 +359,11 @@ export class FirstPersonView {
     this.drawEffects(eyeX, eyeY);
     this.billboards.end();
     this.decals.end();
+    this.warnings.end();
     this.marks.end();
     this.fx.end();
     this.lights.end(this.uniforms, view, dirX, dirY, this.quality.far);
-    this.renderer.render(this.scene3, this.camera);
+    this.post.render(this.renderer, this.scene3, this.camera, this.quality.glow);
 
     const halfFov = Math.atan(Math.tan((FOV * Math.PI) / 360) * this.camera.aspect);
     const boss = world.boss && !world.boss.dead ? world.boss : undefined;
@@ -394,6 +404,8 @@ export class FirstPersonView {
     this.ratio = ratio;
     this.renderer.setPixelRatio(ratio);
     this.renderer.setSize(width, height, false);
+    const size = this.renderer.getDrawingBufferSize(this.drawing);
+    this.post.setSize(size.x, size.y, width, height);
     this.camera.aspect = width / Math.max(1, height);
     this.overlay.resize(width, height, Math.min(window.devicePixelRatio || 1, 2));
   }
@@ -548,12 +560,14 @@ export class FirstPersonView {
       const y = lerp(h.py, h.y, alpha);
       if (!inView(view, x, y, 40)) continue;
       const r = this.o.resolver.resolve(h.sprite);
-      this.glow(x, y, 46, 0xff5a2a, 0.8, MISSILE_LIFT);
+      // Drawn after the glow is taken: an enemy missile never blooms into a blot (D13, FP-39).
+      this.glow(x, y, 46, 0xff5a2a, 0.8, MISSILE_LIFT, 1, true);
       this.lights.add(x, y, 55, 0xff5a2a, 0.45, 0);
       this.billboards.push(
         this.still(r),
         { x, y, lift: MISSILE_LIFT, scale: r.scale * 1.2, originX: 0.5, originY: 0.5 },
         'glow',
+        true,
       );
     }
 
@@ -792,7 +806,7 @@ export class FirstPersonView {
 
   /** Attack warnings and charging paths on the ground, never darkened (effects.ts `drawTelegraphs`, D13). */
   private drawWarnings(world: WorldFrame, time: number): void {
-    const d = this.decals;
+    const d = this.warnings;
     for (const h of world.hazards) {
       const progress = h.warn > 0 ? 1 - Math.max(0, h.timer) / h.warn : 1;
       const flash = h.timer <= FLASH_SECONDS && Math.floor(time / 50) % 2 === 0;
@@ -860,6 +874,7 @@ export class FirstPersonView {
     alpha: number,
     lift: number,
     tall = 1,
+    late = false,
   ): void {
     const frame = this.quad(this.o.scene.textures.getFrame('soft'));
     const scale = size / frame.width;
@@ -867,6 +882,7 @@ export class FirstPersonView {
       frame,
       { x, y, lift, scale, scaleY: scale * tall, originX: 0.5, originY: 0.5, tint: color, alpha },
       'glow',
+      late,
     );
   }
 
@@ -1083,6 +1099,8 @@ export class FirstPersonView {
     this.mouse.destroy();
     this.billboards.dispose();
     this.decals.dispose();
+    this.warnings.dispose();
+    this.post.dispose();
     this.marks.dispose();
     this.battleMarks.dispose();
     this.fx.dispose();
