@@ -32,6 +32,8 @@ export interface ViewUniforms {
   /** The moon's colour times its strength, and 1 when figures are shaded (Medium, High). */
   readonly uMoon: { value: THREE.Color };
   readonly uShade: { value: number };
+  /** 1 when the picture is multisampled: solid figures smooth their outline into coverage (FP-40, FP-46). */
+  readonly uEdge: { value: number };
 }
 
 export function viewUniforms(): ViewUniforms {
@@ -45,6 +47,7 @@ export function viewUniforms(): ViewUniforms {
     uLightCount: { value: 0 },
     uMoon: { value: new THREE.Color(0, 0, 0) },
     uShade: { value: 0 },
+    uEdge: { value: 0 },
   };
 }
 
@@ -137,6 +140,8 @@ uniform sampler2D uNormals;
 uniform float uMode;
 uniform float uHasNormals;
 uniform float uShade;
+uniform float uEdge;
+uniform float uBakedShadow;
 uniform vec3 uRight;
 uniform vec3 uMoon;
 varying vec2 vUv;
@@ -177,13 +182,20 @@ void main() {
     gl_FragColor = vec4(c.rgb * c.a, 1.0);
     return;
   }
-  if (c.a < 0.5) discard;
-  // The sheets carry soft shadows cast on the ground (D15); standing up they would be black shapes: drop them.
-  if (tex.a < 0.97 && max(tex.r, max(tex.g, tex.b)) < 0.1) discard;
+  // The outline: with multisampling (Medium, High) the alpha's 0.5 crossing becomes coverage over about a screen
+  // pixel, so magnified sheets keep a smooth edge instead of stair steps; Low keeps the hard test.
+  float cover = 1.0;
+  if (uEdge > 0.5) {
+    cover = clamp((c.a - 0.5) / max(fwidth(c.a), 1e-4) + 0.5, 0.0, 1.0);
+    if (cover <= 0.0) discard;
+  } else if (c.a < 0.5) discard;
+  // The top-down sheets carry soft shadows cast on the ground (D15); standing up they would be black shapes: drop
+  // them. Eye-level sheets have none (uBakedShadow 0), so their dark, translucent parts stay.
+  if (uBakedShadow > 0.5 && tex.a < 0.97 && max(tex.r, max(tex.g, tex.b)) < 0.1) discard;
   // A hit flashes the figure white (vExtra.x), as the top-down view's fill tint.
   c.rgb = mix(c.rgb, vec3(1.0), vExtra.x);
   if (uShade * uHasNormals > 0.5 && vFlip != 0.0) c.rgb *= shade(vUv);
-  gl_FragColor = vec4(darken(c.rgb, vGround, vExtra.y), 1.0);
+  gl_FragColor = vec4(darken(c.rgb, vGround, vExtra.y), cover);
 }
 `;
 
@@ -247,7 +259,7 @@ class Batch {
   normals: 'wanted' | 'found' | 'none';
   checked = -1;
 
-  constructor(texture: THREE.Texture, uniforms: ViewUniforms, blend: Blend) {
+  constructor(texture: THREE.Texture, uniforms: ViewUniforms, blend: Blend, bakedShadow = true) {
     const glow = blend === 'glow';
     const solid = blend === 'solid';
     const geometry = new THREE.InstancedBufferGeometry();
@@ -262,6 +274,7 @@ class Batch {
         uMode: { value: MODE[blend] },
         uNormals: { value: texture },
         uHasNormals: { value: 0 },
+        uBakedShadow: { value: bakedShadow ? 1 : 0 },
       },
       vertexShader: VERTEX,
       fragmentShader: FRAGMENT,
@@ -269,6 +282,8 @@ class Batch {
       transparent: !solid,
       depthWrite: solid,
       blending: glow ? THREE.AdditiveBlending : THREE.NormalBlending,
+      // Only takes effect in a multisampled picture; without one the shader's hard test decides.
+      alphaToCoverage: solid,
     });
     this.mesh = new THREE.Mesh(geometry, material);
     this.mesh.frustumCulled = false;
@@ -385,7 +400,9 @@ export class Billboards {
     const key: BatchKey = late ? `${blend}-late` : blend;
     let batch = entry[key];
     if (!batch) {
-      batch = new Batch(this.texture(frame.source), this.uniforms, blend);
+      // Eye-level sheets carry no baked ground shadow (spec: asset-pipeline / eye-level sheets).
+      const baked = !frame.key.includes('__fp');
+      batch = new Batch(this.texture(frame.source), this.uniforms, blend, baked);
       if (late) batch.mesh.layers.set(LATE_LAYER);
       this.scene.add(batch.mesh);
       entry[key] = batch;
@@ -416,6 +433,20 @@ export class Billboards {
       this.textures.set(source, texture);
     }
     return texture;
+  }
+
+  /** Frees a source's batches and texture (an eye-level sheet let go, see eye-level-sheets.ts). */
+  forget(source: TexImageSource): void {
+    const entry = this.batches.get(source);
+    if (entry)
+      for (const b of Object.values(entry)) {
+        if (!b) continue;
+        this.scene.remove(b.mesh);
+        b.dispose();
+      }
+    this.batches.delete(source);
+    this.textures.get(source)?.dispose();
+    this.textures.delete(source);
   }
 
   dispose(): void {

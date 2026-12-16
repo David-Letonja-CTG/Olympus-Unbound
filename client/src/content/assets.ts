@@ -5,6 +5,7 @@ import type {
   SpriteAnimation,
   SpriteAsset,
 } from '../engine';
+import { EYE_LEVEL } from './eye-level';
 
 /**
  * External art and fonts (D12). Files live under `client/public/assets/<pack>/` and `client/public/fonts/`; every
@@ -58,7 +59,10 @@ const METHODICAL_CRAB = {
   source: 'https://opengameart.org/content/crab-low-poly-animated-3d-model',
 } as const;
 
-/** A sheet rendered by this project from a CC-BY model; `what` names the character and the parts used. */
+/**
+ * A sheet rendered by this project from a CC-BY model; `what` names the character and the parts used. A sheet
+ * rendered again from eye level (content/eye-level.ts) names that sheet for first person.
+ */
 function rendered(
   id: string,
   frame: number,
@@ -72,6 +76,15 @@ function rendered(
     normals: `assets/olympus/${id}_n.png`,
     frameWidth: frame,
     frameHeight: frame,
+    ...(EYE_LEVEL[id] && {
+      firstPerson: {
+        url: `assets/olympus/${id}_fp.png`,
+        normals: `assets/olympus/${id}_fp_n.png`,
+        frameWidth: frame * 2,
+        frameHeight: frame * 2,
+        view: EYE_LEVEL[id],
+      },
+    }),
     licence: { ...licence, notes: `${what}. ${RENDERED}` },
   };
 }

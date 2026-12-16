@@ -1,5 +1,12 @@
 import { CONTENT } from '../testing/content';
-import { AssetManifest, codeDrawnKey, manifestPaths, walkRate } from './assets';
+import {
+  AssetManifest,
+  EyeLevelView,
+  codeDrawnKey,
+  eyeLevelPlacement,
+  manifestPaths,
+  walkRate,
+} from './assets';
 import { validateManifest } from './content-index';
 
 const licence = {
@@ -93,5 +100,45 @@ describe('code-drawn fallbacks', () => {
 
   it('keep the sprite key when no sheet has that name', () => {
     expect(codeDrawnKey(CONTENT.assets, 'crown_laurel')).toBe('crown_laurel');
+  });
+});
+
+describe('eye-level placement (spec: first-person-view / figures in first person)', () => {
+  // The satyr's render: the hero file's camera, then 10 degrees, zoom 0.85.
+  const view: EyeLevelView = {
+    frame: 128,
+    feet: [0.5, 0.77],
+    feetIso: [0.5, 0.7484],
+    ortho: 3.608,
+    orthoIso: 4.245,
+    elevation: 10,
+    elevationIso: 30,
+  };
+  const rad = Math.PI / 180;
+  const top = { scale: 1.06, originX: 0.5, originY: 0.71 };
+  const eye = eyeLevelPlacement(view, top.scale, top.originX, top.originY);
+
+  it('FP-45: a figure keeps its height on screen', () => {
+    // A figure 2 model units tall: on each sheet, its pixels times the world size of a pixel.
+    const height = (cos: number, frame: number, ortho: number, scale: number) =>
+      ((2 * cos) / ortho) * frame * scale;
+    const before = height(Math.cos(30 * rad), 128, view.orthoIso, top.scale);
+    const after = height(Math.cos(10 * rad), 256, view.ortho, eye.scale);
+    expect(Math.abs(after / before - 1)).toBeLessThan(0.1);
+    expect(after).toBeCloseTo(before, 6);
+  });
+
+  it('FP-45: its feet stay on the same spot of ground', () => {
+    // World offset of the feet from the entity position, on each sheet.
+    const offset = (feet: number, origin: number, frame: number, scale: number) =>
+      (feet - origin) * frame * scale;
+    expect(offset(view.feet[1], eye.originY, 256, eye.scale)).toBeCloseTo(
+      offset(view.feetIso[1], top.originY, 128, top.scale),
+      6,
+    );
+    expect(offset(view.feet[0], eye.originX, 256, eye.scale)).toBeCloseTo(
+      offset(view.feetIso[0], top.originX, 128, top.scale),
+      6,
+    );
   });
 });

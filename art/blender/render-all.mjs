@@ -3,11 +3,12 @@
 //
 //   BLENDER=<blender.exe> FLARE_SOURCES=<folder> node art/blender/render-all.mjs [name ...]
 //   NORMALS_ONLY=1 ... node art/blender/render-all.mjs   # only the normal sheets (<name>_n.png), colour untouched
+//   FP=1 ... node art/blender/render-all.mjs [name ...]    # the eye-level sheets of FP_CAST (<name>_fp.png, _fp_n.png)
 //
 // Each character's normals are packed into <name>_n.png at half the frame size: lighting is smooth, and half the
 // size is a quarter of the memory (spec: asset-pipeline / normal sheets).
 import { execFileSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -104,9 +105,17 @@ const CHARACTERS = {
   ),
 };
 
+/**
+ * The sheets first person draws monsters, bosses and companions from, rendered again at eye level with FP=1 (spec:
+ * asset-pipeline / eye-level sheets): frames twice the top-down size, normals at half that, placement in
+ * anchors/<name>_fp.json for eye-level.mjs.
+ */
+const FP_CAST = ["satyr"];
+
 mkdirSync(out, { recursive: true });
 const wanted = process.argv.slice(2);
 const normalsOnly = process.env.NORMALS_ONLY === "1";
+const eyeLevel = process.env.FP === "1";
 const pngs = (dir) =>
   readdirSync(dir)
     .filter((f) => f.endsWith(".png"))
@@ -119,7 +128,8 @@ const pack = (args) =>
   });
 for (const [name, [blend, script, frame, extra]] of Object.entries(CHARACTERS)) {
   if (wanted.length && !wanted.includes(name)) continue;
-  const frames = join(tmpdir(), "olympus-render", name);
+  if (eyeLevel && !FP_CAST.includes(name)) continue;
+  const frames = join(tmpdir(), "olympus-render", eyeLevel ? `${name}_fp` : name);
   rmSync(frames, { recursive: true, force: true });
   console.log(`rendering ${name}`);
   execFileSync(
@@ -135,9 +145,22 @@ for (const [name, [blend, script, frame, extra]] of Object.entries(CHARACTERS)) 
     ],
     {
       stdio: ["ignore", "ignore", "inherit"],
-      env: { ...process.env, FLARE_SOURCES: sources, ...extra },
+      env: { ...process.env, FLARE_SOURCES: sources, ...extra, ...(eyeLevel ? { VIEW: "eye" } : {}) },
     },
   );
+  if (eyeLevel) {
+    // Twice the top-down frame (the render is halved once), normals at half that; the colour frames must not be
+    // clipped (FF-2).
+    pack(["--frame", String(frame), "--frames", "--background", "rgb(128,128,255)", "--out",
+      join(out, `${name}_fp_n.png`), ...pngs(join(frames, "normals"))]);
+    pack(["--frame", String(frame * 2), "--frames", "--measure", "--edges", "--out", join(out, `${name}_fp.png`),
+      ...pngs(frames)]);
+    const view = JSON.parse(readFileSync(join(frames, "view.json"), "utf8"));
+    const heads = JSON.parse(readFileSync(join(frames, "anchors.json"), "utf8"));
+    mkdirSync(join(here, "anchors"), { recursive: true });
+    writeFileSync(join(here, "anchors", `${name}_fp.json`), JSON.stringify({ ...view, frame, heads }));
+    continue;
+  }
   if (existsSync(join(frames, "normals")))
     pack([
       "--frame",
@@ -156,5 +179,6 @@ for (const [name, [blend, script, frame, extra]] of Object.entries(CHARACTERS)) 
   copyFileSync(join(frames, "anchors.json"), join(here, "anchors", `${name}.json`));
 }
 
-// The gods' heads, for their crowns (heads.mjs).
-if (!normalsOnly) execFileSync("node", [join(here, "heads.mjs")], { stdio: "inherit" });
+// The eye-level placements (eye-level.mjs) and the gods' heads, for their crowns (heads.mjs).
+if (eyeLevel) execFileSync("node", [join(here, "eye-level.mjs")], { stdio: "inherit" });
+else if (!normalsOnly) execFileSync("node", [join(here, "heads.mjs")], { stdio: "inherit" });

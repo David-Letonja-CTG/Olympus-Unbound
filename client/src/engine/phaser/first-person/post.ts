@@ -166,6 +166,19 @@ export class PostChain {
     this.quad.frustumCulled = false;
   }
 
+  /**
+   * Multisamples the picture (Medium and High), capped by the device; a change remakes the target. The late pass draws
+   * into the same target, so its depth test still works.
+   */
+  setSamples(renderer: THREE.WebGLRenderer, samples: number): number {
+    const n = Math.max(0, Math.min(samples, renderer.capabilities.maxSamples));
+    if (n !== this.picture.samples) {
+      this.picture.samples = n;
+      this.picture.dispose();
+    }
+    return n;
+  }
+
   /** Sizes the targets: the picture at the drawing buffer's size, the glow at half the CSS size. */
   setSize(drawWidth: number, drawHeight: number, cssWidth: number, cssHeight: number): void {
     this.picture.setSize(Math.max(1, drawWidth), Math.max(1, drawHeight));

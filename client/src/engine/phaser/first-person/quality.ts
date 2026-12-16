@@ -14,12 +14,46 @@ export interface FirstPersonQuality {
   readonly shading: boolean;
   /** Bright things glow (spec: first-person-view / FP-37, FP-38); the grade and vignette apply at every quality. */
   readonly glow: boolean;
+  /**
+   * Samples per pixel of the 3D picture; above 0, figures' outlines are smoothed by alpha-to-coverage (spec:
+   * first-person-view / figures in first person). Low keeps a hard alpha test.
+   */
+  readonly samples: number;
+  /** Monsters are drawn from their eye-level sheets once loaded (FP-40, FP-41). */
+  readonly eyeLevel: boolean;
 }
 
 export const QUALITY: Record<GraphicsQuality, FirstPersonQuality> = {
-  low: { far: 760, fogStart: 110, ratio: 0.75, lights: 4, shading: false, glow: false },
-  medium: { far: 980, fogStart: 150, ratio: 1, lights: 8, shading: true, glow: true },
-  high: { far: 1250, fogStart: 190, ratio: 2, lights: 16, shading: true, glow: true },
+  low: {
+    far: 760,
+    fogStart: 110,
+    ratio: 0.75,
+    lights: 4,
+    shading: false,
+    glow: false,
+    samples: 0,
+    eyeLevel: false,
+  },
+  medium: {
+    far: 980,
+    fogStart: 150,
+    ratio: 1,
+    lights: 8,
+    shading: true,
+    glow: true,
+    samples: 4,
+    eyeLevel: true,
+  },
+  high: {
+    far: 1250,
+    fogStart: 190,
+    ratio: 2,
+    lights: 16,
+    shading: true,
+    glow: true,
+    samples: 4,
+    eyeLevel: true,
+  },
 };
 
 /** The camera sees a little past the draw distance, so the ground's far edge and the horizon stay inside it. */

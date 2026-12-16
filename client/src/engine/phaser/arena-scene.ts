@@ -294,6 +294,7 @@ export class ArenaScene extends Phaser.Scene {
       scene: this,
       parent: this.game.canvas.parentElement ?? document.body,
       resolver: this.resolver,
+      manifest: driver.index.content.assets,
       arena: driver.arena,
       ground: this.ground.canvas,
       statics: this.view.statics,
