@@ -49,6 +49,7 @@ export const WEAPONS: readonly WeaponDefinition[] = [
         effects: [{ effect: 'shock', chance: 0.35, duration: 2, potency: 0.25 }],
       },
     ],
+    strike: 'thrust',
     visual: { sprite: 'thunder_spear', color: 0xfff27a, projectile: 'proj_spear' },
   },
   {
@@ -78,6 +79,7 @@ export const WEAPONS: readonly WeaponDefinition[] = [
       { text: '+1 arrow; arrows home in harder.', amount: 1, homing: 1.5 },
       { text: '+6 damage, +10% critical chance.', damage: 6, critChance: 0.1 },
     ],
+    strike: 'draw',
     visual: { sprite: 'divine_bow', color: 0xffe9b0, projectile: 'proj_arrow' },
   },
   {
@@ -108,6 +110,7 @@ export const WEAPONS: readonly WeaponDefinition[] = [
       { text: 'Attacks 16% faster.', cooldown: -0.25 },
       { text: '+12 damage, much stronger knockback.', damage: 12, knockback: 120 },
     ],
+    strike: 'thrust',
     visual: { sprite: 'trident', color: 0x6fd3ff, projectile: 'proj_trident' },
   },
   {
@@ -136,6 +139,7 @@ export const WEAPONS: readonly WeaponDefinition[] = [
       { text: 'Orbs spin faster and grow.', speed: 0.9, size: 4 },
       { text: '+1 orb, +6 damage.', amount: 1, damage: 6 },
     ],
+    strike: 'cast',
     visual: { sprite: 'lightning_orb', color: 0x8fe8ff, projectile: 'proj_orb' },
   },
   {
@@ -157,6 +161,7 @@ export const WEAPONS: readonly WeaponDefinition[] = [
       },
       { text: 'Huge shockwave, stronger knockback.', size: 30, knockback: 150 },
     ],
+    strike: 'chop',
     visual: { sprite: 'war_hammer', color: 0xd9b27c },
   },
   {
@@ -178,6 +183,7 @@ export const WEAPONS: readonly WeaponDefinition[] = [
         effects: [{ effect: 'burn', chance: 1, duration: 3, potency: 0.7 }],
       },
     ],
+    strike: 'slash',
     visual: { sprite: 'flaming_sword', color: 0xff7a2e },
   },
   {
@@ -196,6 +202,7 @@ export const WEAPONS: readonly WeaponDefinition[] = [
       { text: 'Strikes 18% more often.', cooldown: -0.4 },
       { text: '+2 jumps, +10 damage.', chains: 2, damage: 10 },
     ],
+    strike: 'cast',
     visual: { sprite: 'thunderbolt', color: 0xc9f0ff },
   },
   {
@@ -220,6 +227,7 @@ export const WEAPONS: readonly WeaponDefinition[] = [
       },
       { text: 'Huge reap, +8 damage.', size: 30, damage: 8 },
     ],
+    strike: 'chop',
     visual: { sprite: 'soul_scythe', color: 0xb68cff },
   },
   {
@@ -244,6 +252,7 @@ export const WEAPONS: readonly WeaponDefinition[] = [
         effects: [{ effect: 'slow', chance: 1, duration: 1.5, potency: 0.4 }],
       },
     ],
+    strike: 'thrust',
     visual: { sprite: 'bident', color: 0x7fe0c8 },
   },
   {
@@ -274,6 +283,7 @@ export const WEAPONS: readonly WeaponDefinition[] = [
       { text: 'Throws 20% more often.', cooldown: -0.23 },
       { text: '+1 javelin, +10 damage.', amount: 1, damage: 10 },
     ],
+    strike: 'thrust',
     visual: { sprite: 'spear_of_athena', color: 0xe8c070, projectile: 'proj_javelin' },
   },
 ];

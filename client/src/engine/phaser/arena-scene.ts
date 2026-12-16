@@ -666,5 +666,6 @@ function firstPersonSettings(settings: GameSettings): FirstPersonSettings {
     damageNumbers: settings.damageNumbers,
     enemyHealthBars: settings.enemyHealthBars,
     particles: QUALITY[settings.quality].particles,
+    screenShake: settings.screenShake,
   };
 }

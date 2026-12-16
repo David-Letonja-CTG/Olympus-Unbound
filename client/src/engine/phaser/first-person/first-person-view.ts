@@ -1,6 +1,13 @@
 import Phaser from 'phaser';
 import * as THREE from 'three';
-import { AnimationName, AssetManifest, eyeLevelPlacement, walkRate } from '../../data/assets';
+import {
+  AnimationName,
+  AssetFile,
+  AssetManifest,
+  eyeLevelPlacement,
+  StrikeGroup,
+  walkRate,
+} from '../../data/assets';
 import { ArenaData } from '../../maps/generate-arena';
 import { GraphicsQuality } from '../../session';
 import { playerLook, skinnedSprite } from '../../sim/look';
@@ -28,6 +35,8 @@ import { BattleMarks } from '../battle-marks';
 import { LATE_LAYER, PostChain } from './post';
 import { EyeLevelSheets } from './eye-level-sheets';
 import { MissilePose, missilePose } from './missiles';
+import { HandsDraw, HandsView } from './hands';
+import { handsMotion, moveHands, strikeClock, strikeFrame } from './hands-motion';
 
 /** The god's eyes above the ground (world px): about two thirds of a god's figure. */
 const EYE = 52;
@@ -105,6 +114,8 @@ export interface FirstPersonSettings {
   readonly enemyHealthBars: boolean;
   /** Share of burst particles (the quality profile's). */
   readonly particles: number;
+  /** Screen shake on: off, the hands hold still too (spec: first-person-view / FH-7). */
+  readonly screenShake: boolean;
 }
 
 export interface FirstPersonFrame {
@@ -191,6 +202,13 @@ export class FirstPersonView {
   private ratio = 0;
   private pruned = 0;
   private readonly eyeLevel: EyeLevelSheets;
+  /** The god's hands (spec: first-person-view / the god's hands in first person). */
+  private readonly hands: HandsView;
+  private readonly handsMotion = handsMotion();
+  private readonly strikes = strikeClock();
+  private readonly files = new Map<string, AssetFile>();
+  private lastYaw: number | undefined;
+  private screenShake = true;
   /** The missile pose `missilePose` writes into; reused, so the missile loop allocates nothing. */
   private readonly pose: MissilePose = { angle: 0, length: 1 };
   /** Placements on eye-level sheets per resolved sprite, worked out once (FP-45). */
@@ -254,6 +272,8 @@ export class FirstPersonView {
     this.scene3.add(this.marks.mesh);
     this.scene3.add(this.fx.mesh);
     this.mouse = new MouseLook(canvas, o.look, o.onRelease);
+    for (const file of o.manifest.files) this.files.set(file.id, file);
+    this.hands = new HandsView(this.uniforms);
   }
 
   /** Shows or hides the view; hidden, it draws nothing and lets go of the mouse. */
@@ -280,6 +300,7 @@ export class FirstPersonView {
     this.effects.damageNumbers = settings.damageNumbers;
     this.effects.particleScale = settings.particles;
     this.enemyHealthBars = settings.enemyHealthBars;
+    this.screenShake = settings.screenShake;
     this.ratio = 0; // resize at the next frame
   }
 
@@ -395,7 +416,11 @@ export class FirstPersonView {
     this.marks.end();
     this.fx.end();
     this.lights.end(this.uniforms, view, dirX, dirY, this.quality.far);
-    this.post.render(this.renderer, this.scene3, this.camera, this.quality.glow);
+    const hands = this.handsDraw(f, me, eyeX, eyeY, dirX, dirY);
+    const aspect = this.camera.aspect;
+    this.post.render(this.renderer, this.scene3, this.camera, this.quality.glow, (renderer) => {
+      if (hands) this.hands.render(renderer, aspect, hands);
+    });
 
     const halfFov = Math.atan(Math.tan((FOV * Math.PI) / 360) * this.camera.aspect);
     const boss = world.boss && !world.boss.dead ? world.boss : undefined;
@@ -423,6 +448,59 @@ export class FirstPersonView {
       ),
     });
     if (time - this.pruned > 2000) this.prune(time);
+  }
+
+  /**
+   * The god's arms and held weapon this frame (spec: first-person-view / the god's hands in first person): the arms
+   * from the god's figure, the weapon's layer in the weapon's strike group; a weapon without hands shows the arms
+   * casting, empty-handed. Nothing for a spectator or a god who left.
+   */
+  private handsDraw(
+    f: FirstPersonFrame,
+    me: FramePlayer | undefined,
+    eyeX: number,
+    eyeY: number,
+    dirX: number,
+    dirY: number,
+  ): HandsDraw | undefined {
+    const yaw = this.o.look.yaw;
+    let turned = this.lastYaw === undefined ? 0 : yaw - this.lastYaw;
+    turned = Math.atan2(Math.sin(turned), Math.cos(turned));
+    this.lastYaw = yaw;
+    const figure = me?.god.figure;
+    if (!me || me.left || !figure) return undefined;
+    const gear = me.gear ?? (me.loadout ? playerLook(me.loadout) : undefined);
+    const weaponHands = gear?.weapon
+      ? this.files.get(`weapon_${figure.body}_${gear.weapon}`)?.hands
+      : undefined;
+    const group = (weaponHands && (Object.keys(weaponHands)[0] as StrikeGroup)) || 'cast';
+    const dt = f.step;
+    moveHands(this.handsMotion, {
+      dt,
+      moving: me.moving,
+      dashing: me.dashTime > 0,
+      alive: me.alive,
+      hurtFlash: me.hurtFlash,
+      // The hit pushes the hands the way it pushed the god, across the view (its right is (-dirY, dirX)).
+      hurtSide: Math.sign(-me.hurtX * dirY + me.hurtY * dirX),
+      turned,
+      shake: this.screenShake,
+    });
+    const m = this.handsMotion;
+    return {
+      arms: this.files.get(figure.sprite)?.hands?.[group],
+      weapon: weaponHands?.[group],
+      frame: strikeFrame(this.strikes, me.strikes, me.casts, dt),
+      x: m.x,
+      y: m.y,
+      roll: m.roll,
+      shaded: this.quality.shading,
+      eyeX,
+      eyeY,
+      dirX,
+      dirY,
+      time: f.time,
+    };
   }
 
   /** Matches the canvases to the game's element and the quality's pixel ratio. */
@@ -1203,12 +1281,14 @@ export class FirstPersonView {
     this.pruned = time;
     for (const source of this.eyeLevel.release(time)) this.billboards.forget(source);
     this.walk.prune(time);
+    this.hands.release(time);
     for (const [key, f] of this.figures) if (time - f.seen > 2000) this.figures.delete(key);
   }
 
   destroy(): void {
     this.mouse.destroy();
     this.billboards.dispose();
+    this.hands.dispose();
     this.decals.dispose();
     this.warnings.dispose();
     this.post.dispose();

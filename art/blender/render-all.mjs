@@ -4,6 +4,7 @@
 //   BLENDER=<blender.exe> FLARE_SOURCES=<folder> node art/blender/render-all.mjs [name ...]
 //   NORMALS_ONLY=1 ... node art/blender/render-all.mjs   # only the normal sheets (<name>_n.png), colour untouched
 //   FP=1 ... node art/blender/render-all.mjs [name ...]    # the eye-level sheets of FP_CAST (<name>_fp.png, _fp_n.png)
+//   HANDS=1 ... node art/blender/render-all.mjs [name ...] # first person's hands sheets (HANDS_SHEETS, hands.py)
 //
 // Each character's normals are packed into <name>_n.png at half the frame size: lighting is smooth, and half the
 // size is a quarter of the memory (spec: asset-pipeline / normal sheets).
@@ -40,6 +41,13 @@ const WEAPON_KINDS = {
   spear_of_athena: "staff",
 };
 
+/** The gods' files and bodies, for their empty-handed figures and hands. */
+const GODS = [
+  ["zeus", `${HERO}/clothes.blend`, "hero"],
+  ["hades", `${HERO}/steel_armor.blend`, "hero"],
+  ["poseidon", `${HERO}/clothes.blend`, "hero"],
+  ["athena", `${HEROINE}/steel_armor.blend`, "heroine"],
+];
 /** name -> [source .blend, character script, frame size in the packed sheet, extra environment] */
 const CHARACTERS = {
   zeus: [`${HERO}/clothes.blend`, "zeus.py", 128],
@@ -81,12 +89,7 @@ const CHARACTERS = {
   // The gods' gear (spec: god-appearance): empty-handed bodies, then armour looks and held weapons as layers
   // drawn over every god of that body on the same frame (gear.py).
   ...Object.fromEntries(
-    [
-      ["zeus", `${HERO}/clothes.blend`],
-      ["hades", `${HERO}/steel_armor.blend`],
-      ["poseidon", `${HERO}/clothes.blend`],
-      ["athena", `${HEROINE}/steel_armor.blend`],
-    ].map(([god, blend]) => [`${god}_body`, [blend, `${god}.py`, 128, { EMPTY_HANDED: "1" }]]),
+    GODS.map(([god, blend]) => [`${god}_body`, [blend, `${god}.py`, 128, { EMPTY_HANDED: "1" }]]),
   ),
   ...Object.fromEntries(
     [
@@ -118,6 +121,44 @@ const FP_CAST = [
   // Bosses (512 px eye-level frames).
   ...["cyclops", "cerberus", "hydra", "scylla", "asterion"],
 ];
+/** First person's strike group of each held weapon (hands.py has the poses; spec: first-person-view / the strike). */
+const STRIKE = {
+  thunder_spear: "thrust",
+  trident: "thrust",
+  bident: "thrust",
+  spear_of_athena: "thrust",
+  war_hammer: "chop",
+  soul_scythe: "chop",
+  flaming_sword: "slash",
+  lightning_orb: "cast",
+  thunderbolt: "cast",
+  divine_bow: "draw",
+};
+const GROUPS = ["thrust", "chop", "slash", "cast", "draw"];
+/**
+ * First person's hands (spec: asset-pipeline / hands sheets): each god's arms per strike group, on its own file with
+ * the weapon dropped, and each held weapon per body on Flare's layer file for its kind, whose body is a holdout.
+ * name -> [source .blend, environment]
+ */
+const HANDS_SHEETS = Object.fromEntries([
+  ...GODS.flatMap(([god, blend, body]) =>
+    GROUPS.map((group) => [
+      `${god}_hands_${group}`,
+      [blend, { HANDS_BASE: `${god}.py`, EMPTY_HANDED: "1", HANDS_GROUP: group, HANDS_BODY: body }],
+    ]),
+  ),
+  ...[
+    ["hero", HERO],
+    ["heroine", HEROINE],
+  ].flatMap(([body, dir]) =>
+    Object.entries(WEAPON_KINDS).map(([weapon, kind]) => [
+      `weapon_${body}_${weapon}_hands`,
+      [`${dir}/${kind}.blend`, { HANDS_BASE: "weapon_layer.py", WEAPON: weapon, HANDS_GROUP: STRIKE[weapon], HANDS_BODY: body }],
+    ]),
+  ),
+]);
+/** A hands frame: the whole 16:9 view, rendered at twice this and halved; normals at half again. */
+const HANDS_FRAME = [768, 432];
 /** Characters whose eye-level frames came out clipped: reported at the end, the rest still render. */
 const clipped = [];
 
@@ -135,6 +176,28 @@ const pack = (args) =>
     stdio: "inherit",
     cwd: client,
   });
+if (process.env.HANDS === "1") {
+  for (const [name, [blend, extra]] of Object.entries(HANDS_SHEETS)) {
+    if (wanted.length && !wanted.includes(name)) continue;
+    const frames = join(tmpdir(), "olympus-render", name);
+    rmSync(frames, { recursive: true, force: true });
+    console.log(`rendering ${name}`);
+    const [w, h] = HANDS_FRAME;
+    execFileSync(
+      blender,
+      ["-b", join(sources, blend), "--python", join(here, "flare_render.py"), "--", join(here, "hands_layer.py"), frames],
+      {
+        stdio: ["ignore", "ignore", "inherit"],
+        env: { ...process.env, FLARE_SOURCES: sources, ...extra, VIEW: "hands", HANDS_WIDTH: String(w * 2), HANDS_HEIGHT: String(h * 2) },
+      },
+    );
+    pack(["--frame", String(w / 2), "--height", String(h / 2), "--columns", "4", "--frames", "--background",
+      "rgb(128,128,255)", "--out", join(out, `${name}_n.png`), ...pngs(join(frames, "normals"))]);
+    pack(["--frame", String(w), "--height", String(h), "--columns", "4", "--frames", "--out", join(out, `${name}.png`),
+      ...pngs(frames)]);
+  }
+  process.exit();
+}
 for (const [name, [blend, script, frame, extra]] of Object.entries(CHARACTERS)) {
   if (wanted.length && !wanted.includes(name)) continue;
   if (eyeLevel && !FP_CAST.includes(name)) continue;

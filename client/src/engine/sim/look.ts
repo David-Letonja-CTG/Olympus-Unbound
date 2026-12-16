@@ -1,4 +1,4 @@
-import { Loadout } from './types';
+import { Loadout, WeaponInstance } from './types';
 
 /** A god's sprite in a skin: `<sprite>@<skin>`, its sheet recoloured (content/skins.ts, spec: god-appearance / skins). */
 export function skinnedSprite(sprite: string, skin: string | undefined): string {
@@ -21,6 +21,17 @@ export interface PlayerLook {
   readonly relicColors: readonly number[];
 }
 
+/**
+ * The weapon in the god's hand: the strongest, the highest level, the one taken first on a tie (loadout order). One
+ * definition for the run figure (spec: god-appearance) and the hands' strikes in first person (spec:
+ * first-person-view / the strike in first person).
+ */
+export function heldWeapon(loadout: Pick<Loadout, 'weapons'>): WeaponInstance | undefined {
+  let held = loadout.weapons[0];
+  for (const w of loadout.weapons) if (w.level > held.level) held = w;
+  return held;
+}
+
 export function playerLook(loadout: Pick<Loadout, 'weapons' | 'armour' | 'relics'>): PlayerLook {
   const armour = loadout.armour;
   // Look 1 at level 1, look 2 from level 2, look 3 at the armour's last level.
@@ -29,9 +40,7 @@ export function playerLook(loadout: Pick<Loadout, 'weapons' | 'armour' | 'relics
     : armour.level >= armour.def.levels.length
       ? 3
       : Math.min(armour.level, 2);
-  // The strongest weapon: the highest level, the one taken first on a tie (loadout order).
-  let held = loadout.weapons[0];
-  for (const w of loadout.weapons) if (w.level > held.level) held = w;
+  const held = heldWeapon(loadout);
   return {
     look,
     armourColor: armour?.def.visual.color,

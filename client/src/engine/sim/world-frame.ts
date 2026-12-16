@@ -69,6 +69,7 @@ export type FramePlayer = Readonly<
     | 'hurtX'
     | 'hurtY'
     | 'casts'
+    | 'strikes'
     | 'dashTime'
     | 'skin'
     | 'crown'

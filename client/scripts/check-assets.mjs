@@ -57,6 +57,7 @@ for (const file of ASSETS.files) {
     file.normals,
     file.firstPerson?.url,
     file.firstPerson?.normals,
+    ...Object.values(file.hands ?? {}).flatMap((h) => [h.url, h.normals]),
   ];
   for (const path of paths.filter(Boolean)) listed.set(path, file);
   if (!ALLOWED.includes(file.licence?.name))
@@ -114,6 +115,24 @@ for (const file of ASSETS.files) {
       `${file.id}: eye-level sheet has no view of a ${file.frameWidth} px frame (art/blender/eye-level.mjs).`,
     );
 }
+// First person's hands: 16 frames each (the ready pose and the strike, art/blender/hands.py), normals at half the size
+// (spec: asset-pipeline / hands sheets, FH-13).
+const HANDS_FRAMES = 16;
+for (const file of ASSETS.files)
+  for (const [group, hands] of Object.entries(file.hands ?? {})) {
+    const [sheet, normals] = [hands.url, hands.normals].map((p) => join(publicDir, p));
+    if (!existsSync(sheet) || !existsSync(normals)) continue;
+    const [a, n] = [pngSize(sheet), pngSize(normals)];
+    const count = a ? (a[0] / hands.frameWidth) * (a[1] / hands.frameHeight) : 0;
+    if (!a || a[0] % hands.frameWidth || a[1] % hands.frameHeight || count !== HANDS_FRAMES)
+      errors.push(
+        `${file.id}: hands sheet for ${group} is ${a?.join('x')}, not ${HANDS_FRAMES} frames of ${hands.frameWidth}x${hands.frameHeight}.`,
+      );
+    if (!a || !n || n[0] * 2 !== a[0] || n[1] * 2 !== a[1])
+      errors.push(
+        `${file.id}: hands normal sheet for ${group} ${n?.join('x')} is not half of ${a?.join('x')}.`,
+      );
+  }
 for (const file of ASSETS.files) {
   const path = join(publicDir, file.url);
   if (file.type !== 'spritesheet' || !existsSync(path)) continue;

@@ -95,6 +95,8 @@ export interface Player {
   hurtY: number;
   /** Times the ability has fired, wrapping at 256: a change tells the view to swing. */
   casts: number;
+  /** Times the held weapon has attacked, wrapping at 256: a change tells first person's hands to strike. Drawing only. */
+  strikes: number;
   alive: boolean;
   /** Left a room's run (spec: rooms / leaving); never revived. */
   left?: boolean;

@@ -1,5 +1,5 @@
 import { Modifier, StatBlock } from '../core/stats';
-import { AssetManifest } from './assets';
+import { AssetManifest, StrikeGroup } from './assets';
 import { CutsceneDefinition } from './cutscene';
 
 export type * from './assets';
@@ -88,6 +88,8 @@ export interface WeaponDefinition {
   /** Fraction of damage dealt that heals the wielder. */
   readonly lifesteal?: number;
   readonly visual: Visual;
+  /** How first person's hands strike with it; without it (no hands sheet) the hands strike as with a wand, empty. */
+  readonly strike?: StrikeGroup;
 }
 
 /** A god's active ability: a weapon behavior fired on demand. `base.cooldown` is the ability cooldown. */

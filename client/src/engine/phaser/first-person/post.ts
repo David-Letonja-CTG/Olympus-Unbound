@@ -188,12 +188,16 @@ export class PostChain {
     this.glowB.setSize(w, h);
   }
 
-  /** Draws the scene through the chain onto the canvas; `glow` at Medium and High only. */
+  /**
+   * Draws the scene through the chain onto the canvas; `glow` at Medium and High only. `over` draws into the
+   * picture last, after the glow was taken and before the grade: first person's hands (hands.ts).
+   */
   render(
     renderer: THREE.WebGLRenderer,
     scene: THREE.Scene,
     camera: THREE.Camera,
     glow: boolean,
+    over?: (renderer: THREE.WebGLRenderer) => void,
   ): void {
     const autoClear = renderer.autoClear;
     renderer.setRenderTarget(this.picture);
@@ -225,6 +229,7 @@ export class PostChain {
     camera.layers.set(LATE_LAYER);
     renderer.render(scene, camera);
     camera.layers.set(0);
+    over?.(renderer);
     renderer.autoClear = autoClear;
     scene.background = background;
 
