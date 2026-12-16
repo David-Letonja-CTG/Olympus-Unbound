@@ -32,6 +32,7 @@ import { LookState } from './view-math';
 import { GroundMarks } from './ground-marks';
 import { BattleMarks } from '../battle-marks';
 import { LATE_LAYER, PostChain } from './post';
+import { SolidProps } from './props-3d';
 import { EyeLevelSheets } from './eye-level-sheets';
 import { MissilePose, missilePose } from './missiles';
 import { HandsDraw, HandsView, handsLook } from './hands';
@@ -162,6 +163,7 @@ export class FirstPersonView {
   private readonly camera: THREE.PerspectiveCamera;
   private readonly uniforms = viewUniforms();
   private readonly billboards: Billboards;
+  private readonly solid: SolidProps;
   private readonly ground: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
   private readonly decals = new Decals(DECAL_LIFT);
   /** Attack warnings: drawn after the glow is taken, so they never bloom (D13, FP-39). */
@@ -260,6 +262,9 @@ export class FirstPersonView {
     this.billboards = new Billboards(this.scene3, this.uniforms, anisotropy, (key) =>
       key.includes('__fp') ? this.eyeLevel.normals(key) : o.normalsOf?.(key),
     );
+    this.solid = new SolidProps(this.scene3, this.uniforms);
+    for (const s of o.statics)
+      if (!s.flat && this.solid.has(s.sprite)) this.solid.prepare(s.sprite);
     this.uniforms.uMoon.value.copy(rgb(moonlight(o.ambient))).multiplyScalar(SHADE.moon);
     this.ground = this.makeGround(o.arena, o.ground, anisotropy);
     this.scene3.add(this.ground);
@@ -295,6 +300,7 @@ export class FirstPersonView {
     this.uniforms.uEdge.value =
       this.post.setSamples(this.renderer, this.quality.samples) > 0 ? 1 : 0;
     this.horizon.setDetail(settings.quality !== 'low');
+    this.solid.setLow(settings.quality === 'low');
     this.mouse.speed = settings.lookSpeed;
     this.effects.damageNumbers = settings.damageNumbers;
     this.effects.particleScale = settings.particles;
@@ -396,6 +402,7 @@ export class FirstPersonView {
 
     const view: View = { x: eyeX, y: eyeY, dirX, dirY, far: this.quality.far };
     this.billboards.begin();
+    this.solid.begin(time);
     this.decals.begin();
     this.warnings.begin();
     this.marks.begin();
@@ -410,6 +417,7 @@ export class FirstPersonView {
     this.effects.update(f.step);
     this.drawEffects(eyeX, eyeY);
     this.billboards.end();
+    this.solid.end();
     this.decals.end();
     this.warnings.end();
     this.marks.end();
@@ -521,8 +529,15 @@ export class FirstPersonView {
     for (const s of this.o.statics) {
       const o = s.object;
       if (!o.visible || !inView(view, o.x, o.y, 220)) continue;
-      const frame = this.quad(o.frame);
       const flat = s.flat;
+      if (!flat && this.solid.has(s.sprite)) {
+        // A solid prop stands in its picture's place, on a soft contact shadow (FW-1, FW-3).
+        const radius = s.radius ?? o.displayWidth * 0.35;
+        this.solid.push({ sprite: s.sprite, x: o.x, y: o.y, radius, rotation: o.rotation });
+        this.decals.fill(0x000000, 0.3).circle(o.x, o.y + 2, radius * 1.25);
+        continue;
+      }
+      const frame = this.quad(o.frame);
       this.billboards.push(frame, {
         x: o.x,
         y: o.y,
@@ -1284,6 +1299,7 @@ export class FirstPersonView {
   destroy(): void {
     this.mouse.destroy();
     this.billboards.dispose();
+    this.solid.dispose();
     this.hands.dispose();
     this.decals.dispose();
     this.warnings.dispose();
