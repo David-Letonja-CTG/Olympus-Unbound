@@ -110,6 +110,12 @@ export type FrameEnemy = Readonly<
   >
 > & {
   readonly def: Pick<EnemyDefinition, 'radius' | 'visual' | 'behavior' | 'voice'>;
+  /**
+   * The way it means to walk, which a knockback does not turn (the host's own enemies; a room's guest has none and
+   * uses its motion). First person turns figures by it (spec: first-person-view / figures turn in first person).
+   */
+  readonly headX?: number;
+  readonly headY?: number;
   /** Present for the boss: whether it rages, and the seconds it is still exposed. */
   readonly boss?: {
     readonly enraged?: boolean;

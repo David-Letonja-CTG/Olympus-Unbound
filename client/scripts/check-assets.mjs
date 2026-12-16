@@ -57,6 +57,7 @@ for (const file of ASSETS.files) {
     file.normals,
     file.firstPerson?.url,
     file.firstPerson?.normals,
+    ...Object.values(file.firstPerson?.facings ?? {}).flatMap((f) => [f.url, f.normals]),
     ...Object.values(file.hands ?? {}).flatMap((h) => [h.url, h.normals]),
   ];
   for (const path of paths.filter(Boolean)) listed.set(path, file);
@@ -114,6 +115,22 @@ for (const file of ASSETS.files) {
     errors.push(
       `${file.id}: eye-level sheet has no view of a ${file.frameWidth} px frame (art/blender/eye-level.mjs).`,
     );
+  // Its other facings: the same frames at the same size, normals at half (FF-1; render-all.mjs FP_FACING).
+  for (const [facing, f] of Object.entries(fp.facings ?? {})) {
+    const [turned, turnedNormals] = [f.url, f.normals].map((p) => join(publicDir, p));
+    if (!existsSync(turned) || !existsSync(turnedNormals)) continue;
+    const [t, tn] = [pngSize(turned), pngSize(turnedNormals)];
+    if (!t || !b || t[0] !== b[0] || t[1] !== b[1])
+      errors.push(`${file.id}: ${facing} eye-level sheet ${t?.join('x')} is not ${b?.join('x')}.`);
+    if (!t || !tn || tn[0] * 2 !== t[0] || tn[1] * 2 !== t[1])
+      errors.push(
+        `${file.id}: ${facing} eye-level normal sheet ${tn?.join('x')} is not half of ${t?.join('x')}.`,
+      );
+    if (!f.view || f.view.frame !== file.frameWidth)
+      errors.push(
+        `${file.id}: ${facing} eye-level sheet has no view of a ${file.frameWidth} px frame.`,
+      );
+  }
 }
 // First person's hands: 16 frames each (the ready pose and the strike, art/blender/hands.py), normals at half the size
 // (spec: asset-pipeline / hands sheets, FH-13).

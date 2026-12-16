@@ -11,7 +11,7 @@ A rendered character sheet MAY have an **eye-level sheet**, used by first person
 - the same animations frame for frame;
 - the feet's position in each frame recorded with the sheet.
 
-A character with an eye-level sheet MAY also have eye-level sheets in two more **facings**, rendered the same way with the figure turned: **side-on** (in profile, facing right) and **away** (three-quarters away from the viewer, facing right). A facing sheet SHALL have the same frames, frame size and animations as the character's eye-level sheet, and its feet SHALL fall where the eye-level sheet's do.
+A character with an eye-level sheet MAY also have eye-level sheets in two more **facings**, rendered the same way with the figure turned: **side-on** (in profile, facing right) and **away** (three-quarters away from the viewer, facing right). A facing sheet SHALL have the same frames, frame size and animations as the character's eye-level sheet, and SHALL record its feet's position the same way, so that the figure stands on the same spot in every facing.
 
 An eye-level sheet, in every facing, SHALL also have a normal sheet from the same render, at half its frame size.
 

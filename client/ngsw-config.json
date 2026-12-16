@@ -17,6 +17,8 @@
         "files": [
           "/assets/olympus/*_fp.png",
           "/assets/olympus/*_fp_n.png",
+          "/assets/olympus/*_fp_side*.png",
+          "/assets/olympus/*_fp_away*.png",
           "/assets/olympus/*_hands*.png"
         ]
       }

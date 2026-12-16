@@ -1,5 +1,5 @@
 import { recolorCanvas } from '../../art/canvas';
-import { AssetManifest, EyeLevelSheet, EyeLevelView } from '../../data/assets';
+import { AssetManifest, EyeLevelSheet, EyeLevelView, Facing } from '../../data/assets';
 import type { QuadFrame } from './billboards';
 
 /**
@@ -10,12 +10,23 @@ import type { QuadFrame } from './billboards';
  *
  * The pictures are plain images, not Phaser textures: only the 3D view draws them, so they take graphics memory
  * once. A recoloured sprite (`file~hex`) gets a recoloured copy, made once, sharing the source's normals (FP-44).
+ *
+ * A sheet may come in two more facings, side-on and away (spec: first-person-view / figures turn in first person):
+ * each is its own sheet, asked for the first time a figure is drawn in that facing (FW-18); until it is in, the
+ * view draws the figure from its toward sheet (FW-16).
  */
 
-/** The eye-level quad's texture key: `<id>__fp`, or `<id>__fp~<hex>` for a recoloured copy. */
-export const eyeLevelKey = (textureKey: string): string => {
+/** A facing's part of keys and file names: none toward, `_side`, `_away`. */
+const suffix = (facing: Facing) => (facing === 'toward' ? '' : `_${facing}`);
+
+/**
+ * The eye-level quad's texture key: `<id>__fp` (`__fp_side`, `__fp_away` in the other facings), with `~<hex>`
+ * for a recoloured copy.
+ */
+export const eyeLevelKey = (textureKey: string, facing: Facing = 'toward'): string => {
   const [id, recolor] = textureKey.split('~');
-  return recolor ? `${id}__fp~${recolor}` : `${id}__fp`;
+  const key = `${id}__fp${suffix(facing)}`;
+  return recolor ? `${key}~${recolor}` : key;
 };
 
 type Sheet =
@@ -28,6 +39,9 @@ type Sheet =
     };
 
 interface Copy {
+  /** The sheet it is cut from (`<id>`, `<id>_side`, `<id>_away`). */
+  readonly sheet: string;
+  readonly facing: Facing;
   readonly source: TexImageSource;
   readonly columns: number;
   readonly frames: QuadFrame[];
@@ -40,7 +54,7 @@ export const RELEASE_AFTER = 60_000;
 export class EyeLevelSheets {
   private readonly files = new Map<string, EyeLevelSheet>();
   private readonly sheets = new Map<string, Sheet>();
-  /** Per top-down texture key (`file` or `file~hex`): the picture drawn from and its frames. */
+  /** Per top-down texture key (`file` or `file~hex`) and facing (`key|facing`): the picture and its frames. */
   private readonly copies = new Map<string, Copy>();
   /** The largest texture the device holds; larger sheets are never asked for (FF-4). */
   maxSize = Infinity;
@@ -55,19 +69,29 @@ export class EyeLevelSheets {
       if (file.firstPerson) this.files.set(file.id, file.firstPerson);
   }
 
-  /** How the sheet behind a top-down texture was rendered, when it has an eye-level sheet. */
-  view(textureKey: string): EyeLevelView | undefined {
-    return this.files.get(textureKey.split('~')[0])?.view;
+  /** How the sheet behind a top-down texture was rendered in a facing, when it has one. */
+  view(textureKey: string, facing: Facing = 'toward'): EyeLevelView | undefined {
+    const file = this.files.get(textureKey.split('~')[0]);
+    return facing === 'toward' ? file?.view : file?.facings?.[facing]?.view;
   }
 
-  /** Eye-level frame `index` for a top-down texture once its sheet is in; asks for the sheet otherwise. */
-  frame(textureKey: string, index: number, now: number): QuadFrame | undefined {
-    let copy = this.copies.get(textureKey);
+  /**
+   * Eye-level frame `index` for a top-down texture in a facing once that sheet is in; asks for the sheet otherwise
+   * (undefined until it is in, or when the sheet has no such facing).
+   */
+  frame(
+    textureKey: string,
+    index: number,
+    now: number,
+    facing: Facing = 'toward',
+  ): QuadFrame | undefined {
+    const key = `${textureKey}|${facing}`;
+    let copy = this.copies.get(key);
     if (!copy) {
-      const made = this.make(textureKey);
+      const made = this.make(textureKey, facing);
       if (!made) return undefined;
       copy = made;
-      this.copies.set(textureKey, copy);
+      this.copies.set(key, copy);
     }
     copy.used = now;
     return copy.frames[index] ?? this.cut(copy, textureKey, index);
@@ -75,8 +99,8 @@ export class EyeLevelSheets {
 
   /** The normals of an eye-level quad's texture key, when they are in. */
   normals(key: string): TexImageSource | undefined {
-    const id = key.split('__fp')[0];
-    const sheet = this.sheets.get(id);
+    const [id, rest] = key.split('~')[0].split('__fp');
+    const sheet = this.sheets.get(id + (rest ?? ''));
     return sheet?.state === 'ready' ? sheet.normals : undefined;
   }
 
@@ -89,7 +113,7 @@ export class EyeLevelSheets {
       freed.push(copy.source);
     }
     for (const [id, sheet] of this.sheets) {
-      if (sheet.state !== 'ready' || [...this.copies.keys()].some((k) => k.split('~')[0] === id))
+      if (sheet.state !== 'ready' || [...this.copies.values()].some((c) => c.sheet === id))
         continue;
       this.sheets.delete(id);
       if (sheet.normals) freed.push(sheet.normals);
@@ -97,18 +121,23 @@ export class EyeLevelSheets {
     return freed;
   }
 
-  private make(textureKey: string): Copy | undefined {
+  private make(textureKey: string, facing: Facing): Copy | undefined {
     const [id, recolor] = textureKey.split('~');
     const file = this.files.get(id);
     // A code-drawn stand-in (`id~code`) is drawn while the top-down sheet loads: it has no eye-level sheet.
     if (!file || recolor === 'code') return undefined;
-    const sheet = this.sheets.get(id) ?? this.request(id, file);
+    const urls = facing === 'toward' ? file : file.facings?.[facing];
+    if (!urls) return undefined;
+    const name = id + suffix(facing);
+    const sheet = this.sheets.get(name) ?? this.request(id, name, urls);
     if (sheet.state !== 'ready') return undefined;
     const { image } = sheet;
     const source = recolor
       ? recolorCanvas(image as CanvasImageSource, image.width, image.height, parseInt(recolor, 16))
       : image;
     return {
+      sheet: name,
+      facing,
       source,
       columns: Math.max(1, Math.floor(image.width / file.frameWidth)),
       frames: [],
@@ -118,13 +147,13 @@ export class EyeLevelSheets {
 
   private cut(copy: Copy, textureKey: string, index: number): QuadFrame | undefined {
     const file = this.files.get(textureKey.split('~')[0]);
-    const sheet = this.sheets.get(textureKey.split('~')[0]);
+    const sheet = this.sheets.get(copy.sheet);
     if (!file || sheet?.state !== 'ready') return undefined;
     const x = (index % copy.columns) * file.frameWidth;
     const y = Math.floor(index / copy.columns) * file.frameHeight;
     if (index < 0 || y + file.frameHeight > sheet.image.height) return undefined;
     const q: QuadFrame = {
-      key: eyeLevelKey(textureKey),
+      key: eyeLevelKey(textureKey, copy.facing),
       source: copy.source,
       sourceWidth: sheet.image.width,
       sourceHeight: sheet.image.height,
@@ -137,20 +166,20 @@ export class EyeLevelSheets {
     return q;
   }
 
-  private request(id: string, file: EyeLevelSheet): Sheet {
+  private request(id: string, name: string, file: { url: string; normals: string }): Sheet {
     const size = this.sizeOf(id);
     // The top-down sheet is not in yet: ask again on a later frame.
     if (!size) return { state: 'loading' };
-    if (Math.max(size[0], size[1]) * 2 > this.maxSize) return this.set(id, { state: 'none' });
-    this.set(id, { state: 'loading' });
+    if (Math.max(size[0], size[1]) * 2 > this.maxSize) return this.set(name, { state: 'none' });
+    this.set(name, { state: 'loading' });
     Promise.all([this.load(file.url), this.load(file.normals).catch(() => undefined)]).then(
       ([image, normals]) =>
-        this.set(id, {
+        this.set(name, {
           state: 'ready',
           image: image as TexImageSource & { width: number; height: number },
           normals,
         }),
-      () => this.set(id, { state: 'none' }),
+      () => this.set(name, { state: 'none' }),
     );
     return { state: 'loading' };
   }

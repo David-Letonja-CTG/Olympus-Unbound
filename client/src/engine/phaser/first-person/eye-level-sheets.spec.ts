@@ -28,6 +28,18 @@ function sheet(id: string, eyeLevel = true): AssetFile {
         frameWidth: 256,
         frameHeight: 256,
         view: VIEW,
+        facings: {
+          side: {
+            url: `assets/${id}_fp_side.png`,
+            normals: `assets/${id}_fp_side_n.png`,
+            view: VIEW,
+          },
+          away: {
+            url: `assets/${id}_fp_away.png`,
+            normals: `assets/${id}_fp_away_n.png`,
+            view: { ...VIEW, ortho: 4 },
+          },
+        },
       },
     }),
   };
@@ -140,5 +152,42 @@ describe('eye-level sheets (spec: first-person-view / figures in first person)',
     expect(freed).toHaveLength(2);
     expect(sheets.frame('satyr', 0, 2000 + RELEASE_AFTER)).toBeUndefined();
     expect(l.asked.filter((u) => u === 'assets/satyr_fp.png')).toHaveLength(2);
+  });
+
+  it('FW-18, FW-16: asks for a facing only when it is first drawn, and gives nothing from it until it is in', async () => {
+    const l = loader();
+    const sheets = new EyeLevelSheets(manifest, sizes, l.load);
+    sheets.frame('satyr', 3, 0);
+    // Only the toward sheet: a satyr only ever coming at the god never fetches the others (FW-18).
+    expect(l.asked).toEqual(['assets/satyr_fp.png', 'assets/satyr_fp_n.png']);
+    expect(sheets.frame('satyr', 3, 10, 'side')).toBeUndefined();
+    expect(l.asked).toContain('assets/satyr_fp_side.png');
+    expect(l.asked).not.toContain('assets/satyr_fp_away.png');
+    const normals = l.picture(1024, 1024);
+    l.pending.get('assets/satyr_fp_side.png')?.resolve(l.picture(2048, 2048));
+    l.pending.get('assets/satyr_fp_side_n.png')?.resolve(normals);
+    await settle();
+    const q = sheets.frame('satyr', 3, 20, 'side');
+    expect(q).toMatchObject({ key: 'satyr__fp_side', x: 768, y: 0 });
+    expect(sheets.normals(q?.key ?? '')).toBe(normals);
+    // Each facing places by its own render.
+    expect(sheets.view('satyr', 'away')?.ortho).toBe(4);
+    expect(sheets.view('satyr')?.ortho).toBe(3.6);
+    // A recoloured copy keeps its facing in its key.
+    expect(eyeLevelKey('satyr~ff8800', 'away')).toBe('satyr__fp_away~ff8800');
+  });
+
+  it('FW-16: a sheet without facings gives nothing in them, so the view keeps the toward sheet', () => {
+    const l = loader();
+    const plain: AssetManifest = {
+      files: [
+        { ...sheet('satyr'), firstPerson: { ...sheet('satyr').firstPerson!, facings: undefined } },
+      ],
+      sprites: {},
+    };
+    const sheets = new EyeLevelSheets(plain, sizes, l.load);
+    expect(sheets.frame('satyr', 3, 0, 'away')).toBeUndefined();
+    expect(sheets.view('satyr', 'away')).toBeUndefined();
+    expect(l.asked).toEqual([]);
   });
 });

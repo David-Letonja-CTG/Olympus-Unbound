@@ -4,6 +4,7 @@
 //   BLENDER=<blender.exe> FLARE_SOURCES=<folder> node art/blender/render-all.mjs [name ...]
 //   NORMALS_ONLY=1 ... node art/blender/render-all.mjs   # only the normal sheets (<name>_n.png), colour untouched
 //   FP=1 ... node art/blender/render-all.mjs [name ...]    # the eye-level sheets of FP_CAST (<name>_fp.png, _fp_n.png)
+//   FP=1 FP_FACING=side|away ...                     # the same turned side-on or away (<name>_fp_side.png, ...)
 //   HANDS=1 ... node art/blender/render-all.mjs [name ...] # first person's hands sheets (HANDS_SHEETS, hands.py)
 //
 // Each character's normals are packed into <name>_n.png at half the frame size: lighting is smooth, and half the
@@ -166,6 +167,11 @@ mkdirSync(out, { recursive: true });
 const wanted = process.argv.slice(2);
 const normalsOnly = process.env.NORMALS_ONLY === "1";
 const eyeLevel = process.env.FP === "1";
+/** The facing of an eye-level sheet (spec: asset-pipeline / eye-level sheets): Flare's row and the file's suffix. */
+const FACINGS = { toward: [5, "_fp"], side: [4, "_fp_side"], away: [3, "_fp_away"] };
+const facing = FACINGS[process.env.FP_FACING ?? "toward"];
+if (!facing) throw new Error(`FP_FACING must be one of ${Object.keys(FACINGS).join(", ")}`);
+const fp = facing[1];
 const pngs = (dir) =>
   readdirSync(dir)
     .filter((f) => f.endsWith(".png"))
@@ -201,7 +207,7 @@ if (process.env.HANDS === "1") {
 for (const [name, [blend, script, frame, extra]] of Object.entries(CHARACTERS)) {
   if (wanted.length && !wanted.includes(name)) continue;
   if (eyeLevel && !FP_CAST.includes(name)) continue;
-  const frames = join(tmpdir(), "olympus-render", eyeLevel ? `${name}_fp` : name);
+  const frames = join(tmpdir(), "olympus-render", eyeLevel ? `${name}${fp}` : name);
   rmSync(frames, { recursive: true, force: true });
   console.log(`rendering ${name}`);
   execFileSync(
@@ -217,16 +223,16 @@ for (const [name, [blend, script, frame, extra]] of Object.entries(CHARACTERS)) 
     ],
     {
       stdio: ["ignore", "ignore", "inherit"],
-      env: { ...process.env, FLARE_SOURCES: sources, ...extra, ...(eyeLevel ? { VIEW: "eye" } : {}) },
+      env: { ...process.env, FLARE_SOURCES: sources, ...extra, ...(eyeLevel ? { VIEW: "eye", ...(process.env.FP_FACING ? { FP_ROW: String(facing[0]) } : {}) } : {}) },
     },
   );
   if (eyeLevel) {
     // Twice the top-down frame (the render is halved once), normals at half that; the colour frames must not be
     // clipped (FF-2).
     pack(["--frame", String(frame), "--frames", "--background", "rgb(128,128,255)", "--out",
-      join(out, `${name}_fp_n.png`), ...pngs(join(frames, "normals"))]);
+      join(out, `${name}${fp}_n.png`), ...pngs(join(frames, "normals"))]);
     try {
-      pack(["--frame", String(frame * 2), "--frames", "--measure", "--edges", "--out", join(out, `${name}_fp.png`),
+      pack(["--frame", String(frame * 2), "--frames", "--measure", "--edges", "--out", join(out, `${name}${fp}.png`),
         ...pngs(frames)]);
     } catch {
       clipped.push(name);
@@ -235,7 +241,7 @@ for (const [name, [blend, script, frame, extra]] of Object.entries(CHARACTERS)) 
     const view = JSON.parse(readFileSync(join(frames, "view.json"), "utf8"));
     const heads = JSON.parse(readFileSync(join(frames, "anchors.json"), "utf8"));
     mkdirSync(join(here, "anchors"), { recursive: true });
-    writeFileSync(join(here, "anchors", `${name}_fp.json`), JSON.stringify({ ...view, frame, heads }));
+    writeFileSync(join(here, "anchors", `${name}${fp}.json`), JSON.stringify({ ...view, frame, heads }));
     continue;
   }
   if (existsSync(join(frames, "normals")))

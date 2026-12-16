@@ -54,6 +54,7 @@ Your god's own arms and weapon are drawn low in the view: the weapon in the righ
 
 - **Weapons still aim themselves,** at foes all around you, also behind.
 - **Red markers** at the screen's edges show monsters close behind or beside you; orange ones show missiles flying at you, and a gold one points to the boss.
+- **Monsters turn:** one crossing your view is seen in profile, one walking off shows its back; they face you to strike.
 - **The minimap** shows which way you look.
 - **Look speed** sets how fast the mouse turns.
 - **Esc** lets go of the mouse and pauses. Menus (level-up, the shop) free the mouse too; click into the game to look around again.

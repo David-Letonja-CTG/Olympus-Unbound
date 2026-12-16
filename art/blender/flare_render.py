@@ -98,7 +98,8 @@ except Exception as error:  # CPU rendering gives the same image, only slower
 
 eye = os.environ.get('VIEW', 'iso') == 'eye'
 if eye:
-    row = settings.get('FP_ROW', 5)
+    # FP_ROW in the environment picks another facing (render-all.mjs FP_FACING: 4 side, 3 away).
+    row = int(os.environ.get('FP_ROW', settings.get('FP_ROW', 5)))
     camera = sc.camera
     feet = Vector((0, 0, 0))  # the platform's origin: where the figure stands
 

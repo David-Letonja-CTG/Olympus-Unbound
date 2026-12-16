@@ -105,13 +105,27 @@ export interface EyeLevelView {
   readonly elevationIso: number;
 }
 
-/** An eye-level sheet: frame for frame the top-down sheet's, at twice its frame size, with its own normals. */
+/** Which way an eye-level figure is turned (spec: first-person-view / figures turn in first person). */
+export type Facing = 'toward' | 'side' | 'away';
+
+/** An eye-level sheet in another facing: the same frames and frame size, its own render's placement. */
+export interface EyeLevelFacing {
+  readonly url: string;
+  readonly normals: string;
+  readonly view: EyeLevelView;
+}
+
+/**
+ * An eye-level sheet: frame for frame the top-down sheet's, at twice its frame size, with its own normals; it faces
+ * the viewer, and may come in two more `facings` (side-on, away), each loaded only when first drawn (FW-18).
+ */
 export interface EyeLevelSheet {
   readonly url: string;
   readonly normals: string;
   readonly frameWidth: number;
   readonly frameHeight: number;
   readonly view: EyeLevelView;
+  readonly facings?: Readonly<Partial<Record<Exclude<Facing, 'toward'>, EyeLevelFacing>>>;
 }
 
 /**
