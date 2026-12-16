@@ -18,7 +18,7 @@
 
 - The god's arms and held weapon on screen in first person, at every quality, from Blender renders of the same models.
 - Walk bob and sway, turn lag, dash dip, hit jolt, fall and rise in code. The weapon's own strike comes from the render.
-- The same layering as top-down, so armour colour, skins and the evolution glow work without per-combination renders.
+- The same layering as top-down, so skins and the evolution glow work without per-combination renders.
 - No new cost to top-down players; a few MB, loaded lazily, for first person.
 
 **Non-Goals:**
@@ -28,57 +28,72 @@
 
 ## Decisions
 
-### 1. A third Blender view: `VIEW=hands`
+### 1. A third Blender view: `VIEW=hands`, with poses made for it
 
-`flare_render.py` gains `VIEW=hands`:
+**Found by a test render (2026-12-16).** Flare's own frames were rendered from the eyes first:
 
-- **Camera.** Perspective, at the `Head` bone's world position, offset a little back and up so the near clip does not cut the cheek. Aimed along the figure's facing (Flare's row 4, the right-facing direction it already renders) and tilted down by first person's default pitch. Field of view 62° vertical, aspect 16:9.
-- **Head hidden.** The head and hair vertices are hidden by bone weight (Head and Neck groups) so nothing of the face crosses the lens. A fixed head-hiding radius is the fallback, for meshes without those groups.
-- **Frames.** Only the frames the hands need:
-  - the stance (source 0–3);
-  - one strike per weapon kind: staff, longsword, hammer and scythe use the swing (12–15); wand and rod use the cast (24–27); longbow uses the shot (28–31).
-  - With the in-between frames (D15 pipeline) that is 8 + 8 = **16 frames**: stance 0–7, strike 8–15.
-  - The sheet holds the stance and the strike only; walking is done in code (decision 4).
-- **Frame size.** 512 × 288 (16:9), cropped to the lower right two thirds of the camera frame. The sheets hold only the region where the arm and weapon can appear, and a 16:9 frame maps onto the screen without distortion at any aspect by fitting the height.
-- **Normals and holdouts.** Normals come from the same render at half size. Each layer is rendered with the others as holdouts, exactly as `gear.py` does for top-down, so the layers stack on the same frame.
+- In the stance and the walk the hands hang some 50° below the line of sight, outside first person's 31° half view.
+- In the cast and the shot the camera sits inside the shoulders.
+
+So the hands are **posed for first person** instead (`hands.py`), still on Flare's models and rig:
+
+- **Only the arms.** Every vertex weighted mostly to a bone other than the arms' is deleted, and parts attached to other bones (head, laurel, helm, cuirass, cape) are hidden.
+- **The fingers** keep their grip from Flare's first stance frame; every other bone starts at rest.
+- **Hands by IK.** An IK constraint (chain of two) puts each hand at a keyed point given in metres from the eyes (forward, right, up), with the elbow toward a pole out and down.
+- **The weapon's direction.** A Copy Rotation on the hand turns it so the weapon's working end points along a keyed direction, with the knuckles toward a second one. The weapon's axis in the hand's own space was measured per body type and strike group in the rest pose of Flare's layer files (`AXES`). A per-body roll (`ROLLS`) fixes the heroine's bow.
+- **Keys.** Source frames 1–4 are the ready pose, breathing a centimetre; 5–8 are the strike. With the in-between frames (D15 pipeline) that is **16 frames**: ready 0–7, strike 8–15. The ready pose loops (4 → 1), and the strike's last in-between leads back to the ready pose (8 → 1).
+- **Camera.** Perspective at the eyes (the head bone's root, 12 cm up, in the rest pose), looking along the figure's facing, 62° vertical field of view like first person's, near clip 5 cm.
+
+The strike groups, from the test renders:
+
+| Group  | Weapons                                         | Strike                                                             |
+| ------ | ----------------------------------------------- | ------------------------------------------------------------------ |
+| thrust | thunder spear, trident, bident, spear of Athena | cocked back, then thrust toward the centre, the point forward      |
+| chop   | war hammer, soul scythe                         | raised over the shoulder, then brought down forward                |
+| slash  | flaming sword                                   | wound up over the right shoulder, then swept across to the left    |
+| cast   | lightning orb, thunderbolt                      | lifted, then pushed forward, the tip toward the centre             |
+| draw   | divine bow (left hand)                          | the right hand takes the string, draws it back and lets go         |
 
 Alternatives considered:
 
-- **Re-using the eye-level or isometric sheets, cropped.** These are seen from outside the figure; the arm would face the wrong way.
+- **Flare's frames from the eyes.** Shown above not to work.
+- **Flare's frames from a camera behind and above the shoulder.** The hands would show, but the perspective would not be first person's, and the swing would still leave the view.
+- **Re-using the eye-level or isometric sheets.** These are seen from outside the figure, so the arm would face the wrong way.
 - **A hand-drawn or procedural arm.** It would break D15 (one cast, one look) and not match the skins.
 
 ### 2. The sheets
 
-All sheets are per body type (hero or heroine), as the top-down layers are:
+| Layer   | Sheets                                                         | Count |
+| ------- | -------------------------------------------------------------- | ----- |
+| Arms    | `<god>_hands_<group>` (Zeus, Hades, Poseidon, Athena × 5 groups) | 20    |
+| Weapons | `weapon_<body>_<weapon>_hands` (10 weapons × hero, heroine)     | 20    |
 
-| Layer   | Sheets                                             | Count |
-| ------- | -------------------------------------------------- | ----- |
-| Arms    | `<god>_hands` (Zeus, Hades, Poseidon, Athena)      | 4     |
-| Armour  | `armour_<body>_<look>_hands`, neutral grey, tinted | 6     |
-| Weapons | `weapon_<body>_<weapon>_hands` (10 weapons)        | 20    |
-
-- **Strike per sheet.** The arms and armour sheets need the strike of every weapon kind, because the arm moves differently in a swing, a cast and a shot. So arms and armour sheets hold the stance plus **three** strikes: 8 + 3 × 8 = 32 frames, in the order swing, cast, shot. Weapon sheets hold the stance and their own kind's strike: 16 frames, with the strike in the slot its kind uses (the frame layout table in the README).
-- **Weapon kinds.** `WEAPON_KINDS` in `render-all.mjs` (staff, longsword, longbow, wand, rod) names each weapon's Flare file. A `STRIKE` table maps each kind to swing, cast or shot.
-- **Size estimate.** 30 sheets, each mostly transparent, about 0.2–0.6 MB: about 10–15 MB for all, of which a run loads 2–3 sheets.
-- **The manifest.** `AssetFile` gains `hands?: { frames, frameWidth, frameHeight }`. Gods' figures name their arms sheet (`figure.hands`), the gear files their hands versions, so `assets:check` can check:
-  - every god, armour look and weapon has hands;
+- **Arms per group.** The arm moves differently in each strike, so a god has one arms sheet per strike group. A run loads only the held weapon's group (two sheets: arms and weapon).
+- **Armour is not drawn.** The armour looks' only parts on the arms are the shoulder plates, which never came into view in the test renders.
+- **Weapon layers** are rendered on Flare's layer file for the weapon's kind (`WEAPON_KINDS`). Its body is already a holdout there, so it is stripped to the arms and hides the shaft inside the fist. The weapon sheet uses its own strike group.
+- **Frame size.** The whole 16:9 camera frame, so a sheet is drawn over the whole view and the perspective is first person's. The bow's arms reach both sides of the centre, so the frame is not cropped.
+  - Rendered at 1536 × 864, packed at half that: **768 × 432 per frame**, 16 frames in a 4 × 4 sheet (3072 × 1728, about 21 MB of graphics memory).
+  - Drawn at about 2.5× on a 1080p screen. If that looks soft in play, the frames grow in step 2 (more download and memory).
+- **Size estimate.** Each sheet is mostly transparent: about 0.3–0.8 MB, plus normals at half the size. About 25–35 MB for all 40, of which a run loads 2.
+- **The manifest.** `AssetFile` gains `hands?: { group, frames, frameWidth, frameHeight }`. Gods' figures name their arms sheets (`figure.hands`), weapons their hands sheets, so `assets:check` can check:
+  - every god has all five groups and every weapon both bodies;
   - frame counts and sizes;
   - normals at half size (FH-13).
-- **Skins.** `withSkins` adds `<god>_hands@<skin>` with the skin's recolour, as it does for the figure.
+- **Skins.** `withSkins` adds `<god>_hands_<group>@<skin>` with the skin's recolour, as it does for the figure.
 
 ### 3. Drawing: a hands layer in the first-person view
 
 A new `hands.ts` holds a `HandsView` class. It owns a small orthographic Three.js scene, drawn after the world and its post effects and before the 2D overlay (minimap, markers, HUD).
 
 - **Why after the post effects.** Glow and grading would otherwise bleed the world's bloom onto the arm, and the arm must never be fogged by the realm's darkness.
-- **Quads.** One quad per layer (arms, armour, weapon, weapon glow) with the same frame index, placed by `handsPlacement(width, height, phone)`:
-  - **Desktop.** The sheet's frame is fitted to 0.62 of the screen height, anchored to the bottom right. Its left edge stays right of the screen's centre (FH-1).
-  - **Phones** (narrow screens, touch controls). The frame is 0.5 of the height and sits lower, so the dash button and joystick stay clear.
+- **Quads.** One quad per layer (arms, weapon, weapon glow) with the same frame index, placed by `handsPlacement(width, height)`:
+  - The frame covers the view: its height is the screen's height, centred, so on a screen wider or narrower than 16:9 the perspective holds and the sides are cut or left empty.
+  - **Phones** (touch controls): the same, so the arm meets the screen's edge; the joystick and dash button are DOM above it.
   - The HUD is DOM above the canvas, so it stays on top without work.
 - **Shading.** A small lit-sprite shader:
   - colour times (ambient + the nearest lights at the god's position), with the normal sheet at Medium and High;
   - flat ambient plus light at Low, like the billboards' Low path;
-  - the armour tinted by `armourColor`; the glow quad additive, pulsing in `evolutionColor` as in top-down.
+  - the glow quad additive, pulsing in `evolutionColor` as in top-down.
   - The lights come from the view's existing light list (`lights.ts`) at the god's position, so a brazier lights the arm (FH-12).
 - **Loading.** `HandsView` asks Phaser's loader for the sheets it needs, the first time they are needed, through the same lazy path `EyeLevelSheets` uses:
   - a part whose sheet is not ready, or failed, is skipped (FH-11);
@@ -108,14 +123,14 @@ A new `hands.ts` holds a `HandsView` class. It owns a small orthographic Three.j
 - **Always-on weapons.** A weapon whose behavior is `continuous` (orbit) never fires in this sense, so its strike plays only on the ability (spec scenario in "The strike in first person").
 - **Rooms.** `strikes` goes into the snapshot next to `casts`; `SNAPSHOT_FORMAT` goes 11 → 12, so mismatched builds refuse each other as they do today (D16). Guests see their own strikes (FH-10).
 - **Pacing.** The strike plays its sheet frames at 20 fps (0.4 s, as top-down's swing). A new strike while one is less than half played is remembered and starts at the halfway point. Further ones are dropped. A strike past halfway restarts at once (FH-9).
-- **Which strike.** The weapon kind's slot in the arms and armour sheets (swing, cast or shot) and the weapon sheet's strike frames; the frame index is shared by all layers.
+- **Which strike.** The held weapon's strike group picks the arms sheet; both sheets share the frame index.
 
 ### State ownership
 
 | State                                                         | Owner                                                           |
 | ------------------------------------------------------------- | --------------------------------------------------------------- |
 | `strikes` counter                                             | Simulation (`Player`), carried by the snapshot                  |
-| Which weapon is held, armour look, colours                    | Simulation-derived (`playerLook`), read by the view             |
+| Which weapon is held, its evolution colour, the skin           | Simulation-derived (`playerLook`), read by the view             |
 | Hands motion, strike timing, loaded textures                  | Phaser layer (`first-person/hands.ts`), per view, never saved   |
 | Screen shake                                                  | Angular settings (save), passed to the view in `FirstPersonSettings` |
 | Sheets, placement data                                        | Content (`content/assets.ts`), through the manifest             |
@@ -134,14 +149,15 @@ Angular gains nothing new: no component, no per-frame update.
 
 ## Risks / Trade-offs
 
-- **Flare's animations were made to be seen from outside.** From the eye, a swing may pass through the lens or leave the frame, and a cast may hide the hand behind the forearm.
-  - Mitigation: tune the camera offset per body, and per kind if needed (script overrides, as eye-level framing does).
-  - If a kind's strike still reads poorly, that kind uses its stance frame with a code-made motion instead (a thrust or arc of the quad), recorded in tasks.
-- **Low-poly up close.** The Flare meshes are low-poly and their textures small. Seen at 0.62 of the screen height, the arm may look rough.
-  - Mitigation: render at 512 px with Cycles' smooth shading, and fit the arm so it fills the frame.
-  - If it still looks poor, render at 768 × 432 (more download).
-- **Covering threats.** The lower right shows enemies close to the god's right.
-  - Mitigation: the placement keeps the arm right of the centre; the arm is drawn opaque but small. FH-1 checks it in play at Low and High.
+- **Flare's animations from the eyes** were the main risk, and the test render confirmed it (decision 1). Posing the arms for first person resolves it.
+  - The remaining risk is taste: the poses are tuned by eye on test renders, and again in play (tasks).
+  - The heroine's bow still needs tuning in step 2.
+- **Low-poly up close.** The Flare meshes are low-poly, and the fists are simple.
+  - In the test renders, smooth shading makes them read as hands, not as polygons.
+  - A 768 × 432 frame is drawn at about 2.5× on a 1080p screen. If it looks soft in play, the frames grow in step 2 (more download and memory).
+- **Covering threats.** At rest the weapon stands to the right of the centre and the arm meets the screen's edge low. A strike crosses toward the centre for about a tenth of a second.
+  - FH-1 is checked in play at Low and High.
+- **Graphics memory.** Two sheets of about 21 MB, plus normals at a quarter of that, while first person is on. They are released when the god's weapon changes group and when first person is left.
 - **Motion sickness.** Bob and sway can make some players ill. They are small, and Screen shake off removes them.
 - **Snapshot format bump.** Hosts and guests on different builds cannot play together across the release, as with every format bump.
-- **Render time.** About 30 sheets × 1–3 minutes on the GPU.
+- **Render time.** 40 sheets × 1.5–3 minutes on the GPU.

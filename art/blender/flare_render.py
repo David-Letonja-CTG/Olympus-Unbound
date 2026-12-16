@@ -137,6 +137,29 @@ platform = bpy.data.objects['RenderPlatform']
 platform.rotation_euler.z = -(row + 1) * math.radians(45)  # render8dirs.py turned it -45 degrees per row
 os.makedirs(out, exist_ok=True)
 
+if os.environ.get('VIEW', 'iso') == 'hands':
+    def knob(name, default):
+        return float(os.environ.get(name, settings.get(name, default)))
+
+    # The god's own eyes (spec: asset-pipeline / hands sheets): a perspective camera with first person's field of
+    # view at the eyes the hands were posed from (hands.py), looking along the figure's facing.
+    eye_point, fwd = settings['HANDS']['eye'], settings['HANDS']['forward']
+    data = bpy.data.cameras.new('HandsEye')
+    data.type = 'PERSP'
+    data.sensor_fit = 'VERTICAL'
+    data.angle_y = math.radians(knob('HANDS_FOV', 62))
+    data.clip_start = knob('HANDS_CLIP', 0.05)
+    cam = bpy.data.objects.new('HandsEye', data)
+    sc.collection.objects.link(cam)
+    cam.location = eye_point
+    cam.rotation_mode = 'QUATERNION'
+    cam.rotation_quaternion = fwd.to_track_quat('-Z', 'Y')
+    sc.camera = cam
+    sc.render.resolution_x = int(knob('HANDS_WIDTH', 1024))
+    sc.render.resolution_y = int(knob('HANDS_HEIGHT', 576))
+    if shadow:
+        shadow.hide_render = True
+
 # In-between frames (spec: asset-pipeline / character art): after every source frame f comes a pose halfway to the
 # next one, so sheet frame 2 * (f - first) is f and the frame after it is the in-between. A loop's last frame
 # blends back to the loop's first; the very last frame is repeated. The blend is of the evaluated poses, not a

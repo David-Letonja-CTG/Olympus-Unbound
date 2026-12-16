@@ -23,7 +23,7 @@ In first person, the run SHALL be drawn from the eyes of the player's god: the c
 
 ### Requirement: The god's hands in first person
 
-In first person the player's god SHALL show its arms holding its held weapon (the strongest, as on its run figure in top-down), in front of the world and below and to the right of the screen's centre. They SHALL wear the god's armour look in the armour's colour and its skin. An evolved weapon SHALL glow in its evolution's colour. They SHALL NOT cover the screen's centre, and the HUD SHALL stay above them.
+In first person the player's god SHALL show its arms holding its held weapon (the strongest, as on its run figure in top-down), in front of the world, low in the view and beside its centre: a weapon of the right hand to the right, the bow in the left hand to the left. The arms SHALL be the god's own, in its skin, and an evolved weapon SHALL glow in its evolution's colour. At rest they SHALL NOT cover the screen's centre; a strike MAY cross it for a moment. The HUD SHALL stay above them.
 
 #### Scenario: FH-1 Zeus's hands
 
@@ -35,10 +35,15 @@ In first person the player's god SHALL show its arms holding its held weapon (th
 - **WHEN** the god's lightning orb rises above the thunder spear as its strongest weapon
 - **THEN** the hands hold the lightning orb from then on, as the run figure does in top-down
 
-#### Scenario: FH-3 Armour, skin and evolution
+#### Scenario: FH-3 Skin and evolution
 
-- **WHEN** the god wears armour at its second look, plays in a skin, and its held weapon has evolved
-- **THEN** the arms show the second armour look in the armour's colour and the skin's colours, and the weapon glows in its evolution's colour
+- **WHEN** the god plays in a skin and its held weapon has evolved
+- **THEN** the arms show the skin's colours, and the weapon glows in its evolution's colour
+
+#### Scenario: FH-17 The bow
+
+- **WHEN** the god holds the divine bow in first person
+- **THEN** the bow is drawn in the left hand to the left of the view's centre, and the right hand draws its string when it shoots
 
 ### Requirement: Hands move with the god
 
@@ -66,12 +71,12 @@ The hands SHALL rest still while the god stands, bob and sway in step with its w
 
 ### Requirement: The strike in first person
 
-When the held weapon attacks, or the god's ability fires, the hands SHALL play the weapon's strike: a swing for staffs, spears, the hammer, the scythe and the sword, a cast for the wand and the rod, and a shot for the bow. A strike SHALL NOT restart before half of it has played, so a fast weapon strikes in a steady rhythm. A weapon that is always at work (orbiting orbs) SHALL strike only when the ability fires. In a room a guest SHALL see their own god's strikes. The strike SHALL be drawing only.
+When the held weapon attacks, or the god's ability fires, the hands SHALL play the weapon's strike: a thrust for the spears, a chop for the hammer and the scythe, a slash for the sword, a cast for the orb and the bolt, and a draw for the bow. A strike SHALL NOT restart before half of it has played, so a fast weapon strikes in a steady rhythm. A weapon that is always at work (orbiting orbs) SHALL strike only when the ability fires. In a room a guest SHALL see their own god's strikes. The strike SHALL be drawing only.
 
 #### Scenario: FH-8 The spear strikes
 
 - **WHEN** Zeus's thunder spear throws in first person
-- **THEN** the hands play the spear's swing once and return to rest
+- **THEN** the hands thrust the spear forward once and return to rest
 
 #### Scenario: FH-9 A fast weapon
 
@@ -85,7 +90,7 @@ When the held weapon attacks, or the god's ability fires, the hands SHALL play t
 
 ### Requirement: Hands load with first person
 
-The hands' sheets SHALL load the first time first person needs them, at every quality, and only those of the god's arms, its armour look and its held weapon. Until a sheet has arrived, or if it fails to load, its part SHALL NOT be drawn (no placeholder) and the run SHALL play on. The hands SHALL be shaded by the lights at the god and the realm's ambient light, from their normal sheets at Medium and High.
+The hands' sheets SHALL load the first time first person needs them, at every quality, and only those of the god's arms for the held weapon's strike and of the held weapon. Until a sheet has arrived, or if it fails to load, its part SHALL NOT be drawn (no placeholder) and the run SHALL play on. The hands SHALL be shaded by the lights at the god and the realm's ambient light, from their normal sheets at Medium and High.
 
 #### Scenario: FH-11 A sheet that fails
 
