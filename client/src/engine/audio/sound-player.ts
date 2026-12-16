@@ -64,6 +64,19 @@ export type SoundCue =
   | 'impact'
   | 'whoosh'
   | 'bossRoar'
+  // A monster near the god, by its voice class (spec: world-sound / the horde's sound).
+  | 'growlBeast'
+  | 'growlFlyer'
+  | 'growlShade'
+  | 'growlBrute'
+  | 'growlSerpent'
+  // The local god's steps, by the footing underfoot (spec: world-sound / footsteps).
+  | 'stepSoft'
+  | 'stepHard'
+  | 'stepWet'
+  | 'stepSand'
+  | 'stepCrunch'
+  | 'stepIce'
   // The interface and the run.
   | 'levelUp'
   | 'choose'
@@ -143,6 +156,101 @@ const note = (
 ) => o(wave, hz, hz, duration, gain, { delay, attack: 0.01, detune: 6 });
 
 export const CUES: Record<SoundCue, Cue> = {
+  // ------------------------------------------------------------------------------------- the horde's voices
+  // Short and wide in pitch, so many of them stay a texture (spec: WS-10); one at most every 0.7 s (the scene).
+  growlBeast: {
+    bus: 'enemy',
+    vary: 0.14,
+    reverb: 0.12,
+    voices: [
+      o('sawtooth', 160, 95, 0.32, 0.03, { drive: 0.55, attack: 0.03, detune: 18 }),
+      n(1100, 380, 0.28, 0.035, { q: 2, attack: 0.02 }),
+    ],
+  },
+  growlFlyer: {
+    bus: 'enemy',
+    vary: 0.12,
+    reverb: 0.15,
+    voices: [
+      o('square', 1300, 2000, 0.12, 0.012, { attack: 0.01 }),
+      o('sine', 1900, 1250, 0.2, 0.02, { delay: 0.05, detune: 30 }),
+    ],
+  },
+  growlShade: {
+    bus: 'enemy',
+    vary: 0.1,
+    reverb: 0.45,
+    voices: [
+      o('sine', 320, 230, 0.8, 0.028, { attack: 0.25, detune: 28 }),
+      n(700, 300, 0.7, 0.018, { filter: 'lowpass', attack: 0.2 }),
+    ],
+  },
+  growlBrute: {
+    bus: 'enemy',
+    vary: 0.12,
+    reverb: 0.1,
+    voices: [
+      o('sawtooth', 100, 72, 0.24, 0.035, { drive: 0.7, attack: 0.015 }),
+      n(320, 170, 0.2, 0.03, { q: 1.5 }),
+    ],
+  },
+  growlSerpent: {
+    bus: 'enemy',
+    vary: 0.1,
+    reverb: 0.1,
+    voices: [
+      n(5200, 4200, 0.55, 0.03, { filter: 'highpass', attack: 0.06 }),
+      n(2600, 2200, 0.45, 0.012, { q: 4, attack: 0.08 }),
+    ],
+  },
+  // ------------------------------------------------------------------------------------------- footsteps
+  stepSoft: {
+    bus: 'player',
+    gap: 60,
+    vary: 0.15,
+    voices: [n(520, 200, 0.09, 0.15, { filter: 'lowpass' }), o('sine', 85, 55, 0.07, 0.105)],
+  },
+  stepHard: {
+    bus: 'player',
+    gap: 60,
+    vary: 0.15,
+    reverb: 0.12,
+    voices: [n(1900, 900, 0.05, 0.12, { q: 2 }), o('triangle', 150, 95, 0.05, 0.105)],
+  },
+  stepWet: {
+    bus: 'player',
+    gap: 60,
+    vary: 0.15,
+    voices: [n(950, 380, 0.15, 0.135, { q: 3 }), o('sine', 320, 170, 0.08, 0.06, { delay: 0.02 })],
+  },
+  stepSand: {
+    bus: 'player',
+    gap: 60,
+    vary: 0.15,
+    voices: [
+      n(2600, 1500, 0.16, 0.084, { filter: 'highpass', attack: 0.03 }),
+      n(500, 250, 0.08, 0.06, { filter: 'lowpass' }),
+    ],
+  },
+  stepCrunch: {
+    bus: 'player',
+    gap: 60,
+    vary: 0.15,
+    voices: [
+      n(3100, 1500, 0.08, 0.12, { q: 1.5 }),
+      n(1300, 900, 0.05, 0.09, { q: 2, delay: 0.03 }),
+    ],
+  },
+  stepIce: {
+    bus: 'player',
+    gap: 60,
+    vary: 0.15,
+    reverb: 0.2,
+    voices: [
+      n(4200, 3000, 0.04, 0.105, { filter: 'highpass' }),
+      o('sine', 2500, 1800, 0.05, 0.036),
+    ],
+  },
   // ------------------------------------------------------------------------------------------- weapons
   // A crackling javelin: a bright zap and a hiss of air.
   spear: {
@@ -724,6 +832,7 @@ export class SoundPlayer {
   private context: AudioContext | undefined;
   private master: GainNode | undefined;
   private reverb: GainNode | undefined;
+  private limiter: DynamicsCompressorNode | undefined;
   private readonly buses = new Map<Bus, GainNode>();
   private noise: AudioBuffer | undefined;
   /** Decoded recordings by manifest id. */
@@ -732,6 +841,10 @@ export class SoundPlayer {
   private readonly lastPlayed = new Map<SoundCue, number>();
   private readonly voices = new Map<Bus, number>();
   private listener: Listener = { x: 0, y: 0, halfWidth: 0 };
+  /** Sounds played lately, fading with a half-second time constant: how loud the fight is (spec: world-sound). */
+  private busyLevel = 0;
+  private busyAt = 0;
+  private ambienceBus: GainNode | undefined;
 
   /** `resumeWhen`: whether sound is wanted now (the menus' player sleeps during runs). */
   constructor(
@@ -751,6 +864,7 @@ export class SoundPlayer {
       limiter.attack.value = 0.003;
       limiter.release.value = 0.2;
       limiter.connect(this.master);
+      this.limiter = limiter;
       this.master.connect(ctx.destination);
       // A small stone hall: a generated, decaying impulse.
       const convolver = ctx.createConvolver();
@@ -773,6 +887,40 @@ export class SoundPlayer {
       // No audio available (old browser or tests): stay silent.
       this.context = undefined;
     }
+  }
+
+  /** Where sounds are heard from now. */
+  get heardFrom(): Listener {
+    return this.listener;
+  }
+
+  /** How loud the fight is: about the number of cues played in the last half second. */
+  get busy(): number {
+    const ctx = this.context;
+    if (!ctx) return 0;
+    return this.busyLevel * Math.exp(-(ctx.currentTime - this.busyAt) / 0.5);
+  }
+
+  /**
+   * Where a realm's soundscape plays (spec: world-sound / realm ambience): its own bus into the limiter, under the
+   * effects volume, with the room reverb to send to. Undefined without audio.
+   */
+  soundscapeOutput():
+    | { readonly context: AudioContext; readonly bus: GainNode; readonly reverb: GainNode }
+    | undefined {
+    const ctx = this.context;
+    if (!ctx || !this.reverb || !this.limiter) return undefined;
+    if (!this.ambienceBus) {
+      this.ambienceBus = ctx.createGain();
+      this.ambienceBus.gain.value = 0.8;
+      this.ambienceBus.connect(this.limiter);
+    }
+    return { context: ctx, bus: this.ambienceBus, reverb: this.reverb };
+  }
+
+  /** Whether sound plays at all now: audio running and the effects volume above zero (WS-5). */
+  get audible(): boolean {
+    return !!this.context && this.context.state === 'running' && this.volume > 0;
   }
 
   /** The audio context, shared with the music (spec: music); undefined without audio. */
@@ -809,8 +957,11 @@ export class SoundPlayer {
     }
   }
 
-  /** Plays `cue`; with `at`, a world position, it is panned and faded by where that is relative to the view. */
-  play(cue: SoundCue, at?: { readonly x: number; readonly y: number }): void {
+  /**
+   * Plays `cue`; with `at`, a world position, it is panned and faded by where that is relative to the view.
+   * `loudness` scales it (footsteps are quieter top-down).
+   */
+  play(cue: SoundCue, at?: { readonly x: number; readonly y: number }, loudness = 1): void {
     const ctx = this.context;
     if (!ctx || !this.master || this.volume <= 0 || ctx.state !== 'running') return;
     const def = CUES[cue];
@@ -821,10 +972,12 @@ export class SoundPlayer {
       at && this.listener.halfWidth > 0 ? placement(at.x, at.y, this.listener) : undefined;
     if (place && place.gain < 0.03) return;
     this.lastPlayed.set(cue, now);
+    this.busyLevel = this.busy + 1;
+    this.busyAt = now;
 
     // One chain per play: the voices → gain (placement) → pan → its bus, and a send to the reverb.
     const out = ctx.createGain();
-    out.gain.value = place?.gain ?? 1;
+    out.gain.value = (place?.gain ?? 1) * loudness;
     const pan = ctx.createStereoPanner();
     pan.pan.value = place?.pan ?? 0;
     out.connect(pan);

@@ -42,6 +42,7 @@ const ARTEMIS_ENEMIES: readonly EnemyDefinition[] = [
   {
     id: 'curete_raider',
     name: 'Curete Raider',
+    voice: 'brute',
     health: 32,
     speed: 76,
     damage: 7,
@@ -55,6 +56,7 @@ const ARTEMIS_ENEMIES: readonly EnemyDefinition[] = [
   {
     id: 'hunting_hound',
     name: 'Hunting Hound',
+    voice: 'beast',
     health: 38,
     speed: 140,
     damage: 8,
@@ -68,6 +70,7 @@ const ARTEMIS_ENEMIES: readonly EnemyDefinition[] = [
   {
     id: 'nymph_of_artemis',
     name: 'Nymph of Artemis',
+    voice: 'shade',
     health: 46,
     speed: 86,
     damage: 6,
@@ -89,6 +92,7 @@ const ARTEMIS_ENEMIES: readonly EnemyDefinition[] = [
   {
     id: 'wild_centaur',
     name: 'Wild Centaur',
+    voice: 'beast',
     health: 100,
     speed: 100,
     damage: 14,
@@ -171,6 +175,12 @@ const FOREST_OF_CALYDON: RealmDefinition = {
   ],
   // A silver moonlit night in a flowering forest.
   atmosphere: {
+    // What it sounds like, synthesized (spec: world-sound / realm ambience).
+    soundscape: [
+      { layer: 'insects', gain: 0.6 },
+      { layer: 'wind', gain: 0.5 },
+      { layer: 'frogs', gain: 0.3 },
+    ],
     ambient: 0x7a8aa0,
     fog: 0x98a8b8,
     particles: 0xf0f4ff,

@@ -37,6 +37,7 @@ const APPLES_ENEMIES: readonly EnemyDefinition[] = [
   {
     id: 'golden_serpent',
     name: 'Golden Serpent',
+    voice: 'serpent',
     health: 28,
     speed: 80,
     damage: 7,
@@ -50,6 +51,7 @@ const APPLES_ENEMIES: readonly EnemyDefinition[] = [
   {
     id: 'hesperian_harpy',
     name: 'Hesperian Harpy',
+    voice: 'flyer',
     health: 42,
     speed: 130,
     damage: 9,
@@ -63,6 +65,7 @@ const APPLES_ENEMIES: readonly EnemyDefinition[] = [
   {
     id: 'hesperid',
     name: 'Hesperid',
+    voice: 'shade',
     health: 46,
     speed: 84,
     damage: 6,
@@ -84,6 +87,7 @@ const APPLES_ENEMIES: readonly EnemyDefinition[] = [
   {
     id: 'garden_colossus',
     name: 'Garden Colossus',
+    voice: 'brute',
     health: 130,
     speed: 60,
     damage: 15,
@@ -173,6 +177,12 @@ const GARDEN_OF_HESPERIDES: RealmDefinition = {
   ],
   // A golden spring evening: deep green orchards, warm light, blossoms on the breeze.
   atmosphere: {
+    // What it sounds like, synthesized (spec: world-sound / realm ambience).
+    soundscape: [
+      { layer: 'insects', gain: 0.7 },
+      { layer: 'wind', gain: 0.4 },
+      { layer: 'water', gain: 0.2 },
+    ],
     ambient: 0x98a070,
     fog: 0xc0c088,
     particles: 0xffe070,

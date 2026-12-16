@@ -21,6 +21,12 @@ export const MOUNT_OLYMPUS: RealmDefinition = {
   ],
   // Moonlit night: cold ambient light, pale fog, embers drifting from the burning temples.
   atmosphere: {
+    // What it sounds like, synthesized (spec: world-sound / realm ambience).
+    soundscape: [
+      { layer: 'wind', gain: 0.8 },
+      { layer: 'insects', gain: 0.4 },
+      { layer: 'fire', gain: 0.2 },
+    ],
     ambient: 0x5a6282,
     fog: 0x8a93ad,
     particles: 0xff9a4a,
@@ -348,6 +354,13 @@ export const THE_UNDERWORLD: RealmDefinition = {
   ],
   // A sunless sky: cold violet light, grey-blue mist, soul-wisps drifting instead of embers.
   atmosphere: {
+    // What it sounds like, synthesized (spec: world-sound / realm ambience).
+    soundscape: [
+      { layer: 'drips', gain: 0.8 },
+      { layer: 'fire', gain: 0.5 },
+      { layer: 'water', gain: 0.4 },
+      { layer: 'wind', gain: 0.15 },
+    ],
     ambient: 0x5e6090,
     fog: 0x5c6290,
     particles: 0x8fdcff,
@@ -671,6 +684,12 @@ export const LERNAEAN_MARSH: RealmDefinition = {
   ],
   // Mist on still water: a cold green-grey light, low fog, drifting marsh-lights.
   atmosphere: {
+    // What it sounds like, synthesized (spec: world-sound / realm ambience).
+    soundscape: [
+      { layer: 'frogs', gain: 0.9 },
+      { layer: 'insects', gain: 0.6 },
+      { layer: 'water', gain: 0.5 },
+    ],
     ambient: 0x5c6a5c,
     fog: 0x6e8070,
     particles: 0xb8ff8a,
@@ -968,6 +987,11 @@ export const AEGEAN_SHORE: RealmDefinition = {
   ],
   // Moonlight on the sea: a cool silver-blue light, sea mist, spray drifting on the wind.
   atmosphere: {
+    // What it sounds like, synthesized (spec: world-sound / realm ambience).
+    soundscape: [
+      { layer: 'waves', gain: 0.9 },
+      { layer: 'wind', gain: 0.5 },
+    ],
     ambient: 0x6a7290,
     fog: 0x8a98b4,
     particles: 0xd8ecff,
@@ -1265,6 +1289,12 @@ export const LABYRINTH_OF_CRETE: RealmDefinition = {
   ],
   // Underground: warm, low torchlight in dust, embers drifting; no moon.
   atmosphere: {
+    // What it sounds like, synthesized (spec: world-sound / realm ambience).
+    soundscape: [
+      { layer: 'wind', gain: 0.35 },
+      { layer: 'fire', gain: 0.5 },
+      { layer: 'drips', gain: 0.3 },
+    ],
     ambient: 0x6a5a4c,
     fog: 0x8a7458,
     particles: 0xffb070,
@@ -1562,6 +1592,12 @@ export const MOUNT_OTHRYS: RealmDefinition = {
   ],
   // Black stone under a storm sky: a cold ash-grey light and fog, so the crimson host stands out; embers on the wind.
   atmosphere: {
+    // What it sounds like, synthesized (spec: world-sound / realm ambience).
+    soundscape: [
+      { layer: 'lava', gain: 0.6 },
+      { layer: 'wind', gain: 0.6 },
+      { layer: 'fire', gain: 0.4 },
+    ],
     ambient: 0x6e6266,
     fog: 0x4e4648,
     particles: 0xff9a5a,

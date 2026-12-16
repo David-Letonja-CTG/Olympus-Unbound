@@ -355,6 +355,8 @@ export interface EnemyDefinition {
   /** 0 = full knockback, 1 = immovable. */
   readonly knockbackResist: number;
   readonly behavior: EnemyBehavior;
+  /** How it growls or calls near the god (spec: world-sound / the horde's sound); default beast. */
+  readonly voice?: EnemyVoice;
   readonly visual: Visual;
 }
 
@@ -521,6 +523,13 @@ export type GrowthKind = 'grass' | 'reeds' | 'pebbles' | 'shards';
 
 /** How steps on a terrain sound (spec: world-sound / footsteps); soft when not named. */
 export type FootingSound = 'soft' | 'hard' | 'wet' | 'sand' | 'crunch' | 'ice';
+
+/** A monster's voice class (spec: world-sound / the horde's sound). */
+export type EnemyVoice = 'beast' | 'flyer' | 'shade' | 'brute' | 'serpent';
+
+/** A layer of a realm's soundscape, synthesized (spec: world-sound / realm ambience). */
+export type SoundscapeLayer =
+  'wind' | 'water' | 'waves' | 'fire' | 'insects' | 'frogs' | 'drips' | 'lava';
 
 export type TerrainTexture =
   'slabs' | 'cobbles' | 'cracks' | 'ripples' | 'ash' | 'mud' | 'grass' | 'earth' | 'moss';
@@ -871,6 +880,8 @@ export interface RealmDefinition {
     readonly moon?: boolean;
     readonly ambience?: Ambience;
     readonly skyline?: Skyline;
+    /** What the realm sounds like, layer by layer with each one's loudness 0–1 (spec: world-sound / realm ambience). */
+    readonly soundscape?: readonly { readonly layer: SoundscapeLayer; readonly gain: number }[];
   };
   readonly map: MapGenConfig;
   /** Lore lines and tips for the loading screen. */

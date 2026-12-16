@@ -36,6 +36,7 @@ const BOREAS_ENEMIES: readonly EnemyDefinition[] = [
   {
     id: 'frozen_warrior',
     name: 'Frozen Warrior',
+    voice: 'brute',
     health: 32,
     speed: 72,
     damage: 7,
@@ -49,6 +50,7 @@ const BOREAS_ENEMIES: readonly EnemyDefinition[] = [
   {
     id: 'snow_harpy',
     name: 'Snow Harpy',
+    voice: 'flyer',
     health: 42,
     speed: 132,
     damage: 9,
@@ -62,6 +64,7 @@ const BOREAS_ENEMIES: readonly EnemyDefinition[] = [
   {
     id: 'hyperborean_archer',
     name: 'Hyperborean Archer',
+    voice: 'brute',
     health: 50,
     speed: 86,
     damage: 6,
@@ -83,6 +86,7 @@ const BOREAS_ENEMIES: readonly EnemyDefinition[] = [
   {
     id: 'frost_gigas',
     name: 'Frost Gigas',
+    voice: 'brute',
     health: 130,
     speed: 62,
     damage: 15,
@@ -160,6 +164,8 @@ const PEAKS_OF_THRACE: RealmDefinition = {
   ],
   // A pale, windy night: blue-white snow, grey rock and the steam of the springs.
   atmosphere: {
+    // What it sounds like, synthesized (spec: world-sound / realm ambience).
+    soundscape: [{ layer: 'wind', gain: 1.0 }],
     ambient: 0x7888a8,
     fog: 0xb0c0d8,
     particles: 0xe8f4ff,

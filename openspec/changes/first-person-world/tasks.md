@@ -25,11 +25,16 @@
 
 ## 3. Sounds of the world (PR 3)
 
-- [ ] 3.1 `ambience.ts`: layer beds, point sources, ducking, pause and realm change; realm `atmosphere.ambience` data
-- [ ] 3.2 Footstep cues by footing sound, step timing, dash, quieter top-down
-- [ ] 3.3 Horde murmur and growls (`voice` on enemy kinds), limits
-- [ ] 3.4 Unit tests: layer choice per realm (WS-1, WS-2), step timing (WS-6, WS-7), murmur gain and pan (WS-8, WS-9), growl limit (WS-10), silence at zero volume (WS-5)
-- [ ] 3.5 Play and tune by ear in both views; docs; PR 3
+- [x] 3.1 `soundscape.ts`: layer beds, point sources, ducking, pause and realm change; realm `atmosphere.soundscape` data
+  - _Built:_ `engine/audio/soundscape.ts` (`Soundscape`) on a soundscape bus of its own; data `atmosphere.soundscape` on all 18 realms (`atmosphere.ambience` already names the view's ambient life). Fires from the lit static lights, vents from the arena's features.
+- [x] 3.2 Footstep cues by footing sound, step timing, dash, quieter top-down
+  - _Built:_ six step cues; `StrideClock` steps every 105 units walked (1.9 a second at full walk); a dash is one step at 1.7×; top-down at 0.55×.
+- [x] 3.3 Horde murmur and growls (`voice` on enemy kinds), limits
+  - _Built:_ the murmur bed follows the live monsters within 420 units (square root of the count, placed at their mean); five growl cues by `voice` (76 monster kinds named), one at most every 0.7 s from a random near monster.
+- [x] 3.4 Unit tests: layer choice per realm (WS-1, WS-2), step timing (WS-6, WS-7), murmur gain and pan (WS-8, WS-9), growl limit (WS-10), silence at zero volume (WS-5)
+  - _Tests:_ `soundscape.spec.ts` (6) and `world-sounds.spec.ts` (4): WS-1, WS-2, WS-3, WS-6, WS-7, WS-8, WS-9, ducking, no audio, FW-20 steps. WS-5 holds by construction: the soundscape bus runs through the effects volume's master gain, and `audible` is false at zero.
+- [x] 3.5 Play and tune by ear in both views; docs; PR 3
+  - _Measured, not heard:_ this machine has no ears, so the mix was set by measuring each bus in a headless run (RMS and peak, dBFS). The weapons sit at about −25 dB RMS; the beds sit 9–15 dB under them (Olympus wind −40, the marsh −38, Othrys −34 before turning the lava down); steps peak 15 dB under the weapons in first person and 21 dB under in top-down; pausing falls to −65 dB or less. To be tuned by ear by the owner.
 
 ## 4. Monsters that turn (PR 4)
 

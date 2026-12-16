@@ -8,6 +8,7 @@ export const ENEMIES: readonly EnemyDefinition[] = [
   {
     id: 'satyr',
     name: 'Satyr',
+    voice: 'beast',
     health: 22,
     speed: 78,
     damage: 5,
@@ -21,6 +22,7 @@ export const ENEMIES: readonly EnemyDefinition[] = [
   {
     id: 'harpy',
     name: 'Harpy',
+    voice: 'flyer',
     health: 14,
     speed: 128,
     damage: 5,
@@ -34,6 +36,7 @@ export const ENEMIES: readonly EnemyDefinition[] = [
   {
     id: 'stymphalian_bird',
     name: 'Stymphalian Bird',
+    voice: 'flyer',
     health: 7,
     speed: 150,
     damage: 4,
@@ -47,6 +50,7 @@ export const ENEMIES: readonly EnemyDefinition[] = [
   {
     id: 'corrupted_hoplite',
     name: 'Corrupted Hoplite',
+    voice: 'brute',
     health: 85,
     speed: 58,
     damage: 12,
@@ -60,6 +64,7 @@ export const ENEMIES: readonly EnemyDefinition[] = [
   {
     id: 'centaur_archer',
     name: 'Centaur Archer',
+    voice: 'beast',
     health: 40,
     speed: 95,
     damage: 6,
@@ -80,6 +85,7 @@ export const ENEMIES: readonly EnemyDefinition[] = [
   {
     id: 'minotaur',
     name: 'Minotaur',
+    voice: 'beast',
     health: 120,
     speed: 70,
     damage: 14,
@@ -100,6 +106,7 @@ export const ENEMIES: readonly EnemyDefinition[] = [
   {
     id: 'fallen_oracle',
     name: 'Fallen Oracle',
+    voice: 'shade',
     health: 60,
     speed: 70,
     damage: 6,
@@ -119,6 +126,7 @@ export const ENEMIES: readonly EnemyDefinition[] = [
   {
     id: 'marble_sentinel',
     name: 'Marble Sentinel',
+    voice: 'brute',
     health: 320,
     speed: 44,
     damage: 24,
@@ -133,6 +141,7 @@ export const ENEMIES: readonly EnemyDefinition[] = [
   {
     id: 'shade',
     name: 'Shade',
+    voice: 'shade',
     health: 18,
     speed: 74,
     damage: 5,
@@ -146,6 +155,7 @@ export const ENEMIES: readonly EnemyDefinition[] = [
   {
     id: 'fury',
     name: 'Fury',
+    voice: 'flyer',
     health: 20,
     speed: 132,
     damage: 6,
@@ -159,6 +169,7 @@ export const ENEMIES: readonly EnemyDefinition[] = [
   {
     id: 'lampad',
     name: 'Lampad',
+    voice: 'shade',
     health: 38,
     speed: 82,
     damage: 5,
@@ -180,6 +191,7 @@ export const ENEMIES: readonly EnemyDefinition[] = [
   {
     id: 'orthrus',
     name: 'Orthrus',
+    voice: 'beast',
     health: 95,
     speed: 92,
     damage: 12,
@@ -201,6 +213,7 @@ export const ENEMIES: readonly EnemyDefinition[] = [
   {
     id: 'swamp_serpent',
     name: 'Swamp Serpent',
+    voice: 'serpent',
     health: 12,
     speed: 140,
     damage: 4,
@@ -214,6 +227,7 @@ export const ENEMIES: readonly EnemyDefinition[] = [
   {
     id: 'giant_crab',
     name: 'Giant Crab',
+    voice: 'beast',
     health: 140,
     speed: 46,
     damage: 16,
@@ -227,6 +241,7 @@ export const ENEMIES: readonly EnemyDefinition[] = [
   {
     id: 'lamia',
     name: 'Lamia',
+    voice: 'serpent',
     health: 60,
     speed: 96,
     damage: 10,
@@ -247,6 +262,7 @@ export const ENEMIES: readonly EnemyDefinition[] = [
   {
     id: 'naiad',
     name: 'Naiad',
+    voice: 'shade',
     health: 36,
     speed: 78,
     damage: 5,
@@ -269,6 +285,7 @@ export const ENEMIES: readonly EnemyDefinition[] = [
   {
     id: 'drowned_sailor',
     name: 'Drowned Sailor',
+    voice: 'shade',
     health: 26,
     speed: 70,
     damage: 6,
@@ -282,6 +299,7 @@ export const ENEMIES: readonly EnemyDefinition[] = [
   {
     id: 'siren',
     name: 'Siren',
+    voice: 'shade',
     health: 32,
     speed: 92,
     damage: 5,
@@ -303,6 +321,7 @@ export const ENEMIES: readonly EnemyDefinition[] = [
   {
     id: 'triton',
     name: 'Triton',
+    voice: 'brute',
     health: 85,
     speed: 88,
     damage: 12,
@@ -324,6 +343,7 @@ export const ENEMIES: readonly EnemyDefinition[] = [
   {
     id: 'curete',
     name: 'Curete',
+    voice: 'brute',
     health: 34,
     speed: 96,
     damage: 7,
@@ -337,6 +357,7 @@ export const ENEMIES: readonly EnemyDefinition[] = [
   {
     id: 'bronze_guardian',
     name: 'Bronze Guardian',
+    voice: 'brute',
     health: 220,
     speed: 52,
     damage: 16,
@@ -350,6 +371,7 @@ export const ENEMIES: readonly EnemyDefinition[] = [
   {
     id: 'snake_priestess',
     name: 'Snake Priestess',
+    voice: 'serpent',
     health: 36,
     speed: 88,
     damage: 5,
@@ -372,6 +394,7 @@ export const ENEMIES: readonly EnemyDefinition[] = [
   {
     id: 'titan_soldier',
     name: 'Titan Soldier',
+    voice: 'brute',
     health: 60,
     speed: 84,
     damage: 12,
@@ -385,6 +408,7 @@ export const ENEMIES: readonly EnemyDefinition[] = [
   {
     id: 'ker',
     name: 'Ker',
+    voice: 'shade',
     health: 44,
     speed: 100,
     damage: 7,
@@ -406,6 +430,7 @@ export const ENEMIES: readonly EnemyDefinition[] = [
   {
     id: 'gigas',
     name: 'Gigas',
+    voice: 'brute',
     health: 320,
     speed: 48,
     damage: 22,
@@ -419,6 +444,7 @@ export const ENEMIES: readonly EnemyDefinition[] = [
   {
     id: 'kampe_scorpion',
     name: 'Scorpion of Kampe',
+    voice: 'beast',
     health: 110,
     speed: 76,
     damage: 15,

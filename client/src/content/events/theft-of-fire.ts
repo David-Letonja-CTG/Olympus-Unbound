@@ -36,6 +36,7 @@ const FIRE_ENEMIES: readonly EnemyDefinition[] = [
   {
     id: 'ash_shade',
     name: 'Ash Shade',
+    voice: 'shade',
     health: 30,
     speed: 76,
     damage: 7,
@@ -49,6 +50,7 @@ const FIRE_ENEMIES: readonly EnemyDefinition[] = [
   {
     id: 'cinder_harpy',
     name: 'Cinder Harpy',
+    voice: 'flyer',
     health: 42,
     speed: 132,
     damage: 9,
@@ -62,6 +64,7 @@ const FIRE_ENEMIES: readonly EnemyDefinition[] = [
   {
     id: 'kabeiros',
     name: 'Kabeiros',
+    voice: 'brute',
     health: 48,
     speed: 82,
     damage: 6,
@@ -83,6 +86,7 @@ const FIRE_ENEMIES: readonly EnemyDefinition[] = [
   {
     id: 'forge_cyclops',
     name: 'Forge Cyclops',
+    voice: 'brute',
     health: 130,
     speed: 60,
     damage: 15,
@@ -177,6 +181,12 @@ const PEAKS_OF_CAUCASUS: RealmDefinition = {
   ],
   // A warm summer night, sparks bursting like fireworks.
   atmosphere: {
+    // What it sounds like, synthesized (spec: world-sound / realm ambience).
+    soundscape: [
+      { layer: 'lava', gain: 0.6 },
+      { layer: 'fire', gain: 0.6 },
+      { layer: 'wind', gain: 0.5 },
+    ],
     ambient: 0x8a7870,
     fog: 0x9a7a6a,
     particles: 0xffb060,

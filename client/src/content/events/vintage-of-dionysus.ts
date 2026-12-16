@@ -37,6 +37,7 @@ const DIONYSUS_ENEMIES: readonly EnemyDefinition[] = [
   {
     id: 'tyrrhenian_pirate',
     name: 'Tyrrhenian Pirate',
+    voice: 'brute',
     health: 32,
     speed: 74,
     damage: 7,
@@ -50,6 +51,7 @@ const DIONYSUS_ENEMIES: readonly EnemyDefinition[] = [
   {
     id: 'panther_of_dionysus',
     name: 'Panther of Dionysus',
+    voice: 'beast',
     health: 40,
     speed: 138,
     damage: 9,
@@ -63,6 +65,7 @@ const DIONYSUS_ENEMIES: readonly EnemyDefinition[] = [
   {
     id: 'bacchant',
     name: 'Bacchant',
+    voice: 'shade',
     health: 46,
     speed: 84,
     damage: 6,
@@ -84,6 +87,7 @@ const DIONYSUS_ENEMIES: readonly EnemyDefinition[] = [
   {
     id: 'drunken_centaur',
     name: 'Drunken Centaur',
+    voice: 'beast',
     health: 100,
     speed: 98,
     damage: 14,
@@ -185,6 +189,12 @@ const VINEYARDS_OF_NAXOS: RealmDefinition = {
   ],
   // A warm late-summer dusk, purple and gold.
   atmosphere: {
+    // What it sounds like, synthesized (spec: world-sound / realm ambience).
+    soundscape: [
+      { layer: 'insects', gain: 0.7 },
+      { layer: 'wind', gain: 0.4 },
+      { layer: 'fire', gain: 0.2 },
+    ],
     ambient: 0x9a8098,
     fog: 0xb090a8,
     particles: 0xffd0f0,

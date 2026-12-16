@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { musicIntensity, NEAR, TierTracker } from '../audio/music-intensity';
 import { MusicPlayer } from '../audio/music-player';
 import { SoundPlayer } from '../audio/sound-player';
+import { WorldSounds } from './world-sounds';
 import { ATTACK_SOUNDS, BOSS_ATTACK_SOUNDS, HIT_SOUNDS } from '../audio/sound-map';
 import { ControlScheme, GameEvent, GameSettings } from '../session';
 import { RunDriver } from '../net/driver';
@@ -82,6 +83,8 @@ export class ArenaScene extends Phaser.Scene {
   private figureLighting!: FigureLighting;
   private atmosphere!: Atmosphere;
   private ambience!: Ambience;
+  /** The realm's soundscape, the god's steps and the horde's voices (spec: world-sound). */
+  private worldSounds: WorldSounds | undefined;
   /** The first-person view, made the first time the run is drawn in first person (spec: first-person-view). */
   private firstPerson: FirstPersonView | undefined;
   private failedAssets = new Set<string>();
@@ -142,6 +145,8 @@ export class ArenaScene extends Phaser.Scene {
     window.addEventListener('blur', this.onBlur);
     document.addEventListener('visibilitychange', this.onVisibility);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.worldSounds?.destroy();
+      this.worldSounds = undefined;
       this.firstPerson?.destroy();
       this.firstPerson = undefined;
       this.game.canvas.style.visibility = '';
@@ -207,6 +212,8 @@ export class ArenaScene extends Phaser.Scene {
       () => this.view.fireLights(),
       () => this.host.sound.play('rumble'),
     );
+    this.worldSounds?.destroy();
+    this.worldSounds = new WorldSounds(this.host.sound, realm, arena);
     this.applySettings(this.host.settings());
 
     const camera = this.cameras.main;
@@ -368,6 +375,16 @@ export class ArenaScene extends Phaser.Scene {
     const camera = this.cameras.main;
     const time = this.time.now;
     const world = driver.world;
+    // Heard from where the listener stood last frame: a frame's lag is inaudible.
+    this.worldSounds?.update(
+      dt,
+      world,
+      driver.localId,
+      driver.phase,
+      driver.paused,
+      firstPerson,
+      () => this.view.fireLights(),
+    );
     if (firstPerson && this.firstPerson) {
       // The arena's own changes still play (broken props, lit braziers): the first-person view reads them.
       this.view.syncStatic(world, time);

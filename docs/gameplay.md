@@ -636,3 +636,9 @@ Hit flashes, health bars over hurt monsters and damage numbers (critical hits la
 - Each boss attack has its wind-up: a swell before a slam, a rumble before falling stones, a bellow before a rush, a horn when it summons.
 - Reviving, the gate opening and entering a new realm have their own chords; pickups, level-ups and synergies chime.
 - Sounds are placed: a hit on the right of the screen is heard on the right, and things far off-screen fade out. A limiter keeps the biggest fights from clipping.
+
+**The sounds of the world** (synthesized, in both views):
+- Every realm has its own soundscape: wind on Olympus, waves on the Aegean, frogs and insects in the marsh, drips and fire in the Underworld, torches and wind in the Labyrinth, lava on Othrys, and one of its own in each event. It rises and falls slowly, dips while the fight is loud or a boss is out, and stops while the game is paused.
+- Braziers, torches and vents near you crackle and bubble where they stand.
+- Your steps sound by the ground underfoot: soft on grass and earth, hard on stone, wet in mud and shallows, sliding on sand, crunching on ash, cracking on ice. A dash is one heavier step. They are louder in first person.
+- The horde is heard before it is seen: a murmur that grows with the monsters near you, from where most of them are, and now and then a growl, a shriek, a moan, a grunt or a hiss from one of them.
