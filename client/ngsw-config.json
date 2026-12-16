@@ -10,6 +10,14 @@
       }
     },
     {
+      "name": "eye-level",
+      "installMode": "lazy",
+      "updateMode": "lazy",
+      "resources": {
+        "files": ["/assets/olympus/*_fp.png", "/assets/olympus/*_fp_n.png"]
+      }
+    },
+    {
       "name": "assets",
       "installMode": "prefetch",
       "updateMode": "prefetch",

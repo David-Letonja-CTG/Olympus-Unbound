@@ -110,7 +110,16 @@ const CHARACTERS = {
  * asset-pipeline / eye-level sheets): frames twice the top-down size, normals at half that, placement in
  * anchors/<name>_fp.json for eye-level.mjs.
  */
-const FP_CAST = ["satyr"];
+const FP_CAST = [
+  // Monsters and companions (256 px eye-level frames).
+  ...["satyr", "harpy", "stymphalian_bird", "centaur_archer", "fallen_oracle", "marble_sentinel", "shade", "fury"],
+  ...["lampad", "orthrus", "swamp_serpent", "giant_crab", "lamia", "naiad", "siren", "triton", "drowned_sailor"],
+  ...["curete", "bronze_guardian", "snake_priestess", "zeus"],
+  // Bosses (512 px eye-level frames).
+  ...["cyclops", "cerberus", "hydra", "scylla", "asterion"],
+];
+/** Characters whose eye-level frames came out clipped: reported at the end, the rest still render. */
+const clipped = [];
 
 mkdirSync(out, { recursive: true });
 const wanted = process.argv.slice(2);
@@ -153,8 +162,13 @@ for (const [name, [blend, script, frame, extra]] of Object.entries(CHARACTERS)) 
     // clipped (FF-2).
     pack(["--frame", String(frame), "--frames", "--background", "rgb(128,128,255)", "--out",
       join(out, `${name}_fp_n.png`), ...pngs(join(frames, "normals"))]);
-    pack(["--frame", String(frame * 2), "--frames", "--measure", "--edges", "--out", join(out, `${name}_fp.png`),
-      ...pngs(frames)]);
+    try {
+      pack(["--frame", String(frame * 2), "--frames", "--measure", "--edges", "--out", join(out, `${name}_fp.png`),
+        ...pngs(frames)]);
+    } catch {
+      clipped.push(name);
+      continue;
+    }
     const view = JSON.parse(readFileSync(join(frames, "view.json"), "utf8"));
     const heads = JSON.parse(readFileSync(join(frames, "anchors.json"), "utf8"));
     mkdirSync(join(here, "anchors"), { recursive: true });
@@ -179,6 +193,10 @@ for (const [name, [blend, script, frame, extra]] of Object.entries(CHARACTERS)) 
   copyFileSync(join(frames, "anchors.json"), join(here, "anchors", `${name}.json`));
 }
 
+if (clipped.length) {
+  console.error(`clipped eye-level frames: ${clipped.join(", ")} (widen FP_ZOOM in their scripts and render them again)`);
+  process.exitCode = 1;
+}
 // The eye-level placements (eye-level.mjs) and the gods' heads, for their crowns (heads.mjs).
 if (eyeLevel) execFileSync("node", [join(here, "eye-level.mjs")], { stdio: "inherit" });
 else if (!normalsOnly) execFileSync("node", [join(here, "heads.mjs")], { stdio: "inherit" });

@@ -157,7 +157,7 @@ sequenceDiagram
 ## The installed app (D18)
 
 - **Service worker:** Angular's (`@angular/service-worker`), in production builds only. It is registered once the first screen is idle.
-  - `ngsw-config.json` keeps every file of the build in advance (about 11 MB): code, art, sounds, fonts and the styles' `media/`.
+  - `ngsw-config.json` keeps every file of the build in advance (about 24 MB): code, art, sounds, fonts and the styles' `media/`. The eye-level sheets of first person (`*_fp.png`, `*_fp_n.png`, 36 MB) are a lazy group kept once first person loads them; offline, a sheet never loaded falls back to the top-down one.
   - Navigations are answered with the cached `index.html`, so deep links work offline.
   - Its paths are relative to its own location, so it works under any `--base-href`.
 - **Manifest:** `public/manifest.webmanifest`, with `start_url` and `scope` set to `./`. It asks for full screen and landscape, and lists the icons from `scripts/pwa-icons.mjs`. `index.html` links it and adds what iOS reads instead: the touch icon, `apple-mobile-web-app-capable` and the status bar.
@@ -369,6 +369,7 @@ Targets: 60 fps at 1080p with ~300 enemies at High. Measured 2026-10-11 (GTX 166
 - The 3D view is its own chunk (about 600 kB, three.js included), loaded only when first person is first used (FP-28): a player who stays top-down never downloads it.
 - Glow and grade (measured 2026-12-16, CPU slowed 4×, 1280 × 720): Low 46 → 49 fps, Medium 47.5 → 45.4, High 45.4 → 43–46, median 16.7 ms throughout: within the runs' spread. The chunk grew by 4.8 kB (1.4 kB transferred).
 - Smooth edges and the satyr's eye-level sheet (measured 2026-12-16, CPU slowed 4×, 1280 × 720, a horde of satyrs): Low 48.3 fps, Medium 44.7, High 42.3, median 16.7 ms throughout: within the spread of the runs above.
+- The whole cast at eye level (measured 2026-12-16, the same way): Mount Olympus Low 47.7 fps, Medium 45.1, High 44.7; the Underworld at High 48.7; median 16.7 ms throughout. A sheet is decoded once, when first person first meets the monster, and released a minute after it was last drawn.
 
 ## The game server (D21)
 

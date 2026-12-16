@@ -22,3 +22,7 @@ with rest_pose():
                 segments=12, ring_count=8, radius=1, smooth=True)
 for ob in (eyeball, pupil):
     attach(ob, 'Head')
+
+# Eye-level framing (flare_render.py VIEW=eye): the club swung overhead reaches above the frame
+FP_ZOOM = 1.0
+FP_DROP = -0.04

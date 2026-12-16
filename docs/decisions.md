@@ -116,7 +116,7 @@ Sprint is a toggle; pushing the stick far was rejected because it sprints by acc
 
 ## D18 — An installable web app that plays offline (Accepted, 2026-10-20)
 
-The owner asked for a PWA (`add-pwa`). The game has a web manifest (relative start page and scope, full screen, landscape, its own icons) and Angular's service worker, in production builds only. The worker keeps every file of the build in advance (about 11 MB), so menus, the intro and solo runs play offline once the game has loaded. Rooms need a connection, and the Co-op screen says so offline.
+The owner asked for a PWA (`add-pwa`). The game has a web manifest (relative start page and scope, full screen, landscape, its own icons) and Angular's service worker, in production builds only. The worker keeps every file of the build in advance (about 11 MB at the time; the eye-level sheets of first person excepted, kept once used — see D24), so menus, the intro and solo runs play offline once the game has loaded. Rooms need a connection, and the Co-op screen says so offline.
 
 A new release downloads in the background. The player reloads into it from the main menu, never by itself and never during a run. The main menu offers installation where the browser allows it (Chrome's `beforeinstallprompt`), and explains Add to Home Screen in iOS Safari, including that the Home Screen game keeps its own saves.
 

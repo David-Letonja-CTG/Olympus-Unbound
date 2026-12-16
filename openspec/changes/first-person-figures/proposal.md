@@ -52,6 +52,7 @@ None.
 
 - `first-person-view`: new requirements for how figures are drawn in first person (sharp edges, eye-level sheets, fallback) and for missiles pointing where they fly.
 - `asset-pipeline`: a new requirement for eye-level sheets (rendering, manifest, check, loading).
+- `installable-app`: the service worker keeps the eye-level sheets once they are used, not in advance. The 26 sheets are 36 MB, which would make every install and update two and a half times as large (24 MB to 60 MB) for sheets most players never load. Offline, a sheet never loaded falls back to the top-down one.
 
 ## Impact
 

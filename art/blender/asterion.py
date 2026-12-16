@@ -61,3 +61,7 @@ with rest_pose():
 for ob in parts:
     attach(ob, 'Head')
 labrys_head(body(), 'Wood', bronze, blade=(0.26, 0.4, 0.025), thin=0.35)
+
+# Eye-level framing (flare_render.py VIEW=eye): the labrys swung overhead reaches above the frame
+FP_ZOOM = 1.0
+FP_DROP = -0.03

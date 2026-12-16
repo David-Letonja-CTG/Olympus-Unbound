@@ -54,7 +54,9 @@ missing normal sheet or one that is not exactly half its colour sheet.
   toward the viewer stays inside it;
 - the shadow catcher is off: first person draws its own ground shadow.
 
-A character script may set its own `FP_ROW`, `FP_ZOOM`, `FP_DROP` or `EYE_ELEVATION`. The frames pack at twice the
+A character script may set its own `FP_ROW`, `FP_ZOOM`, `FP_DROP` or `EYE_ELEVATION`: Zeus, the Stymphalian bird, the
+swamp serpent and the giant crab aim lower (their falls and legs reach toward the viewer), and the centaur, the Cyclops
+and Asterion aim higher and wider (a raised bow, overhead swings). The frames pack at twice the
 top-down frame size into `<name>_fp.png`, the normals at half that into `<name>_fp_n.png`. The packer's `--edges`
 check fails when any frame has visible pixels on its border: the figure was clipped, so widen `FP_ZOOM`.
 `anchors/<name>_fp.json` records where the feet fall in both cameras' frames, both orthographic scales and

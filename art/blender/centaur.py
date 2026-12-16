@@ -71,3 +71,7 @@ with rest_pose(horse_rig):
     withers = add('uv_sphere', 'Withers', D.materials['Fur'], (0.0, -0.85, 1.98), (0.3, 0.42, 0.34),
                   segments=16, ring_count=10, radius=1, smooth=True)
 attach(withers, 'rib', horse_rig)
+
+# Eye-level framing (flare_render.py VIEW=eye): the raised bow and the rearing horse reach above the frame
+FP_ZOOM = 1.0
+FP_DROP = -0.06
