@@ -11,6 +11,7 @@ import { applySprite, ResolvedSprite, SpriteResolver } from './assets';
 import { ATMOSPHERE_DEPTH, LightMap, LightSink, QualityProfile } from './atmosphere';
 import { DETAIL_TEXTURE, SHADOW_TEXTURE, shade } from './textures';
 import { CastShadow, castShadow } from './shadows';
+import { FigureLighting } from './figure-lighting';
 
 /**
  * Depth bands. The y-sorted world (obstacles, enemies) sits around 0–5000; fog and the light map cover it; the
@@ -197,6 +198,10 @@ export class WorldView {
   private profile!: QualityProfile;
   /** Scratch for the shadow being cast. */
   private readonly cast: CastShadow = { angle: 0, length: 0, alpha: 0 };
+  /** Lights gods, allies, companions, the merchant, elites and bosses at Medium and High (absent in cutscenes). */
+  private lighting?: FigureLighting;
+  /** The painted ground, lit with its stone relief at High (spec: visual-atmosphere / stone relief). */
+  groundImage!: Phaser.GameObjects.Image;
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -296,15 +301,18 @@ export class WorldView {
       if (swing) this.pose(swing, 'cast', r, sprite, time);
     }
     this.looks.set(pl.id, g.look);
-    if (g.look > 0)
-      this.layer(p.armour.get(pl.id), `armour_${body}_${g.look}`, sprite, 0.1)
+    if (g.look > 0) {
+      const armour = this.layer(p.armour.get(pl.id), `armour_${body}_${g.look}`, sprite, 0.1)
         ?.setTint(g.armourColor ?? 0xffffff)
         .setTintMode(Phaser.TintModes.MULTIPLY);
+      this.lit(armour, true);
+    }
     const trail = this.trails.get(pl.id) ?? [];
     this.trails.set(pl.id, trail);
     if (g.weapon) {
       const key = `weapon_${body}_${g.weapon}`;
       const weapon = this.layer(p.weapon.get(pl.id), key, sprite, 0.2);
+      this.lit(weapon, true);
       const glow = g.evolutionColor;
       if (weapon && glow !== undefined) {
         const pulse = 0.45 + 0.2 * Math.sin(time / 160 + pl.id);
@@ -375,8 +383,9 @@ export class WorldView {
     const h = sprite.displayHeight;
     const hx = sprite.flipX ? 1 - head[0] : head[0];
     const size = w * CROWN_SIZE;
-    this.pools.crown
-      .get(id)
+    const crownSprite = this.pools.crown.get(id);
+    this.lit(crownSprite, true);
+    crownSprite
       .setTexture(`crown_${crown}`)
       .setOrigin(0.5, 0.7)
       .setDisplaySize(size, size)
@@ -384,6 +393,16 @@ export class WorldView {
       .setPosition(sprite.x + (hx - sprite.originX) * w, sprite.y + (head[1] - sprite.originY) * h)
       .setDepth(sprite.depth + 0.4)
       .setAlpha(sprite.alpha);
+  }
+
+  /** Figure lighting for this view (spec: visual-atmosphere / figures shaped by light). */
+  setLighting(lighting: FigureLighting): void {
+    this.lighting = lighting;
+  }
+
+  /** Lights a figure's sprite, or leaves it unlit (ordinary monsters, spirits, glows). */
+  private lit(sprite: Phaser.GameObjects.Sprite | undefined, on: boolean): void {
+    if (sprite) this.lighting?.apply(sprite, on);
   }
 
   /** A gear layer drawn over `sprite` on its frame, or nothing while its sheet is not loaded. */
@@ -562,6 +581,7 @@ export class WorldView {
       const speed = Math.hypot(pl.x - pl.px, pl.y - pl.py) / state.span;
       const pose = this.swing(pl, r, sprite, time);
       applySprite(sprite, r, 1.15, pl.facingX < 0, pose ?? (moving ? 'walk' : 'idle'), speed);
+      this.lit(sprite, true);
       const bob = r.codeDrawn && moving ? Math.sin(time / 70) * 1.5 : 0;
       // Drawing only: a lean into the dash and a push away from the last blow; the god's position is the rules'.
       const lean = this.lean(pl.id, pl.dashTime > 0 ? pl.facingX * DASH_LEAN : 0);
@@ -628,6 +648,8 @@ export class WorldView {
         e.dead ? 'death' : moving ? 'walk' : 'idle',
         speed,
       );
+      // Only elites and bosses: a lit sprite is drawn on its own, so a lit horde would cost several times more.
+      this.lit(sprite, e.elite || e.boss !== undefined);
       const bob = r.codeDrawn && moving ? Math.sin(time / 80 + e.id) * e.radius * 0.07 : 0;
       const lean = r.codeDrawn && moving ? Math.max(-1, Math.min(1, vx)) * 0.07 : 0;
       // Low (phones): the figure itself above the darkness, still in y order, instead of a lit figure and a copy.
@@ -736,6 +758,7 @@ export class WorldView {
       const sprite = p.companion.get(c.id);
       const speed = Math.hypot(c.x - c.px, c.y - c.py) / state.span;
       applySprite(sprite, r, c.def.visual.scale, c.facingX < 0, c.moving ? 'walk' : 'idle', speed);
+      this.lit(sprite, true);
       sprite
         .setPosition(x, y)
         .setDepth(y)
@@ -767,6 +790,7 @@ export class WorldView {
       const r = this.resolver.resolve(MERCHANT_SPRITE);
       const sprite = p.npc.get(MERCHANT_ID);
       applySprite(sprite, r, 1.1, true, 'idle', 0);
+      this.lit(sprite, true);
       sprite
         .setPosition(m.x, m.y - 4)
         .setDepth(m.y)
@@ -922,6 +946,7 @@ export class WorldView {
     const r = this.resolver.resolve(pl.god.visual.sprite);
     const sprite = p.player.get(pl.id);
     applySprite(sprite, r, 1.15, pl.facingX < 0, 'idle', 0);
+    this.lit(sprite, false);
     const float = Math.sin(time / 420 + pl.id) * 4;
     sprite
       .setPosition(pl.x, pl.y - 14 + float)
@@ -974,7 +999,7 @@ export class WorldView {
     const groundKey = `arena-ground-${arena.seed}-${ground.width}`;
     if (scene.textures.exists(groundKey)) scene.textures.remove(groundKey);
     scene.textures.addCanvas(groundKey, ground);
-    scene.add
+    this.groundImage = scene.add
       .image(0, 0, groundKey)
       .setOrigin(0)
       .setDisplaySize(arena.width, arena.height)

@@ -7,7 +7,9 @@
 //   node scripts/pack-sheet.mjs --frame 128 --frames [--columns 8] [--measure] --out <out.png> <frame.png> ...
 //
 // With `--frames`, each input is one frame (e.g. a 512 px Blender render from art/blender/), scaled down to the
-// frame size in halving steps for clean edges. Layers are drawn in the order given. `--measure` also prints the opaque bounds of the first frame, which helps
+// frame size in halving steps for clean edges. `--background <css colour>` fills every frame first: a normal sheet
+// packs over rgb(128,128,255), a flat normal facing the viewer, so its edges and empty space light like a flat
+// surface (spec: asset-pipeline / normal sheets). Layers are drawn in the order given. `--measure` also prints the opaque bounds of the first frame, which helps
 // pick `scale` and `originY` in src/content/assets.ts. Uses the Chromium that Playwright installs (a dev tool).
 import { readFileSync, writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
@@ -22,6 +24,7 @@ const { values, positionals } = parseArgs({
     out: { type: 'string' },
     measure: { type: 'boolean', default: false },
     frames: { type: 'boolean', default: false },
+    background: { type: 'string' },
   },
 });
 if (!values.frame || (!values.row && !values.frames) || !values.out || positionals.length === 0) {
@@ -38,7 +41,7 @@ const browser = await chromium.launch();
 try {
   const page = await browser.newPage();
   const result = await page.evaluate(
-    async ({ layers, frame, row, columns, framesMode }) => {
+    async ({ layers, frame, row, columns, framesMode, background }) => {
       const images = await Promise.all(
         layers.map(
           (src) =>
@@ -75,6 +78,10 @@ try {
       for (let i = 0; i < count; i++) {
         const x = (i % columns) * frame;
         const y = Math.floor(i / columns) * frame;
+        if (background) {
+          g.fillStyle = background;
+          g.fillRect(x, y, frame, frame);
+        }
         if (framesMode) g.drawImage(shrink(images[i]), x, y, frame, frame);
         else
           for (const image of images)
@@ -104,6 +111,7 @@ try {
       row: Number(values.row ?? 0),
       columns: Number(values.columns),
       framesMode: values.frames,
+      background: values.background,
     },
   );
   writeFileSync(values.out, Buffer.from(result.png.split(',')[1], 'base64'));

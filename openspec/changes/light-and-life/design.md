@@ -72,7 +72,9 @@ Relies on:
 
 ### 2. Top-down: Phaser's lighting on figures
 
-- Figures (pooled sprites, gear layers, crowns) get `setLighting(true)` at Medium and High, and their textures get the normal map (`texture.setDataSource(normalImage)`). At Low, or without normals, lighting is off.
+- *Measured before building:* Phaser's lighting draws every lit sprite as its own batch (no multi-texturing) and re-sends the lights each time. Lighting every figure of a full horde took a 4×-throttled desktop at High from 33 ms to 183 ms a frame; lighting only the god's sprites left it at 33 ms. So in top-down only gods with their gear layers and crowns, allies, companions, the merchant, elites and bosses are lit; ordinary monsters stay unlit (LL-2b). First person lights every figure in its own shader.
+- Lit figures get `setLighting(true)` at Medium and High, and their textures get the normal map (`texture.setDataSource(normalImage)`). At Low, or without normals, lighting is off.
+- **Facing left:** the game mirrors figures with `flipX`, which Phaser's lighting does not see: a mirrored figure would be lit on the side away from the light. Each normal sheet also gets a mirrored twin (red channel inverted, made once on a canvas at load), and lit sprites carry a thin submitter (`customRenderNodes.Submitter`) that passes the twin as the normal map while `flipX` is set. Colour textures and animations stay as they are.
 - **Lights:**
   - `LightMap.add` keeps its role (darkness).
   - A new `FigureLights` sink takes the same frame lights. It updates a fixed pool of Phaser scene lights: the strongest near the view centre, 6 at Medium and 10 at High, set through the renderer's `maxLights`.
@@ -88,6 +90,7 @@ Relies on:
   - `GroundBuilder` paints a height canvas beside the colour canvas for `slabs`, `cobbles` and `cracks`: grout and cracks low, stone faces high.
   - `art/normals.ts` turns it into a normal canvas.
   - The ground image gets lighting with that normal map at High. Medium and Low don't paint it, so loading costs nothing there.
+  - *Found in play:* Phaser's ambient light is one per scene, and the figures' 0.85 floor made the whole ground at High 15% darker. The ground is drawn in its own batch with a white ambient and the lights lowered to the ground (z = 0), at 50% strength, so flat ground gets nothing from them and only stone faces turned to a light brighten; the figures' settings come back after it. Phaser reads the lights when a batch is drawn, so the batches before and after the ground are finished first.
 
 ### 3. Cast shadows (top-down, Medium and High)
 

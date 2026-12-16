@@ -69,6 +69,7 @@ function rendered(
     id,
     type: 'spritesheet',
     url: `assets/olympus/${id}.png`,
+    normals: `assets/olympus/${id}_n.png`,
     frameWidth: frame,
     frameHeight: frame,
     licence: { ...licence, notes: `${what}. ${RENDERED}` },

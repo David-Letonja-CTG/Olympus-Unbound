@@ -2,8 +2,12 @@
 // (client/public/assets/olympus/<name>.png). See README.md for the sources and versions.
 //
 //   BLENDER=<blender.exe> FLARE_SOURCES=<folder> node art/blender/render-all.mjs [name ...]
+//   NORMALS_ONLY=1 ... node art/blender/render-all.mjs   # only the normal sheets (<name>_n.png), colour untouched
+//
+// Each character's normals are packed into <name>_n.png at half the frame size: lighting is smooth, and half the
+// size is a quarter of the memory (spec: asset-pipeline / normal sheets).
 import { execFileSync } from "node:child_process";
-import { copyFileSync, mkdirSync, readdirSync, rmSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -102,6 +106,17 @@ const CHARACTERS = {
 
 mkdirSync(out, { recursive: true });
 const wanted = process.argv.slice(2);
+const normalsOnly = process.env.NORMALS_ONLY === "1";
+const pngs = (dir) =>
+  readdirSync(dir)
+    .filter((f) => f.endsWith(".png"))
+    .sort()
+    .map((f) => join(dir, f));
+const pack = (args) =>
+  execFileSync("node", [join(client, "scripts/pack-sheet.mjs"), ...args], {
+    stdio: "inherit",
+    cwd: client,
+  });
 for (const [name, [blend, script, frame, extra]] of Object.entries(CHARACTERS)) {
   if (wanted.length && !wanted.includes(name)) continue;
   const frames = join(tmpdir(), "olympus-render", name);
@@ -123,31 +138,23 @@ for (const [name, [blend, script, frame, extra]] of Object.entries(CHARACTERS)) 
       env: { ...process.env, FLARE_SOURCES: sources, ...extra },
     },
   );
-  const files = readdirSync(frames)
-    .filter((f) => f.endsWith(".png"))
-    .sort()
-    .map((f) => join(frames, f));
-  execFileSync(
-    "node",
-    [
-      join(client, "scripts/pack-sheet.mjs"),
+  if (existsSync(join(frames, "normals")))
+    pack([
       "--frame",
-      String(frame),
+      String(frame / 2),
       "--frames",
-      "--measure",
+      "--background",
+      "rgb(128,128,255)",
       "--out",
-      join(out, `${name}.png`),
-      ...files,
-    ],
-    {
-      stdio: "inherit",
-      cwd: client,
-    },
-  );
+      join(out, `${name}_n.png`),
+      ...pngs(join(frames, "normals")),
+    ]);
+  if (normalsOnly) continue;
+  pack(["--frame", String(frame), "--frames", "--measure", "--out", join(out, `${name}.png`), ...pngs(frames)]);
   // The top of the head per frame, for crowns and a boss's glowing eyes (spec: asset-pipeline / character art).
   mkdirSync(join(here, "anchors"), { recursive: true });
   copyFileSync(join(frames, "anchors.json"), join(here, "anchors", `${name}.json`));
 }
 
 // The gods' heads, for their crowns (heads.mjs).
-execFileSync("node", [join(here, "heads.mjs")], { stdio: "inherit" });
+if (!normalsOnly) execFileSync("node", [join(here, "heads.mjs")], { stdio: "inherit" });

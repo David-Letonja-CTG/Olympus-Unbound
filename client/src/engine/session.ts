@@ -231,3 +231,16 @@ export async function createCutsceneSession(
   const { startCutsceneSession } = await import('./phaser/cutscene-session');
   return startCutsceneSession(options);
 }
+
+/**
+ * Development only (`/dev/art`): the given sprite keys unlit, lit facing right and lit facing left under a moving
+ * light, to check normal sheets by eye (spec: asset-pipeline / normal sheets). Phaser is loaded on demand.
+ */
+export async function createLightingPreview(
+  parent: HTMLElement,
+  content: GameContent,
+  sprites: readonly string[],
+): Promise<{ destroy(): void }> {
+  const { startLightingPreview } = await import('./phaser/lighting-preview');
+  return startLightingPreview(parent, content.assets, sprites);
+}

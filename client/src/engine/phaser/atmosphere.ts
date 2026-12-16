@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { GraphicsQuality } from '../session';
 import { ShadowCaster } from './shadows';
+import type { FrameLight } from './figure-lighting';
 import { FOG_TEXTURE, LIGHT_TEXTURE, LIGHT_TEXTURE_SIZE, VIGNETTE_TEXTURE } from './textures';
 
 /** What each graphics quality level draws (D13, spec: visual-atmosphere / graphics quality levels). */
@@ -27,6 +28,13 @@ export interface QualityProfile {
    */
   readonly castShadows: boolean;
   /**
+   * Scene lights that shade gods, allies, companions, elites and bosses through their normal sheets, besides the moon;
+   * 0 leaves every figure unlit and downloads no normal sheet (spec: visual-atmosphere / figures shaped by light).
+   */
+  readonly figureLights: number;
+  /** Slabs, cobbles and cracks catch the figure lights through a normal map of the ground (spec: visual-atmosphere / stone relief). */
+  readonly groundRelief: boolean;
+  /**
    * Draw each enemy once, above the darkness with a night tint, instead of lit below it plus a copy above (D13):
    * half the sprites of a horde, for phones on Low (spec: phone-play / phone performance).
    */
@@ -50,6 +58,8 @@ export const QUALITY: Record<GraphicsQuality, QualityProfile> = {
     particles: 0.5,
     enemyShadows: false,
     castShadows: false,
+    figureLights: 0,
+    groundRelief: false,
     enemiesAboveDark: true,
     ambience: 0,
     clouds: false,
@@ -66,6 +76,8 @@ export const QUALITY: Record<GraphicsQuality, QualityProfile> = {
     particles: 0.8,
     enemyShadows: true,
     castShadows: true,
+    figureLights: 6,
+    groundRelief: false,
     enemiesAboveDark: false,
     ambience: 0.5,
     clouds: false,
@@ -82,6 +94,8 @@ export const QUALITY: Record<GraphicsQuality, QualityProfile> = {
     particles: 1,
     enemyShadows: true,
     castShadows: true,
+    figureLights: 9,
+    groundRelief: true,
     enemiesAboveDark: false,
     ambience: 1,
     clouds: true,
@@ -210,6 +224,11 @@ export class LightMap implements LightSink {
   }
 
   get casters(): readonly ShadowCaster[] {
+    return this.drawn;
+  }
+
+  /** The lights drawn last frame, nearest the view first: the figures' lights follow them. */
+  get frameLights(): readonly FrameLight[] {
     return this.drawn;
   }
 

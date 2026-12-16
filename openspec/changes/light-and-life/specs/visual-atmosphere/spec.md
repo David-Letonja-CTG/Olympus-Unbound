@@ -2,17 +2,22 @@
 
 ### Requirement: Figures shaped by light
 
-At Medium and High quality, every figure (gods, monsters, bosses, companions, the merchant) SHALL be shaded by the lights near it: the side facing a light SHALL be brighter in its colour, and the side away SHALL stay in shade. The realm's moonlight SHALL fall from the upper left and line every figure's lit edge with a thin cold rim. No figure SHALL be drawn darker than without this shading (D13). At Low, figures SHALL be drawn unlit, as before.
+At Medium and High quality, the figures the player follows most (gods with their gear, allies, companions, the merchant, elite monsters and bosses) SHALL be shaded by the lights near them: the side facing a light SHALL be brighter in its colour, and the side away SHALL stay in shade. The realm's moonlight SHALL fall from the upper left and line their lit edge with a thin cold rim. A figure facing left SHALL be lit as truly as one facing right. Ordinary monsters SHALL be drawn as before in the top-down view, so a full horde costs no more to draw; in first person every figure is shaded (see first-person-view). A face turned away from every light SHALL keep at least 85% of its unlit colour, and a lit face SHALL not wash out to white; what the player must react to stays readable above the darkness (D13). At Low, figures SHALL be drawn unlit, as before.
 
 #### Scenario: LL-1 A brazier lights one side
 
-- **WHEN** a `satyr` walks past a lit brazier on `mount_olympus` at Medium quality
-- **THEN** the side of the satyr facing the brazier is lit in the fire's colour and its other side is darker
+- **WHEN** `zeus` walks past a lit brazier on `mount_olympus` at Medium quality, first with the brazier on his right, then on his left
+- **THEN** each time the side of the god facing the brazier is lit in the fire's colour and his other side is darker
 
 #### Scenario: LL-2 The moon's rim
 
-- **WHEN** a monster stands outside every light at High quality
+- **WHEN** an elite monster stands outside every light at High quality
 - **THEN** its upper-left edge carries a thin cold rim of moonlight against the ground
+
+#### Scenario: LL-2b A full horde costs the same
+
+- **WHEN** a full horde fills the screen at High quality in the top-down view
+- **THEN** ordinary monsters are drawn unlit, and frame times stay within those measured without figure lighting
 
 #### Scenario: LL-3 Low stays unlit
 

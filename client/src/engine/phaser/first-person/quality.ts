@@ -10,12 +10,14 @@ export interface FirstPersonQuality {
   readonly fogStart: number;
   readonly ratio: number;
   readonly lights: number;
+  /** Figures are shaded through their normal sheets (spec: first-person-view / FP-35). */
+  readonly shading: boolean;
 }
 
 export const QUALITY: Record<GraphicsQuality, FirstPersonQuality> = {
-  low: { far: 760, fogStart: 110, ratio: 0.75, lights: 4 },
-  medium: { far: 980, fogStart: 150, ratio: 1, lights: 8 },
-  high: { far: 1250, fogStart: 190, ratio: 2, lights: 16 },
+  low: { far: 760, fogStart: 110, ratio: 0.75, lights: 4, shading: false },
+  medium: { far: 980, fogStart: 150, ratio: 1, lights: 8, shading: true },
+  high: { far: 1250, fogStart: 190, ratio: 2, lights: 16, shading: true },
 };
 
 /** The camera sees a little past the draw distance, so the ground's far edge and the horizon stay inside it. */

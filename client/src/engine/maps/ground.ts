@@ -92,8 +92,12 @@ export class GroundPainter {
     this.cliff = color(map.terrain.border);
   }
 
-  /** RGBA pixels of rows `from` to `to` (exclusive), `width` pixels each. */
-  paintRows(from: number, to: number): Uint8ClampedArray<ArrayBuffer> {
+  /**
+   * RGBA pixels of rows `from` to `to` (exclusive), `width` pixels each. With `heights` (the whole ground, one byte
+   * per pixel), also writes the stone relief of those rows: grout, gaps and cracks low, stone faces high, everything
+   * else flat (spec: visual-atmosphere / stone relief).
+   */
+  paintRows(from: number, to: number, heights?: Uint8Array): Uint8ClampedArray<ArrayBuffer> {
     const rows = Math.max(0, Math.min(to, this.height) - from);
     const out = new Uint8ClampedArray(this.width * rows * 4);
     const b = this.arena.bounds;
@@ -128,12 +132,16 @@ export class GroundPainter {
         let cb = color[2];
         // Patches of lusher and drier ground, and a fine grain.
         let light = 0.86 + (p0 + (p1 - p0) * fy) * 0.28 + hash(px, py) * 0.1 - 0.05;
+        let raised = 0;
         // The terrain's own pattern: slabs, cracks, ripples… (spec: visual-atmosphere / painted ground).
         if (this.texture) {
           const d0 = top[i0 + 3] + (top[i1 + 3] - top[i0 + 3]) * fx;
           const d1 = bottom[i0 + 3] + (bottom[i1 + 3] - bottom[i0 + 3]) * fx;
-          const t = texture(this.texture, this.textureSize, wx, wy, d0 + (d1 - d0) * fy, px, py);
+          const detail = d0 + (d1 - d0) * fy;
+          const t = texture(this.texture, this.textureSize, wx, wy, detail, px, py);
           light *= 1 + (t - 1) * this.textureStrength;
+          if (heights && this.texture <= 3)
+            raised = relief(this.texture, this.textureSize, wx, wy, detail) * this.textureStrength;
         }
         // The cliff: playable ground fades into a dark, cracked rock face beyond the bounds.
         const inside = Math.min(wx - b.minX, wy - b.minY, b.maxX - wx, b.maxY - wy);
@@ -150,7 +158,9 @@ export class GroundPainter {
           // A pale lip where the ground breaks off, then the shadowed face.
           const lip = inside < 0 && inside > -10 ? 0.18 * (1 + inside / 10) : 0;
           light = light * (1 - k) + (1 - depth * 0.55 + lip) * k;
+          raised *= 1 - k;
         }
+        if (heights) heights[py * this.width + px] = raised * 255;
         out[o] = cr * light;
         out[o + 1] = cg * light;
         out[o + 2] = cb * light;
@@ -277,6 +287,39 @@ function texture(
       return detail > 0.55 ? 1.08 : 0.94 + hash(px, py) * 0.06;
     default:
       return 1;
+  }
+}
+
+/**
+ * How raised the slabs, cobbles and cracked plates of a pattern are at a world point, 0–1, following `texture`'s
+ * shapes: grout, gaps and veins at 0, stone faces at 1, with a bevel of a few world units between so lights catch
+ * the edges (spec: visual-atmosphere / stone relief).
+ */
+function relief(kind: number, size: number, wx: number, wy: number, detail: number): number {
+  switch (kind) {
+    case 1: {
+      const row = Math.floor(wy / size);
+      const x = wx + (row & 1 ? size * 0.75 : 0);
+      const long = size * 1.5;
+      const fx = x - Math.floor(x / long) * long;
+      const fy = wy - row * size;
+      // Distance in from the slab's nearest edge, past the grout.
+      const inset = Math.min(fx - 2.2, fy - 2.2, long - fx, size - fy);
+      return inset <= 0 ? 0 : smooth(inset / 6);
+    }
+    case 2: {
+      const ix = Math.floor(wx / size);
+      const iy = Math.floor(wy / size);
+      const cx = (ix + 0.5 + (hash(ix, iy) - 0.5) * 0.3) * size;
+      const cy = (iy + 0.5 + (hash(iy, ix) - 0.5) * 0.3) * size;
+      const d = Math.sqrt((wx - cx) ** 2 + (wy - cy) ** 2) / (size * 0.5 * 0.88);
+      // A dome: steep at the stone's edge, flat on top.
+      return d >= 1 ? 0 : Math.sqrt(1 - d * d);
+    }
+    case 3:
+      return smooth(Math.abs(detail - 0.5) / 0.03);
+    default:
+      return 0;
   }
 }
 

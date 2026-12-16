@@ -13,15 +13,19 @@
 
 ## 2. Figures and stone shaped by light (PR 2)
 
-- [ ] 2.1 Normal render in `flare_render.py` (material override, camera-space normals, 1 sample, shadow catcher hidden) and `pack-sheet.mjs --normals` packing with the colour sheet's crop; try it on one character and check it with a moving light on `/dev/art`
-- [ ] 2.2 Render normal sheets for the whole cast and every layer sheet; add them to the manifest (`normals: true`) and credits; `assets:check` fails on a missing or mis-sized normal sheet (LL-18)
-- [ ] 2.3 Silhouette normals for drawn packs and code-drawn figures (`engine/art/normals.ts`), with a unit test on a disc
-- [ ] 2.4 Run loader: queue normal sheets only at Medium and High, background-load on raising the quality mid-run, leave a figure unlit on failure; recoloured sheets share their source's normals (LL-3, LL-4, LL-19, LL-20)
-- [ ] 2.5 Top-down: lighting on figures, gear layers and crowns at Medium and High; a pool of scene lights fed from the frame's lights (6/10) plus the moon; ambient floor tuned so nothing is darker than ~0.85 of today (LL-1, LL-2)
-- [ ] 2.6 Ground relief at High: a height canvas for slabs, cobbles and cracks, turned into a normal map, the ground lit with it (LL-5, LL-6)
-- [ ] 2.7 First person: normal sampling in the billboard shader with the same lights, moon and floor (FP-35)
-- [ ] 2.8 Check D13 on `the_underworld` at Low and High in both views; record the light values in `docs/art-direction.md`
+- [x] 2.1 Normal render in `flare_render.py` (material override, camera-space normals, 1 sample, shadow catcher hidden) and `pack-sheet.mjs --normals` packing with the colour sheet's crop; try it on one character and check it with a moving light on `/dev/art`
+- [x] 2.2 Render normal sheets for the whole cast and every layer sheet; add them to the manifest (`normals: true`) and credits; `assets:check` fails on a missing or mis-sized normal sheet (LL-18)
+- [x] 2.3 Silhouette normals for drawn packs and code-drawn figures (`engine/art/normals.ts`), with a unit test on a disc
+- [x] 2.4 Run loader: queue normal sheets only at Medium and High, background-load on raising the quality mid-run, leave a figure unlit on failure; recoloured sheets share their source's normals (LL-3, LL-4, LL-19, LL-20)
+- [x] 2.5 Top-down: lighting on gods with gear layers and crowns, allies, companions, the merchant, elites and bosses at Medium and High (ordinary monsters unlit, LL-2b), mirrored normals for left-facing figures; a pool of scene lights fed from the frame's lights (6/10) plus the moon; ambient floor tuned so nothing is darker than ~0.85 of today (LL-1, LL-2)
+  - *Found in play:* with a white ambient the god's own light washed his white robes out to white; the floor is 0.85 and lights reach figures at 30%. Phaser reads a passed normal map as a texture source (it takes its GL texture itself).
+- [x] 2.6 Ground relief at High: a height canvas for slabs, cobbles and cracks, turned into a normal map, the ground lit with it (LL-5, LL-6)
+  - *Found in play:* lit with the figures' ambient, the whole ground at High came out 15% darker. The ground is drawn in its own batch with the lights lowered to the ground and a white ambient, so only stone faces turned to a light brighten.
+- [x] 2.7 First person: normal sampling in the billboard shader with the same lights, moon and floor (FP-35)
+  - *Found in play:* only figures are shaded (a `shaded` quad option): shading pickups dimmed the gems (D13).
+- [x] 2.8 Check D13 on `the_underworld` at Low and High in both views; record the light values in `docs/art-direction.md`
 - [ ] 2.9 Measure a full horde in both views at Medium and High, and the download size per run; `npm run check`, `npm run e2e`; PR
+  - *Measured* (desktop, CPU ×4, full horde on `mount_olympus`): top-down Medium 33.4 ms median, High 33–50 ms (all lighting off also gave 49.9 ms: this machine sits on the 33/50 ms frame boundary, and the lighting adds nothing measurable); first person 16.7 ms at Medium and High. A run fetches about 1 MB of normal sheets at Medium and High (22 sheets, 1.05 MB on `mount_olympus`), none at Low.
 
 ## 3. Glow and colour in first person (PR 3)
 

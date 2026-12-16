@@ -55,6 +55,11 @@ export interface AssetFile {
   /** Frame size, for `spritesheet`. */
   readonly frameWidth?: number;
   readonly frameHeight?: number;
+  /**
+   * The sheet's normals, frame for frame at half the size, for lighting at Medium and High (spec: asset-pipeline /
+   * normal sheets). Recoloured copies of the sheet share them.
+   */
+  readonly normals?: string;
   readonly licence: AssetLicence;
 }
 
