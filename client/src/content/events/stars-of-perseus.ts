@@ -37,6 +37,7 @@ const PERSEUS_ENEMIES: readonly EnemyDefinition[] = [
   {
     id: 'gorgon_brood',
     name: 'Gorgon’s Brood',
+    voice: 'serpent',
     health: 28,
     speed: 80,
     damage: 7,
@@ -50,6 +51,7 @@ const PERSEUS_ENEMIES: readonly EnemyDefinition[] = [
   {
     id: 'stone_lamia',
     name: 'Stone Lamia',
+    voice: 'serpent',
     health: 44,
     speed: 130,
     damage: 9,
@@ -63,6 +65,7 @@ const PERSEUS_ENEMIES: readonly EnemyDefinition[] = [
   {
     id: 'graea',
     name: 'Graea',
+    voice: 'shade',
     health: 46,
     speed: 80,
     damage: 6,
@@ -84,6 +87,7 @@ const PERSEUS_ENEMIES: readonly EnemyDefinition[] = [
   {
     id: 'petrified_hero',
     name: 'Petrified Hero',
+    voice: 'brute',
     health: 130,
     speed: 58,
     damage: 15,
@@ -179,6 +183,11 @@ const ISLE_OF_GORGONS: RealmDefinition = {
   ],
   // A clear August night by the sea, pale green starlight.
   atmosphere: {
+    // What it sounds like, synthesized (spec: world-sound / realm ambience).
+    soundscape: [
+      { layer: 'waves', gain: 0.8 },
+      { layer: 'wind', gain: 0.4 },
+    ],
     ambient: 0x708a8a,
     fog: 0x8aa0a0,
     particles: 0xd0fff0,

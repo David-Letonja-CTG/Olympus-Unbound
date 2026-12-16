@@ -10,7 +10,7 @@ Each realm SHALL have an ambience: a soundscape that plays for as long as a run 
 - Point sources the realm already has SHALL sound where they are: a lit brazier or torch crackles and a lava vent bubbles when the god is near, louder the nearer, panned to where they stand.
 - The ambience SHALL dip while the fight is loud (many sounds at once, a boss) and come back when it calms.
 - It SHALL stop while the game is paused or the run has ended, and change when the run enters another realm.
-- An event realm MAY name its own ambience; without one it SHALL use the ambience of the realm it dresses.
+- Every realm SHALL name its ambience, event realms included (an event realm is a realm of its own).
 
 #### Scenario: WS-1 Wind on Olympus
 

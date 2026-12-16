@@ -37,6 +37,7 @@ const NYX_ENEMIES: readonly EnemyDefinition[] = [
   {
     id: 'oneiros',
     name: 'Oneiros',
+    voice: 'shade',
     health: 30,
     speed: 76,
     damage: 7,
@@ -50,6 +51,7 @@ const NYX_ENEMIES: readonly EnemyDefinition[] = [
   {
     id: 'nightmare',
     name: 'Nightmare',
+    voice: 'shade',
     health: 44,
     speed: 128,
     damage: 9,
@@ -63,6 +65,7 @@ const NYX_ENEMIES: readonly EnemyDefinition[] = [
   {
     id: 'star_bearer',
     name: 'Star-Bearer',
+    voice: 'shade',
     health: 46,
     speed: 84,
     damage: 6,
@@ -84,6 +87,7 @@ const NYX_ENEMIES: readonly EnemyDefinition[] = [
   {
     id: 'wolf_of_night',
     name: 'Wolf of Night',
+    voice: 'beast',
     health: 90,
     speed: 104,
     damage: 13,
@@ -194,6 +198,8 @@ const STARLIT_WOOD: RealmDefinition = {
   ],
   // A cold blue night of snow under the stars, warmed by lamps in the pines.
   atmosphere: {
+    // What it sounds like, synthesized (spec: world-sound / realm ambience).
+    soundscape: [{ layer: 'wind', gain: 0.9 }],
     ambient: 0x6a78a8,
     fog: 0x9aa8c8,
     particles: 0xfff0c0,

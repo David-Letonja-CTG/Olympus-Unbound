@@ -50,7 +50,7 @@
 
 ### 3. Sounds of the world
 
-- **`engine/audio/ambience.ts`** (no Phaser): `Ambience` takes the `SoundPlayer`'s context and a new `ambience` bus.
+- **`engine/audio/soundscape.ts`** (no Phaser): `Soundscape` takes the `SoundPlayer`'s context and a soundscape bus of its own (`soundscapeOutput`).
   - **Beds:** each layer is a looping noise buffer through filters, with slow gain and filter LFOs made from summed slow sines of unrelated periods, so it never audibly loops:
     - wind: band-passed noise, slow sweep;
     - water: low-passed noise with fast shimmer;
@@ -63,12 +63,12 @@
   - **Timing:** random timings use `Math.random` in the audio layer, which is outside the simulation (D5 applies to gameplay only).
   - **Points:** braziers, torches and vents come from the realm's static lights and feature data that `WorldView` already knows. The nearest few within reach play a crackle or bubble loop, placed with `placement`.
   - **Ducking:** the bed's gain follows the count of cues played in the last half second and the boss's presence.
-- **Footsteps.** `SoundPlayer` gains step cues per footing sound: short noise bursts and thumps, varied. The arena scene triggers a step each time the local god's walk phase crosses a step (the same rate the hands use, 1.9 steps a second at full walk); it is quieter in top-down. A dash plays one heavy step.
+- **Footsteps.** `SoundPlayer` gains step cues per footing sound: short noise bursts and thumps, varied. A step falls every 105 units the local god walks (at full walk, the hands' 1.9 steps a second), so a slow walk steps slower; it is quieter in top-down. A dash plays one heavy step.
 - **Horde.**
   - The murmur is a looping low bed whose gain follows the count of live monsters within 420 units, square-rooted, and whose pan follows their mean direction.
   - Growls are a cue per voice class (`beast`, `flyer`, `shade`, `brute`, `serpent`), named on each enemy kind in content (`voice?`) and defaulting to `beast`. One plays at most every 0.7 s, from a random near monster.
-- **Realm data.** `atmosphere.ambience: [{ layer, gain }]`; event realms may override.
-- **Lifecycle.** The arena scene owns the `Ambience`: it starts it with the realm, swaps it on a realm change, and suspends it on pause and at the run's end.
+- **Realm data.** `atmosphere.soundscape: [{ layer, gain }]`, on every realm, event realms included. (`atmosphere.ambience` already names the view's ambient life.) Monsters name a `voice`.
+- **Lifecycle.** The arena scene owns `WorldSounds` (`engine/phaser/world-sounds.ts`: steps, growls, and the `Soundscape` it feeds): it starts it with the realm, swaps it on a realm change, and suspends it on pause and at the run's end.
 
 ### 4. Monsters that turn
 

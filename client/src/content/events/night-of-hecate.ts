@@ -28,6 +28,7 @@ const HECATE_ENEMIES: readonly EnemyDefinition[] = [
   {
     id: 'restless_dead',
     name: 'Restless Dead',
+    voice: 'shade',
     health: 30,
     speed: 76,
     damage: 7,
@@ -41,6 +42,7 @@ const HECATE_ENEMIES: readonly EnemyDefinition[] = [
   {
     id: 'empusa',
     name: 'Empusa',
+    voice: 'shade',
     health: 44,
     speed: 128,
     damage: 9,
@@ -54,6 +56,7 @@ const HECATE_ENEMIES: readonly EnemyDefinition[] = [
   {
     id: 'lampad_of_hecate',
     name: 'Lampad of Hecate',
+    voice: 'shade',
     health: 46,
     speed: 84,
     damage: 6,
@@ -75,6 +78,7 @@ const HECATE_ENEMIES: readonly EnemyDefinition[] = [
   {
     id: 'hound_of_hecate',
     name: 'Hound of Hecate',
+    voice: 'beast',
     health: 90,
     speed: 104,
     damage: 13,
@@ -204,6 +208,12 @@ const CROSSROADS_OF_HECATE: RealmDefinition = {
   ],
   // Moonlight and lantern-glow: a cold violet night, mist, and orange sparks over the graves.
   atmosphere: {
+    // What it sounds like, synthesized (spec: world-sound / realm ambience).
+    soundscape: [
+      { layer: 'wind', gain: 0.5 },
+      { layer: 'insects', gain: 0.3 },
+      { layer: 'fire', gain: 0.3 },
+    ],
     ambient: 0x6a6488,
     fog: 0x7a7896,
     particles: 0xffa050,

@@ -36,6 +36,7 @@ const EROS_ENEMIES: readonly EnemyDefinition[] = [
   {
     id: 'lovestruck_satyr',
     name: 'Lovestruck Satyr',
+    voice: 'beast',
     health: 30,
     speed: 78,
     damage: 7,
@@ -49,6 +50,7 @@ const EROS_ENEMIES: readonly EnemyDefinition[] = [
   {
     id: 'erote',
     name: 'Erote',
+    voice: 'flyer',
     health: 40,
     speed: 134,
     damage: 8,
@@ -62,6 +64,7 @@ const EROS_ENEMIES: readonly EnemyDefinition[] = [
   {
     id: 'siren_of_paphos',
     name: 'Siren of Paphos',
+    voice: 'shade',
     health: 46,
     speed: 84,
     damage: 6,
@@ -83,6 +86,7 @@ const EROS_ENEMIES: readonly EnemyDefinition[] = [
   {
     id: 'phobos',
     name: 'Phobos',
+    voice: 'shade',
     health: 100,
     speed: 100,
     damage: 14,
@@ -185,6 +189,12 @@ const GARDEN_OF_APHRODITE: RealmDefinition = {
   ],
   // A warm rose dusk over the sea, petals on the breeze.
   atmosphere: {
+    // What it sounds like, synthesized (spec: world-sound / realm ambience).
+    soundscape: [
+      { layer: 'waves', gain: 0.4 },
+      { layer: 'insects', gain: 0.5 },
+      { layer: 'water', gain: 0.3 },
+    ],
     ambient: 0xa88898,
     fog: 0xd8a8bc,
     particles: 0xffc8d8,

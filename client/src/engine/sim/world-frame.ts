@@ -109,7 +109,7 @@ export type FrameEnemy = Readonly<
     | 'champion'
   >
 > & {
-  readonly def: Pick<EnemyDefinition, 'radius' | 'visual' | 'behavior'>;
+  readonly def: Pick<EnemyDefinition, 'radius' | 'visual' | 'behavior' | 'voice'>;
   /** Present for the boss: whether it rages, and the seconds it is still exposed. */
   readonly boss?: {
     readonly enraged?: boolean;

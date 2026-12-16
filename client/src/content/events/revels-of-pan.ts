@@ -39,6 +39,7 @@ const PAN_ENEMIES: readonly EnemyDefinition[] = [
   {
     id: 'revelling_satyr',
     name: 'Revelling Satyr',
+    voice: 'beast',
     health: 30,
     speed: 78,
     damage: 7,
@@ -52,6 +53,7 @@ const PAN_ENEMIES: readonly EnemyDefinition[] = [
   {
     id: 'paniskos',
     name: 'Paniskos',
+    voice: 'beast',
     health: 36,
     speed: 136,
     damage: 8,
@@ -65,6 +67,7 @@ const PAN_ENEMIES: readonly EnemyDefinition[] = [
   {
     id: 'dryad',
     name: 'Dryad',
+    voice: 'shade',
     health: 46,
     speed: 82,
     damage: 6,
@@ -86,6 +89,7 @@ const PAN_ENEMIES: readonly EnemyDefinition[] = [
   {
     id: 'silenus',
     name: 'Silenus',
+    voice: 'beast',
     health: 130,
     speed: 58,
     damage: 15,
@@ -176,6 +180,12 @@ const WOODS_OF_ARCADIA: RealmDefinition = {
   ],
   // A green spring evening, blossom on the breeze, frogs at the ponds.
   atmosphere: {
+    // What it sounds like, synthesized (spec: world-sound / realm ambience).
+    soundscape: [
+      { layer: 'frogs', gain: 0.5 },
+      { layer: 'insects', gain: 0.6 },
+      { layer: 'water', gain: 0.3 },
+    ],
     ambient: 0x8a9a78,
     fog: 0xa8b890,
     particles: 0xe8f0a0,

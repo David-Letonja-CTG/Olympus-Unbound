@@ -37,6 +37,7 @@ const APOLLO_ENEMIES: readonly EnemyDefinition[] = [
   {
     id: 'python_spawn',
     name: 'Spawn of Python',
+    voice: 'serpent',
     health: 30,
     speed: 78,
     damage: 7,
@@ -50,6 +51,7 @@ const APOLLO_ENEMIES: readonly EnemyDefinition[] = [
   {
     id: 'sunbird',
     name: 'Sunbird',
+    voice: 'flyer',
     health: 40,
     speed: 134,
     damage: 9,
@@ -63,6 +65,7 @@ const APOLLO_ENEMIES: readonly EnemyDefinition[] = [
   {
     id: 'mad_pythia',
     name: 'Mad Pythia',
+    voice: 'shade',
     health: 46,
     speed: 82,
     damage: 6,
@@ -84,6 +87,7 @@ const APOLLO_ENEMIES: readonly EnemyDefinition[] = [
   {
     id: 'tripod_guardian',
     name: 'Tripod Guardian',
+    voice: 'brute',
     health: 130,
     speed: 60,
     damage: 15,
@@ -159,6 +163,11 @@ const SLOPES_OF_DELPHI: RealmDefinition = {
   ],
   // A warm, bright summer dusk: golden stone, dust in the air.
   atmosphere: {
+    // What it sounds like, synthesized (spec: world-sound / realm ambience).
+    soundscape: [
+      { layer: 'insects', gain: 0.9 },
+      { layer: 'wind', gain: 0.4 },
+    ],
     ambient: 0xb0a080,
     fog: 0xd0b890,
     particles: 0xffe090,

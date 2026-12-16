@@ -38,6 +38,7 @@ const HUNGER_ENEMIES: readonly EnemyDefinition[] = [
   {
     id: 'famished_shade',
     name: 'Famished Shade',
+    voice: 'shade',
     health: 30,
     speed: 78,
     damage: 7,
@@ -51,6 +52,7 @@ const HUNGER_ENEMIES: readonly EnemyDefinition[] = [
   {
     id: 'famine_crow',
     name: 'Famine Crow',
+    voice: 'flyer',
     health: 38,
     speed: 136,
     damage: 8,
@@ -64,6 +66,7 @@ const HUNGER_ENEMIES: readonly EnemyDefinition[] = [
   {
     id: 'priestess_of_demeter',
     name: 'Priestess of Demeter',
+    voice: 'shade',
     health: 46,
     speed: 82,
     damage: 6,
@@ -85,6 +88,7 @@ const HUNGER_ENEMIES: readonly EnemyDefinition[] = [
   {
     id: 'famished_giant',
     name: 'Famished Giant',
+    voice: 'brute',
     health: 130,
     speed: 60,
     damage: 15,
@@ -161,6 +165,11 @@ const GROVE_OF_DEMETER: RealmDefinition = {
   ],
   // A gold and russet autumn dusk, leaves on the wind.
   atmosphere: {
+    // What it sounds like, synthesized (spec: world-sound / realm ambience).
+    soundscape: [
+      { layer: 'wind', gain: 0.7 },
+      { layer: 'insects', gain: 0.6 },
+    ],
     ambient: 0xa08a6a,
     fog: 0xb89a70,
     particles: 0xffd890,
