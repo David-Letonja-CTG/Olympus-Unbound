@@ -21,3 +21,5 @@
 - [ ] 2.3 Play all six realms and Mount Othrys in first person at Low and High, with companions; check readability (D13) and the three-quarter facing of companions
 - [ ] 2.4 Measure a full horde in first person at Low, Medium and High and record it in `docs/architecture.md`; amend D24 in `docs/decisions.md`; update `docs/art-direction.md`, `docs/content.md` and `art/blender/README.md`; redraw the first-person docs pictures
 - [ ] 2.5 `npm run check`, `npm run e2e`, `openspec validate first-person-figures --strict`; PR
+- [x] 2.6 Missiles point where they fly (asked for in play, 2026-12-16): turned in their upright plane to their heading on screen, shortened toward or away from the eye, orbiting ones spin; unit tests (FP-47, FP-48)
+  - *Found in play:* every missile used to be an unturned card: arrows and spears always lay sideways, mirrored only by their sideways motion, and enemy missiles always pointed right.

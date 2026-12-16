@@ -27,6 +27,7 @@ import { GroundMarks } from './ground-marks';
 import { BattleMarks } from '../battle-marks';
 import { LATE_LAYER, PostChain } from './post';
 import { EyeLevelSheets } from './eye-level-sheets';
+import { MissilePose, missilePose } from './missiles';
 
 /** The god's eyes above the ground (world px): about two thirds of a god's figure. */
 const EYE = 52;
@@ -190,6 +191,8 @@ export class FirstPersonView {
   private ratio = 0;
   private pruned = 0;
   private readonly eyeLevel: EyeLevelSheets;
+  /** The missile pose `missilePose` writes into; reused, so the missile loop allocates nothing. */
+  private readonly pose: MissilePose = { angle: 0, length: 1 };
   /** Placements on eye-level sheets per resolved sprite, worked out once (FP-45). */
   private readonly placements = new WeakMap<
     ResolvedSprite,
@@ -356,6 +359,8 @@ export class FirstPersonView {
     );
     this.camera.far = cameraFar(this.quality);
     this.camera.updateProjectionMatrix();
+    // Missiles are turned by projecting their heading with this frame's camera (missiles.ts).
+    this.camera.updateMatrixWorld();
     const lightning = this.horizon.update(this.camera.position, time, f.step, yaw / (Math.PI * 2));
     // Billboards turn to the camera's right; the view's right of east is south (+z).
     this.uniforms.uRight.value.set(-dirY, 0, dirX);
@@ -566,14 +571,29 @@ export class FirstPersonView {
       const y = lerp(pr.py, pr.y, alpha);
       if (!inView(view, x, y, 40)) continue;
       const r = this.o.resolver.resolve(pr.sprite);
+      // Turned to where it heads on screen, as top-down turns it to its heading; an orbiting one spins (FP-47).
+      const pose = pr.orbit
+        ? this.spin(time)
+        : missilePose(
+            this.camera,
+            this.width,
+            this.height,
+            x,
+            y,
+            MISSILE_LIFT,
+            pr.vx,
+            pr.vy,
+            this.pose,
+          );
       this.billboards.push(this.still(r), {
         x,
         y,
         lift: MISSILE_LIFT,
-        scale: r.scale,
+        scale: r.scale * pose.length,
+        scaleY: r.scale,
         originX: 0.5,
         originY: 0.5,
-        flip: pr.vx * -view.dirY + pr.vy * view.dirX < 0,
+        rotation: pose.angle,
         readable: true,
       });
       const color = ELEMENT_GLOW[pr.source.element];
@@ -592,9 +612,29 @@ export class FirstPersonView {
       // Drawn after the glow is taken: an enemy missile never blooms into a blot (D13, FP-39).
       this.glow(x, y, 46, 0xff5a2a, 0.8, MISSILE_LIFT, 1, true);
       this.lights.add(x, y, 55, 0xff5a2a, 0.45, 0);
+      const pose = missilePose(
+        this.camera,
+        this.width,
+        this.height,
+        x,
+        y,
+        MISSILE_LIFT,
+        h.vx,
+        h.vy,
+        this.pose,
+      );
       this.billboards.push(
         this.still(r),
-        { x, y, lift: MISSILE_LIFT, scale: r.scale * 1.2, originX: 0.5, originY: 0.5 },
+        {
+          x,
+          y,
+          lift: MISSILE_LIFT,
+          scale: r.scale * 1.2 * pose.length,
+          scaleY: r.scale * 1.2,
+          originX: 0.5,
+          originY: 0.5,
+          rotation: pose.angle,
+        },
         'glow',
         true,
       );
@@ -1150,6 +1190,13 @@ export class FirstPersonView {
     p.originX = at.originX;
     p.originY = at.originY;
     return p;
+  }
+
+  /** An orbiting missile spins at top-down's rate, its whole length showing. */
+  private spin(time: number): MissilePose {
+    this.pose.angle = time / 150;
+    this.pose.length = 1;
+    return this.pose;
   }
 
   private prune(time: number): void {

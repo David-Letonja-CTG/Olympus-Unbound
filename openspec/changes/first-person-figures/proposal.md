@@ -31,7 +31,8 @@ Two steps (two pull requests):
    - First person loads a monster's eye-level sheet the first time it needs it, at Medium and High only. Until the sheet arrives, or if it fails to load, the monster is drawn from its top-down sheet, as today.
    - Recoloured monsters (the event casts) use a recoloured copy of the eye-level sheet.
    - One character (the satyr) is rendered this way to prove the path end to end.
-2. **The whole cast at eye level.**
+2. **The whole cast at eye level, and missiles that point where they fly.**
+   - In play the owner also saw that arrows and spears point the wrong way in first person. Every missile was drawn as an upright card that was never turned. Missiles now point to their heading on screen, shorten as they fly toward or away from the eye, and orbiting ones spin, as in top-down.
    - Every rendered sheet that first person shows as a monster or companion is rendered at eye level (26 sheets; see design).
    - Measured in a full horde; the docs pictures are redrawn.
 
@@ -49,7 +50,7 @@ None.
 
 ### Modified Capabilities
 
-- `first-person-view`: a new requirement for how figures are drawn in first person (sharp edges, eye-level sheets, fallback).
+- `first-person-view`: new requirements for how figures are drawn in first person (sharp edges, eye-level sheets, fallback) and for missiles pointing where they fly.
 - `asset-pipeline`: a new requirement for eye-level sheets (rendering, manifest, check, loading).
 
 ## Impact

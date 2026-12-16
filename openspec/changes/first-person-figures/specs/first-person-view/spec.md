@@ -46,3 +46,17 @@ Figures in first person SHALL hold up when seen close.
 
 - **WHEN** a `corrupted_hoplite` (a drawn Flare pack) is seen in first person at High quality
 - **THEN** it is drawn from its own sheet with smooth outlines
+
+### Requirement: Missiles in first person
+
+In first person, a missile (the god's or a monster's) SHALL point where it flies, as in the top-down view. It SHALL be turned to its heading as seen from the eye, and shortened as it flies toward or away from the eye, never shown lying sideways. An orbiting missile SHALL spin as in the top-down view. Enemy missiles SHALL stay as readable as before (D13).
+
+#### Scenario: FP-47 A spear thrown ahead
+
+- **WHEN** the god's `thunder_spear` flies straight ahead of the god in first person
+- **THEN** it points up the screen toward the horizon, shorter than when seen from the side
+
+#### Scenario: FP-48 An arrow crossing the view
+
+- **WHEN** a centaur's arrow crosses the view from left to right
+- **THEN** it points to the right, at its full length
