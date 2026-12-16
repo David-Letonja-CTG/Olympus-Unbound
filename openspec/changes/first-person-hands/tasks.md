@@ -21,8 +21,13 @@
 
 ## 2. Every god and weapon (PR 2)
 
-- [ ] 2.1 Render every god's arms in all five strike groups and all 10 weapons on both bodies; tune the heroine's bow and any strike that leaves the view
-- [ ] 2.2 The evolution glow quad (additive, pulsing in the evolution's colour); skins: `withSkins` adds `<god>_hands@<skin>`; unit test (FH-3)
-- [ ] 2.3 Play every god with each kind of weapon (staff, sword, bow, wand, rod) in first person at Low and High, with a skin, an evolved weapon, a stronger weapon taking over (FH-2), and a lit realm (FH-12); check the layers line up (FH-14)
-- [ ] 2.4 Measure download (sheets per run, total), and a full horde in first person; record in `docs/architecture.md`; amend D24 in `docs/decisions.md`; update `docs/gameplay.md`, `docs/art-direction.md`, `docs/content.md` (credits) and `art/blender/README.md`; redraw the first-person docs pictures
-- [ ] 2.5 `npm run check`, `npm run e2e`, `openspec validate first-person-hands --strict`; compare the finished change against every FH scenario; PR
+- [x] 2.1 Render every god's arms in all five strike groups and all 10 weapons on both bodies; tune the heroine's bow and any strike that leaves the view
+  - _Built:_ chop, slash and cast lean forward at rest like the thrust, so the centre stays clear. The bow stands more upright and further left. The heroine's bow is turned 270° (the string toward her, the bow edge-on). In the draw group, what a god carries on the bow forearm is hidden: Athena's Aegis filled the view. The full render took 62 minutes for 38 sheets: 40 in all, 25 MB.
+- [x] 2.2 The evolution glow quad (additive, pulsing in the evolution's colour); skins: `withSkins` adds `<god>_hands@<skin>`; unit test (FH-3)
+  - _Built:_ both are uniforms in the hands shader (design 2, 3): the skin's `recolor` tints the arms, and the evolution's colour is added over the weapon, pulsing. `handsLook` picks the arms, weapon, tint and glow, and has unit tests for FH-1, FH-2 and FH-3.
+- [x] 2.3 Play every god with each kind of weapon (staff, sword, bow, wand, rod) in first person at Low and High, with a skin, an evolved weapon, a stronger weapon taking over (FH-2), and a lit realm (FH-12); check the layers line up (FH-14)
+  - _Played:_ at High, Zeus with the bow in the Tempest skin, Poseidon with the sword and Athena with the bow; at Low, Hades with the hammer and Athena with the orb. The weapon that takes over shows (FH-2): on a tie in level the first weapon stays in hand. Every arms sheet was laid under its weapons on both bodies, and they line up (FH-14). Not played: an evolved weapon's glow (unit test only), and a lit realm other than Olympus's braziers.
+- [x] 2.4 Measure download (sheets per run, total), and a full horde in first person; record in `docs/architecture.md`; amend D24 in `docs/decisions.md`; update `docs/gameplay.md`, `docs/art-direction.md`, `docs/content.md` (credits) and `art/blender/README.md`; redraw the first-person docs pictures
+  - _Done:_ about 1.1–1.7 MB downloaded per run for the hands, 25 MB for all of them, about 53 MB of graphics memory while two sheets are drawn; recorded in `docs/architecture.md`. D24 amended; gameplay, art direction, content, `art/blender/README.md` and the README updated; `first-person.jpg` and `first-person.gif` redrawn with the hands.
+- [x] 2.5 `npm run check`, `npm run e2e`, `openspec validate first-person-hands --strict`; compare the finished change against every FH scenario; PR
+  - _Checked:_ `npm run check` green (749 tests, 307 asset files), `npm run e2e` 25 passed, `openspec validate first-person-hands --strict` valid. Each FH scenario has a unit test or was played; the exceptions are noted under 1.10 and 2.3.

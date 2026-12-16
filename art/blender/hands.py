@@ -24,7 +24,7 @@ from flare_lib import armature, strip_vertex_groups
 # carries it; a hand without keys hangs out of view. The ready pose breathes: frames 1-4 lift the hand a centimetre.
 LOW_LEFT = [(1, (0.15, -0.3, -0.75), None, None), (8, (0.15, -0.3, -0.75), None, None)]
 OUT = (0, 1, 0)  # knuckles to the right
-BOW = (0.15, 0.25, 1)  # the bow upright, its top canted a little to the right
+BOW = (0.15, 0.1, 1)  # the bow upright, its top canted a little to the right
 
 
 def _breath(p, tip=None, knuckles=OUT):
@@ -43,27 +43,28 @@ POSES = {
         'Left': LOW_LEFT,
     },
     'chop': {
-        'Right': _breath((0.52, 0.22, -0.28), (0.3, 0.1, 1)) + [
-            (5, (0.45, 0.3, 0.0), (-0.2, 0.1, 1), OUT), (6, (0.65, 0.1, -0.18), (1, -0.2, 0.0), OUT),
-            (7, (0.6, 0.1, -0.24), (0.8, -0.2, -0.45), OUT), (8, (0.55, 0.18, -0.27), (0.4, 0.1, 0.95), OUT)],
+        # Ready leaning forward like the spear (an upright haft fills the view), raised over the shoulder, then down.
+        'Right': _breath((0.5, 0.28, -0.25), (0.8, 0.25, 0.6)) + [
+            (5, (0.42, 0.32, 0.0), (-0.2, 0.15, 1), OUT), (6, (0.65, 0.1, -0.18), (1, -0.2, 0.0), OUT),
+            (7, (0.6, 0.1, -0.24), (0.8, -0.2, -0.45), OUT), (8, (0.52, 0.26, -0.24), (0.8, 0.25, 0.6), OUT)],
         'Left': LOW_LEFT,
     },
     'slash': {
-        'Right': _breath((0.52, 0.24, -0.27), (0.45, 0.15, 1)) + [
+        'Right': _breath((0.5, 0.3, -0.25), (0.8, 0.2, 0.6)) + [
             (5, (0.45, 0.4, -0.02), (0.1, 0.7, 0.7), OUT), (6, (0.65, 0.08, -0.12), (0.6, -0.8, 0.1), OUT),
-            (7, (0.55, -0.08, -0.2), (0.35, -0.9, -0.2), OUT), (8, (0.52, 0.18, -0.26), (0.45, 0.15, 1), OUT)],
+            (7, (0.55, -0.08, -0.2), (0.35, -0.9, -0.2), OUT), (8, (0.5, 0.28, -0.24), (0.8, 0.2, 0.6), OUT)],
         'Left': LOW_LEFT,
     },
     'cast': {
-        'Right': _breath((0.47, 0.23, -0.27), (0.5, 0.05, 0.9)) + [
+        'Right': _breath((0.47, 0.26, -0.25), (0.9, 0.1, 0.45)) + [
             (5, (0.4, 0.25, -0.1), (0.1, 0.1, 1), OUT), (6, (0.72, 0.12, -0.06), (1, -0.1, 0.3), OUT),
-            (7, (0.65, 0.15, -0.12), (0.9, 0.0, 0.4), OUT), (8, (0.5, 0.21, -0.24), (0.5, 0.05, 0.9), OUT)],
+            (7, (0.65, 0.15, -0.12), (0.9, 0.0, 0.4), OUT), (8, (0.5, 0.25, -0.23), (0.9, 0.1, 0.45), OUT)],
         'Left': LOW_LEFT,
     },
     'draw': {
-        'Left': _breath((0.62, -0.16, -0.2), BOW, (0, -1, 0)) + [
-            (5, (0.63, -0.16, -0.19), BOW, (0, -1, 0)), (6, (0.63, -0.16, -0.18), BOW, (0, -1, 0)),
-            (7, (0.64, -0.16, -0.19), BOW, (0, -1, 0)), (8, (0.62, -0.16, -0.2), BOW, (0, -1, 0))],
+        'Left': _breath((0.62, -0.25, -0.22), BOW, (0, -1, 0)) + [
+            (5, (0.63, -0.25, -0.21), BOW, (0, -1, 0)), (6, (0.63, -0.25, -0.2), BOW, (0, -1, 0)),
+            (7, (0.64, -0.25, -0.21), BOW, (0, -1, 0)), (8, (0.62, -0.25, -0.22), BOW, (0, -1, 0))],
         'Right': [(k[0], k[1], None, None) for k in _breath((0.42, 0.16, -0.32))] + [
             (5, (0.55, -0.12, -0.18), None, None), (6, (0.3, 0.05, -0.12), None, None),
             (7, (0.25, 0.18, -0.1), None, None), (8, (0.4, 0.16, -0.3), None, None)],
@@ -79,7 +80,7 @@ AXES = {
 }
 # Each body's turn of the hand round the weapon's axis (degrees), so the grip reads from the eyes: the knuckles out,
 # the bow's string toward the archer.
-ROLLS = {'hero': {}, 'heroine': {'draw': 180}}
+ROLLS = {'hero': {}, 'heroine': {'draw': 270}}
 # Elbows: out and down from the shoulder.
 POLES = {'Right': (0.0, 0.9, -0.7), 'Left': (0.0, -0.9, -0.7)}
 ARM_BONES = ('Upperarm', 'Forearm', 'Hand', 'Fingers1', 'Fingers2', 'Thumb1', 'Thumb2')
@@ -110,12 +111,14 @@ def stage(group, body, show_body=False):
     for pb in arm.pose.bones:
         pb.matrix_basis = fingers.get(pb.name, Matrix.Identity(4))
     keep = {f'{b}.{s}' for b in ARM_BONES for s in ('Right', 'Left')}
+    # The bow arm is held out before the eyes: what a god carries on that forearm (Athena's Aegis) would fill the view.
+    carried = keep - {'Upperarm.Left', 'Forearm.Left'} if group == 'draw' else keep
     for ob in list(sc.objects):
         if ob.type != 'MESH' or ob.name in ('RenderPlatform', 'ShadowPlane'):
             continue
         if any(m.type == 'ARMATURE' and m.object == arm for m in ob.modifiers) and ob.parent_type != 'BONE':
             strip_vertex_groups(ob, [g.name for g in ob.vertex_groups if g.name not in keep], 0.5)
-        elif ob.parent == arm and ob.parent_type == 'BONE' and ob.parent_bone not in keep:
+        elif ob.parent == arm and ob.parent_type == 'BONE' and ob.parent_bone not in carried:
             ob.hide_render = True
         if show_body:  # for looking at a pose: the holdout body drawn in grey
             for slot in ob.material_slots:

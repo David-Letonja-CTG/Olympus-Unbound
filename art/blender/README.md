@@ -119,8 +119,8 @@ In runs a god is drawn from three sheets on the same frame (spec: god-appearance
 
 In each layer the figure is a holdout without a shadow, so the layer covers only what the god does not.
 
-- **A new weapon:** a branch in `gear.weapon()`, an entry in `WEAPON_KINDS` (`render-all.mjs`), and its id in `GEAR_WEAPONS` (`client/src/content/assets.ts`). That means two renders.
-- **A new god on the hero or heroine:** its script ends with `if EMPTY_HANDED: drop_held(<weapon>)`, and its content names `figure: { sprite: '<god>_body', body }`.
+- **A new weapon:** a branch in `gear.weapon()`, an entry in `WEAPON_KINDS` (`render-all.mjs`), and its id in `GEAR_WEAPONS` (`client/src/content/assets.ts`). That means two renders, and two more for first person's hands (`weapon_<body>_<weapon>_hands`, in the weapon's `STRIKE` group, which must match its `strike` in `content/weapons.ts`).
+- **A new god on the hero or heroine:** its script ends with `if EMPTY_HANDED: drop_held(<weapon>)`, and its content names `figure: { sprite: '<god>_body', body }`. Its arms for first person are five renders (`<god>_hands_<group>`, from `GODS` in `render-all.mjs`).
 
 ## Frame layouts (packed sheets)
 

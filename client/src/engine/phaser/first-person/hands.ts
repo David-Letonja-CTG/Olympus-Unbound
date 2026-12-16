@@ -1,5 +1,7 @@
 import * as THREE from 'three';
-import { HandsSheet } from '../../data/assets';
+import { AssetFile, AssetManifest, HandsSheet, StrikeGroup } from '../../data/assets';
+import { playerLook, skinnedSprite } from '../../sim/look';
+import { FramePlayer } from '../../sim/world-frame';
 import { MAX_LIGHTS, SHADE, ViewUniforms } from './billboards';
 
 /**
@@ -103,12 +105,49 @@ export interface HandsDraw {
   readonly roll: number;
   /** Shade by the normal sheets (Medium and High). */
   readonly shaded: boolean;
+  /** The skin's recolour of the arms (multiplied, as `recolorCanvas`); white for none (spec: FH-3). */
+  readonly armsTint: number;
+  /** An evolved weapon's glow added over it: its colour and how much (the pulse; 0 for none, spec: FH-3). */
+  readonly weaponGlow: number;
+  readonly glowAmount: number;
   /** Where the god stands and which way the view faces (world), for the lights. */
   readonly eyeX: number;
   readonly eyeY: number;
   readonly dirX: number;
   readonly dirY: number;
   readonly time: number;
+}
+
+/** What the hands show of the god, apart from the frame and its motion. */
+export type HandsLook = Pick<HandsDraw, 'arms' | 'weapon' | 'armsTint' | 'weaponGlow'> & {
+  readonly group: StrikeGroup;
+};
+
+/**
+ * The god's arms and held weapon (spec: first-person-view / the god's hands in first person): the arms from the
+ * god's figure file, the held weapon (the one top-down draws, `playerLook`) from its layer file, in the strike group
+ * that layer's hands name; a weapon without hands shows the arms casting, empty-handed (FH-2). A skin's recolour of
+ * the figure tints the arms, and an evolved weapon glows in its colour (FH-3). Undefined for a god without a figure.
+ */
+export function handsLook(
+  manifest: AssetManifest,
+  files: ReadonlyMap<string, AssetFile>,
+  me: Pick<FramePlayer, 'god' | 'skin' | 'gear' | 'loadout'>,
+): HandsLook | undefined {
+  const figure = me.god.figure;
+  if (!figure) return undefined;
+  const gear = me.gear ?? (me.loadout ? playerLook(me.loadout) : undefined);
+  const weaponHands = gear?.weapon
+    ? files.get(`weapon_${figure.body}_${gear.weapon}`)?.hands
+    : undefined;
+  const group = (weaponHands && (Object.keys(weaponHands)[0] as StrikeGroup)) || 'cast';
+  return {
+    group,
+    arms: files.get(figure.sprite)?.hands?.[group],
+    weapon: weaponHands?.[group],
+    armsTint: manifest.sprites[skinnedSprite(figure.sprite, me.skin)]?.recolor ?? 0xffffff,
+    weaponGlow: gear?.evolutionColor ?? 0,
+  };
 }
 
 const VERTEX = /* glsl */ `
@@ -132,6 +171,8 @@ uniform vec3 uMoon;
 uniform vec4 uLights[MAX_LIGHTS];
 uniform vec3 uLightColors[MAX_LIGHTS];
 uniform int uLightCount;
+uniform vec3 uTint;
+uniform vec3 uGlow;
 varying vec2 vUv;
 void main() {
   vec2 uv = uRect.xy + vec2(vUv.x, 1.0 - vUv.y) * uRect.zw;
@@ -151,7 +192,8 @@ void main() {
   }
   vec2 moon = vec2(-1.0, -1.0);
   light += uShaded > 0.5 ? uMoon * max(dot(n, normalize(vec3(dot(moon, uRight), 0.3, -dot(moon, uForward)))), 0.0) : vec3(0.0);
-  gl_FragColor = vec4(c.rgb * min(light, vec3(1.2)), c.a);
+  // The glow is added unlit, as the top-down view's additive copy of the weapon layer tinted in the glow's colour.
+  gl_FragColor = vec4(c.rgb * uTint * min(light, vec3(1.2)) + c.rgb * uGlow, c.a);
 }
 `;
 
@@ -184,7 +226,10 @@ export class HandsView {
     this.camera.left = -aspect / 2;
     this.camera.right = aspect / 2;
     this.camera.updateProjectionMatrix();
-    const shown = [this.show(this.arms, d.arms, d), this.show(this.weapon, d.weapon, d)];
+    const shown = [
+      this.show(this.arms, d.arms, d, d.armsTint, 0, 0),
+      this.show(this.weapon, d.weapon, d, 0xffffff, d.weaponGlow, d.glowAmount),
+    ];
     if (!shown.some(Boolean)) return;
     const autoClear = renderer.autoClear;
     renderer.autoClear = false;
@@ -205,7 +250,14 @@ export class HandsView {
     this.flatNormal.dispose();
   }
 
-  private show(layer: Layer, sheet: HandsSheet | undefined, d: HandsDraw): boolean {
+  private show(
+    layer: Layer,
+    sheet: HandsSheet | undefined,
+    d: HandsDraw,
+    tint: number,
+    glow: number,
+    glowAmount: number,
+  ): boolean {
     const textures = sheet && this.sheets.get(sheet, d.time);
     layer.mesh.visible = !!textures;
     if (!sheet || !textures) return false;
@@ -222,6 +274,8 @@ export class HandsView {
     // The view's right of east is south: the world's (x, y) right of (dirX, dirY) is (-dirY, dirX).
     (u['uRight'].value as THREE.Vector2).set(-d.dirY, d.dirX);
     (u['uForward'].value as THREE.Vector2).set(d.dirX, d.dirY);
+    setColour(u['uTint'].value as THREE.Vector3, tint, 1);
+    setColour(u['uGlow'].value as THREE.Vector3, glow, glowAmount);
     layer.mesh.position.set(d.x, d.y, 0);
     layer.mesh.rotation.z = d.roll;
     return true;
@@ -236,6 +290,8 @@ export class HandsView {
       uEye: { value: new THREE.Vector2() },
       uRight: { value: new THREE.Vector2(1, 0) },
       uForward: { value: new THREE.Vector2(0, 1) },
+      uTint: { value: new THREE.Vector3(1, 1, 1) },
+      uGlow: { value: new THREE.Vector3() },
       // The world's lights and moon, as the frame chose them (lights.ts).
       uMoon: view.uMoon,
       uLights: view.uLights,
@@ -257,6 +313,11 @@ export class HandsView {
     this.scene.add(mesh);
     return { mesh, uniforms };
   }
+}
+
+/** A 0xRRGGBB colour as raw 0–1 channels, times `k`. */
+function setColour(v: THREE.Vector3, c: number, k: number): void {
+  v.set(((c >> 16) & 0xff) / 255, ((c >> 8) & 0xff) / 255, (c & 0xff) / 255).multiplyScalar(k);
 }
 
 /** Raw colours (no colour space), as the billboards' textures, so the hands match the world's figures. */

@@ -251,13 +251,10 @@ const GEAR_WEAPONS = [
 /**
  * First person's hands (spec: asset-pipeline / hands sheets, art/blender/hands.py): a god's arms per strike group
  * (`<god>_hands_<group>`) and each weapon in the hand per body (`weapon_<body>_<weapon>_hands`), the whole 16:9 view
- * per frame. Rendered so far: Zeus and the thunder spear (first-person-hands, step 1).
+ * per frame. Every god's arms come in every group, since any god may hold any weapon of its arsenal or a common one.
  */
 const HANDS_FRAME = [768, 432] as const;
-const HANDS_ARMS: Readonly<Partial<Record<string, readonly StrikeGroup[]>>> = { zeus: ['thrust'] };
-const HANDS_WEAPONS: Readonly<Partial<Record<string, readonly string[]>>> = {
-  hero: ['thunder_spear'],
-};
+const STRIKE_GROUPS: readonly StrikeGroup[] = ['thrust', 'chop', 'slash', 'cast', 'draw'];
 /** The weapon's strike group (content/weapons.ts). */
 const strikeOf = (weapon: string): StrikeGroup =>
   WEAPONS.find((w) => w.id === weapon)?.strike ?? 'cast';
@@ -276,7 +273,7 @@ const GEAR_FILES: AssetFile[] = [
       `${god}'s figure without the weapon in hand, for runs`,
     ),
     hands: Object.fromEntries(
-      (HANDS_ARMS[god] ?? []).map((group) => [group, handsSheet(`${god}_hands_${group}`)]),
+      STRIKE_GROUPS.map((group) => [group, handsSheet(`${god}_hands_${group}`)]),
     ),
   })),
   ...GEAR_BODIES.flatMap((body) => [
@@ -295,9 +292,7 @@ const GEAR_FILES: AssetFile[] = [
         HERO_MODEL,
         `${weapon} in the ${body}'s hand: a Flare weapon recoloured and reshaped`,
       ),
-      ...(HANDS_WEAPONS[body]?.includes(weapon) && {
-        hands: { [strikeOf(weapon)]: handsSheet(`weapon_${body}_${weapon}_hands`) },
-      }),
+      hands: { [strikeOf(weapon)]: handsSheet(`weapon_${body}_${weapon}_hands`) },
     })),
   ]),
 ];

@@ -5,7 +5,6 @@ import {
   AssetFile,
   AssetManifest,
   eyeLevelPlacement,
-  StrikeGroup,
   walkRate,
 } from '../../data/assets';
 import { ArenaData } from '../../maps/generate-arena';
@@ -35,7 +34,7 @@ import { BattleMarks } from '../battle-marks';
 import { LATE_LAYER, PostChain } from './post';
 import { EyeLevelSheets } from './eye-level-sheets';
 import { MissilePose, missilePose } from './missiles';
-import { HandsDraw, HandsView } from './hands';
+import { HandsDraw, HandsView, handsLook } from './hands';
 import { handsMotion, moveHands, strikeClock, strikeFrame } from './hands-motion';
 
 /** The god's eyes above the ground (world px): about two thirds of a god's figure. */
@@ -453,7 +452,8 @@ export class FirstPersonView {
   /**
    * The god's arms and held weapon this frame (spec: first-person-view / the god's hands in first person): the arms
    * from the god's figure, the weapon's layer in the weapon's strike group; a weapon without hands shows the arms
-   * casting, empty-handed. Nothing for a spectator or a god who left.
+   * casting, empty-handed; a skin's recolour on the arms and an evolved weapon's glow. Nothing for a spectator or a
+   * god who left.
    */
   private handsDraw(
     f: FirstPersonFrame,
@@ -467,13 +467,8 @@ export class FirstPersonView {
     let turned = this.lastYaw === undefined ? 0 : yaw - this.lastYaw;
     turned = Math.atan2(Math.sin(turned), Math.cos(turned));
     this.lastYaw = yaw;
-    const figure = me?.god.figure;
-    if (!me || me.left || !figure) return undefined;
-    const gear = me.gear ?? (me.loadout ? playerLook(me.loadout) : undefined);
-    const weaponHands = gear?.weapon
-      ? this.files.get(`weapon_${figure.body}_${gear.weapon}`)?.hands
-      : undefined;
-    const group = (weaponHands && (Object.keys(weaponHands)[0] as StrikeGroup)) || 'cast';
+    const look = me && !me.left ? handsLook(this.o.manifest, this.files, me) : undefined;
+    if (!me || !look) return undefined;
     const dt = f.step;
     moveHands(this.handsMotion, {
       dt,
@@ -488,8 +483,9 @@ export class FirstPersonView {
     });
     const m = this.handsMotion;
     return {
-      arms: this.files.get(figure.sprite)?.hands?.[group],
-      weapon: weaponHands?.[group],
+      ...look,
+      // The weapon's glow pulses as in top-down (world-view.ts).
+      glowAmount: look.weaponGlow ? 0.45 + 0.2 * Math.sin(f.time / 160 + me.id) : 0,
       frame: strikeFrame(this.strikes, me.strikes, me.casts, dt),
       x: m.x,
       y: m.y,
