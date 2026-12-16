@@ -21,6 +21,10 @@ export interface FirstPersonQuality {
   readonly samples: number;
   /** Monsters are drawn from their eye-level sheets once loaded (FP-40, FP-41). */
   readonly eyeLevel: boolean;
+  /** Grass, reeds and stones round the eye (spec: first-person-view / the ground up close, FW-11). */
+  readonly growth: { readonly reach: number; readonly density: number };
+  /** Fine detail in the ground near the eye. */
+  readonly detail: boolean;
 }
 
 export const QUALITY: Record<GraphicsQuality, FirstPersonQuality> = {
@@ -33,6 +37,8 @@ export const QUALITY: Record<GraphicsQuality, FirstPersonQuality> = {
     glow: false,
     samples: 0,
     eyeLevel: false,
+    growth: { reach: 240, density: 0.5 },
+    detail: false,
   },
   medium: {
     far: 980,
@@ -43,6 +49,8 @@ export const QUALITY: Record<GraphicsQuality, FirstPersonQuality> = {
     glow: true,
     samples: 4,
     eyeLevel: true,
+    growth: { reach: 300, density: 0.8 },
+    detail: true,
   },
   high: {
     far: 1250,
@@ -53,6 +61,8 @@ export const QUALITY: Record<GraphicsQuality, FirstPersonQuality> = {
     glow: true,
     samples: 4,
     eyeLevel: true,
+    growth: { reach: 360, density: 1 },
+    detail: true,
   },
 };
 

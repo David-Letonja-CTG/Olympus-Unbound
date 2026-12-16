@@ -329,3 +329,54 @@ function hash(x: number, y: number): number {
   h = Math.imul(h ^ (h >>> 13), 1274126177);
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 }
+
+/**
+ * The terrain at every `step` world units, as indices into the realm's terrain types, `cols` × `rows` row-major
+ * (spec: first-person-view / the ground up close). Band edges follow the same smooth noise the painted ground
+ * blends at, so what grows on a terrain stops where its colour does; ground stamped by the generator (sites,
+ * landmarks) keeps its tile. Pure and deterministic.
+ */
+export function terrainField(
+  arena: ArenaData,
+  map: MapGenConfig,
+  step: number,
+): { readonly cols: number; readonly rows: number; readonly types: Uint8Array } {
+  const noise = new ValueNoise(new Rng(`arena:${arena.seed}`).fork('terrain'));
+  const ids = map.terrain.types.map((t) => t.id);
+  const tileType = Uint8Array.from(arena.terrainTypes, (id) => Math.max(0, ids.indexOf(id)));
+  const bands = map.terrain.bands.map((b) => ({
+    below: b.below,
+    type: Math.max(0, ids.indexOf(b.terrain)),
+  }));
+  const bandOf = (n: number) => {
+    let i = 0;
+    while (i < bands.length - 1 && n >= bands[i].below) i++;
+    return bands[i].type;
+  };
+  const tile = arena.tileSize;
+  const scale = map.terrain.noiseScale;
+  // Tiles whose terrain is the noise band at their centre were not stamped: their ground follows the noise.
+  const free = new Uint8Array(arena.widthTiles * arena.heightTiles);
+  for (let ty = 0; ty < arena.heightTiles; ty++)
+    for (let tx = 0; tx < arena.widthTiles; tx++) {
+      const i = ty * arena.widthTiles + tx;
+      free[i] =
+        tileType[arena.terrain[i]] === bandOf(noise.fractal(tx / scale, ty / scale)) ? 1 : 0;
+    }
+  const cols = Math.ceil(arena.width / step);
+  const rows = Math.ceil(arena.height / step);
+  const types = new Uint8Array(cols * rows);
+  for (let r = 0; r < rows; r++) {
+    const wy = (r + 0.5) * step;
+    const ty = Math.min(arena.heightTiles - 1, Math.floor(wy / tile));
+    for (let c = 0; c < cols; c++) {
+      const wx = (c + 0.5) * step;
+      const tx = Math.min(arena.widthTiles - 1, Math.floor(wx / tile));
+      const i = ty * arena.widthTiles + tx;
+      types[r * cols + c] = free[i]
+        ? bandOf(noise.fractal((wx / tile - 0.5) / scale, (wy / tile - 0.5) / scale))
+        : tileType[arena.terrain[i]];
+    }
+  }
+  return { cols, rows, types };
+}

@@ -40,7 +40,7 @@ The game pauses by itself when the window loses focus or the tab is hidden (not 
 
 **First person.** Settings (or the pause menu) → **View: First person** shows the run through your god's eyes, and it can be switched at any moment, also mid-run. It is offered with a keyboard or gamepad, for one player at a screen (not on touch devices or in local co-op; in a room, everyone chooses their own view).
 
-The realms stand round you as solid shapes: columns with their capitals, statues, trees swaying in the wind, altars and braziers with their fires, the Labyrinth's walls too tall to look over.
+Grass and reeds sway round your feet and stones lie on the bare earth. The realms stand round you as solid shapes: columns with their capitals, statues, trees swaying in the wind, altars and braziers with their fires, the Labyrinth's walls too tall to look over.
 
 Your god's own arms and weapon are drawn low in the view: the weapon in the right hand, the bow in the left. They swing with your stride, lag behind a quick turn, dip in a dash and jolt when you are hit, and every attack of your strongest weapon plays its strike: spears thrust, hammers and scythes chop, the sword slashes, orbs and bolts are cast, and the bow is drawn. Orbs always at work strike only with your ability. With **Screen shake** off the hands hold still.
 

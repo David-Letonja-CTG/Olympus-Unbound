@@ -296,6 +296,8 @@ export class ArenaScene extends Phaser.Scene {
       resolver: this.resolver,
       manifest: driver.index.content.assets,
       arena: driver.arena,
+      terrain: realm.map,
+      wind: realm.atmosphere.ambience?.weather?.wind ?? 0,
       ground: this.ground.canvas,
       statics: this.view.statics,
       ambient: realm.atmosphere.ambient,

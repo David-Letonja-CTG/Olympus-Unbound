@@ -209,16 +209,32 @@ const STARLIT_WOOD: RealmDefinition = {
     ...MAP_FRAME,
     terrain: {
       types: [
-        { id: 'snow', color: 0xb4bccc, texture: { kind: 'ash', strength: 0.35 } },
-        { id: 'trodden_snow', color: 0x98a0b2, texture: { kind: 'earth', strength: 0.4 } },
+        {
+          id: 'snow',
+          color: 0xb4bccc,
+          texture: { kind: 'ash', strength: 0.35 },
+          footing: { sound: 'crunch' },
+        },
+        {
+          id: 'trodden_snow',
+          color: 0x98a0b2,
+          texture: { kind: 'earth', strength: 0.4 },
+          footing: { sound: 'crunch' },
+        },
         // A frozen pond: it slides underfoot (spec: arena-generation / footing).
         {
           id: 'frozen_pond',
           color: 0x8aa0c0,
           texture: { kind: 'cracks', strength: 0.6 },
-          footing: { grip: 0.35 },
+          footing: { sound: 'ice', grip: 0.35 },
+          growth: { kind: 'shards', color: 0xa6c0e6, density: 0.3 },
         },
-        { id: 'frosted_flagstones', color: 0x9098a8, texture: { kind: 'slabs' } },
+        {
+          id: 'frosted_flagstones',
+          color: 0x9098a8,
+          texture: { kind: 'slabs' },
+          footing: { sound: 'ice' },
+        },
         { id: 'void', color: 0x05060c },
       ],
       noiseScale: 9,

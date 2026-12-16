@@ -516,6 +516,12 @@ export interface BossDefinition {
 /** Small debris scattered over a terrain's ground (spec: visual-atmosphere / ground clutter). */
 export type ClutterKind = 'leaves' | 'shards' | 'bones' | 'cinders' | 'shells' | 'reeds';
 
+/** What grows or lies on a terrain near the eye in first person (spec: visual-atmosphere / terrain up close). */
+export type GrowthKind = 'grass' | 'reeds' | 'pebbles' | 'shards';
+
+/** How steps on a terrain sound (spec: world-sound / footsteps); soft when not named. */
+export type FootingSound = 'soft' | 'hard' | 'wet' | 'sand' | 'crunch' | 'ice';
+
 export type TerrainTexture =
   'slabs' | 'cobbles' | 'cracks' | 'ripples' | 'ash' | 'mud' | 'grass' | 'earth' | 'moss';
 
@@ -533,7 +539,17 @@ export interface TerrainType {
    * How it walks (spec: arena-generation / footing): `speed` multiplies every god's and monster's walk on it (bog,
    * shallows); `grip` 0–1 is how quickly a god's walk follows the stick (ice; default 1, at once).
    */
-  readonly footing?: { readonly speed?: number; readonly grip?: number };
+  readonly footing?: {
+    readonly speed?: number;
+    readonly grip?: number;
+    /** How steps on it sound (spec: world-sound / footsteps); default soft. */
+    readonly sound?: FootingSound;
+  };
+  /**
+   * What grows or lies on it near the eye in first person (spec: first-person-view / the ground up close): its
+   * colour and a `density` 0–1. None: bare.
+   */
+  readonly growth?: { readonly kind: GrowthKind; readonly color: number; readonly density: number };
   /**
    * Debris scattered over this ground, painted with it while the realm loads (spec: visual-atmosphere / ground
    * clutter); `clutterDensity` 0–1 thins it (default 1).
