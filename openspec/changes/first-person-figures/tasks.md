@@ -11,7 +11,8 @@
 - [x] 1.6 `EyeLevelSheets`: lazy load at Medium and High, `none` on failure, too-large sheets skipped, recoloured copies sharing normals; unit tests (FP-41, FP-42, FP-43, FP-44, FF-3, FF-4)
 - [x] 1.7 The view draws from the eye-level sheet when ready: same frame index, placement scale and origin, eye-level normals, baked-shadow rule off for those sheets; release on realm change
   - *Found in play:* health bars kept the eye-level frame's head room and floated high; they use the top-down frame's height again.
-- [ ] 1.8 Render the satyr at eye level; tune elevation and zoom in play; play Olympus in first person at Low and High; measure a full horde in first person at Low, Medium and High; `npm run check`, `npm run e2e`; PR
+- [x] 1.8 Render the satyr at eye level; tune elevation and zoom in play; play Olympus in first person at Low and High; measure a full horde in first person at Low, Medium and High; `npm run check`, `npm run e2e`; PR
+  - Measured 2026-12-16 (desktop, CPU 4x, a satyr horde): Low 48.3 fps, Medium 44.7, High 42.3, median 16.7 ms, within the earlier runs' spread; check 719 tests, e2e 25/25, software-WebGL first person passed; PR #96.
 
 ## 2. The whole cast at eye level (PR 2)
 
