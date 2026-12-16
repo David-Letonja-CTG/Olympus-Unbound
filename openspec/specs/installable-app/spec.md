@@ -40,7 +40,7 @@ Where the browser offers installation and the game is not installed, the main me
 
 ### Requirement: Playing offline
 
-In a production build, once the game has been loaded online, a service worker SHALL keep every file of the build in advance, except the eye-level sheets of first person, which it SHALL keep once first person has loaded them. After that, the menus, the intro and solo runs (all realms, art, sounds and fonts) SHALL start and play without a network, including when the game is opened from a deep link. Offline, a figure whose eye-level sheet was never loaded SHALL be drawn from its top-down sheet, as at Low. Saves stay in the browser's storage as before (D8).
+In a production build, once the game has been loaded online, a service worker SHALL keep every file of the build in advance, except the eye-level and hands sheets of first person, which it SHALL keep once first person has loaded them. After that, the menus, the intro and solo runs (all realms, art, sounds and fonts) SHALL start and play without a network, including when the game is opened from a deep link. Offline, a figure whose eye-level sheet was never loaded SHALL be drawn from its top-down sheet, as at Low, and hands whose sheets were never loaded SHALL NOT be drawn. Saves stay in the browser's storage as before (D8).
 
 #### Scenario: A run offline
 
@@ -61,6 +61,11 @@ In a production build, once the game has been loaded online, a service worker SH
 
 - **WHEN** the device is offline and the player plays in first person at High a realm whose eye-level sheets were never loaded
 - **THEN** its figures are drawn from their top-down sheets and the run plays
+
+#### Scenario: FH-16 Hands offline
+
+- **WHEN** the device is offline and the player plays in first person with a weapon whose hands sheet was never loaded
+- **THEN** the run plays, and the weapon is not drawn in the hands
 
 ### Requirement: Rooms need a connection
 
