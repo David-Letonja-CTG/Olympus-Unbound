@@ -34,3 +34,6 @@ attach(laurel, 'Head')
 
 if EMPTY_HANDED:
     drop_held(sceptre)
+
+# Eye-level framing (flare_render.py VIEW=eye): the last death frame reaches just below the frame
+FP_DROP = 0.08

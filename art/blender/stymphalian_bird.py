@@ -86,3 +86,6 @@ for k, f in enumerate(range(9, 15)):
     for s, pivot in pivots:
         pivot.rotation_euler = (0, s * 0.9 * t, 0.5 * s * t)
         pivot.keyframe_insert('rotation_euler', frame=f)
+
+# Eye-level framing (flare_render.py VIEW=eye): its fall lands below the frame
+FP_DROP = 0.14

@@ -5,21 +5,25 @@
 First person (D24) draws every figure as an upright, camera-facing quad from the figure's top-down sheet (`billboards.ts`). Three facts make monsters look rough up close.
 
 **Small sheets.**
+
 - The rendered sheets come from 512 px Cycles renders of the Flare models (D15), packed to 128 px frames; five bosses use 256 px frames.
 - The first-person camera has a 62° vertical field of view and sits 52 px above the ground.
 - A monster 60 px away therefore gets several screen pixels per sheet pixel: 4–10× at 720p.
 
 **Hard edges.**
+
 - Solid billboards `discard` below alpha 0.5 and write depth.
 - The 3D picture (`post.ts`) has no multisampling, and the renderer is made with `antialias: false`.
 - So outlines stair-step. The rule that drops the sheet's baked soft shadows (dark, semi-transparent texels) also eats into dark translucent figures.
 
 **The isometric angle.**
+
 - `flare_render.py` keeps each Flare file's camera: orthographic, rotation (60°, 0°, 45°), so it looks down 30°.
 - Orthographic scale 4.245 for the hero and heroine files, 7.493 for the Troll.
 - Stood up, the figure is squashed by cos 30° = 0.87 and leans into the screen.
 
 **The test render.** A scratch render of the satyr (2026-12-16) used the camera orbited to 10° above the horizon around the isometric frame's centre (0, 0, 1.22).
+
 - The figure stands upright.
 - Turned three-quarters toward the viewer (Flare row 3 instead of row 4), its face and chest show, and it still faces right, so the game's mirroring keeps working.
 - At the same orthographic scale it fills less than half the frame, so the eye-level render can be framed tighter.
@@ -27,11 +31,13 @@ First person (D24) draws every figure as an upright, camera-facing quad from the
 ## Goals / Non-Goals
 
 **Goals:**
+
 - Monsters, bosses and companions that look sharp, upright and turned toward the god in first person at Medium and High.
 - Same size, place, animation, tints and shading as today (FP-45).
 - A clean fallback to today's sheets.
 
 **Non-Goals:**
+
 - Eye-level sheets for the gods' layered figures (co-op), the drawn Flare packs, or code-drawn art.
 - A back view for figures walking away.
 - Compressed texture formats.
@@ -52,9 +58,10 @@ First person (D24) draws every figure as an upright, camera-facing quad from the
   ```
 
   It discards only where `a` is 0. At Low it keeps `discard` below 0.5 (uniform `uEdge`), so Low's look and cost are unchanged (FP-41).
+
 - The same holds for ground props, which share the solid batches, and for the drawn packs (FP-46).
-- *Alternative rejected:* blending solid figures with sorting. Thousands of quads would have to be sorted every frame, and depth would be lost.
-- *Risk:* 4× MSAA at High's pixel ratio 2. It is measured; if the frame time suffers, High drops to 2 samples (High already draws at twice the resolution).
+- _Alternative rejected:_ blending solid figures with sorting. Thousands of quads would have to be sorted every frame, and depth would be lost.
+- _Risk:_ 4× MSAA at High's pixel ratio 2. It is measured; if the frame time suffers, High drops to 2 samples (High already draws at twice the resolution).
 
 ### 2. The eye-level render (`flare_render.py`, `VIEW=eye`)
 
@@ -93,6 +100,7 @@ The same script, source file and character script, with these settings:
 
   - The first two factors keep world size per pixel.
   - The last keeps the on-screen height. The isometric render squashes height by cos 30°; seen from 10° it would grow by 14%, so it is brought back.
+
 - **Origin.** The top-down origin sits a little below the feet. That world offset, `(origin_td − feet_td) × frame_td × scale_td`, is carried over and divided by `frame_fp × scale_fp`, then added to the eye-level feet.
 - The generator is a plain function with a unit test (FP-45).
 
@@ -138,7 +146,7 @@ There are 26 sheets: every rendered sheet that first person shows as a monster, 
 
 ### Changed in implementation (PR 1)
 
-- **Facing: row 5, not row 3.** The full satyr render showed that row 3 turns the figure three-quarters *away* from the viewer; the scratch test had been misread. Row 5 turns it toward the viewer, still facing right, so mirroring works as planned.
+- **Facing: row 5, not row 3.** The full satyr render showed that row 3 turns the figure three-quarters _away_ from the viewer; the scratch test had been misread. Row 5 turns it toward the viewer, still facing right, so mirroring works as planned.
 - **Framing.** At zoom 0.75 the death fall ran off the bottom and side of three frames, and `--edges` caught it.
   - The default is now `FP_ZOOM` 0.85, with the camera aimed `FP_DROP` 0.06 of the isometric frame lower, leaving room below the feet for a fall toward the viewer.
   - The render stays at the character's own resolution (512 for 128 px sheets), halved once into 256 px frames. That is about 2.35× the figure's pixels of before.
@@ -172,3 +180,9 @@ There are 26 sheets: every rendered sheet that first person shows as a monster, 
 ## Open Questions
 
 None. The elevation (10°) and zoom (0.75) are starting values and are tuned on the satyr in PR 1.
+
+### Changed in implementation (PR 2)
+
+- **Framing per character.** Seven of the 25 sheets touched the frame's edge at the default framing, so their scripts set their own: Zeus, the Stymphalian bird, the swamp serpent and the giant crab aim lower (their falls and legs reach toward the viewer); the centaur, the Cyclops and Asterion aim higher and wider (a raised bow, overhead swings). `render-all.mjs` now renders the whole list, reports every clipped sheet at the end and fails, instead of stopping at the first.
+- **Missiles.** In play the owner saw arrows and spears pointing the wrong way. Upright quads may now turn in their own plane, and missiles turn to their heading on screen and shorten toward or away from the eye (FP-47, FP-48).
+- **Offline cache.** The 26 sheets are 36 MB. Kept in advance, as every other file is, they would make each install and update two and a half times as large, so the service worker keeps them once used (FF-5, FF-6).

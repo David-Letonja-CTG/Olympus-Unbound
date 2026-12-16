@@ -4,7 +4,8 @@ import { LATE_LAYER } from './post';
 /**
  * Upright figures for the first-person view (D24, design §3): one instanced quad per figure, batched by texture.
  * A quad stands at its anchor on the ground and turns to the camera's yaw only (cylindrical), so figures stay upright.
- * A flat quad lies on the ground instead, turned by its rotation (fallen columns, floors).
+ * A flat quad lies on the ground instead, turned by its rotation (fallen columns, floors). An upright quad may turn
+ * in its own plane (missiles, to where they head on screen).
  *
  * The opaque batches test alpha and write depth (no sorting); the glow batches add light, write no depth and ignore
  * fog (readability, D13); the soft batches blend smoke and dust over them. Batches are refilled every frame: `begin()`, `push(...)`, `end()`.
@@ -120,7 +121,11 @@ void main() {
     vec2 g = vec2(local.x, -local.y);
     p = iAnchor + vec3(g.x * c - g.y * s, 0.0, g.x * s + g.y * c);
   } else {
-    p = iAnchor + uRight * local.x + vec3(0.0, local.y, 0.0);
+    // Upright, turned in its own plane by the rotation (missiles to where they head on screen; 0 for the rest).
+    float c = cos(iExtra.w);
+    float s = sin(iExtra.w);
+    vec2 t = vec2(local.x * c - local.y * s, local.x * s + local.y * c);
+    p = iAnchor + uRight * t.x + vec3(0.0, t.y, 0.0);
   }
   vUv = iUv.xy + corner * iUv.zw;
   vTint = iTint;
@@ -230,7 +235,10 @@ export interface QuadOptions {
   readonly flash?: number;
   /** Kept at a minimum brightness in the dark (monsters, pickups). */
   readonly readable?: boolean;
-  /** Lies on the ground, turned by `rotation`. */
+  /**
+   * Lies on the ground, turned by `rotation`. An upright quad is turned in its own plane by `rotation` instead
+   * (radians, counterclockwise on screen, about its origin).
+   */
   readonly flat?: boolean;
   readonly rotation?: number;
   /** A figure (god, monster, companion, merchant), shaded by the lights at Medium and High (FP-35). */
