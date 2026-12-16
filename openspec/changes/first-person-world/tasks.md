@@ -14,10 +14,14 @@
 
 ## 2. The ground up close (PR 2)
 
-- [ ] 2.1 `TerrainType.growth` and `footing.sound` in types; realm and event data
-- [ ] 2.2 `growth.ts`: hashed cells around the eye, terrain lookup, exclusions, instanced blades and stones, wind; quality reach; ground detail texture at Medium and High
-- [ ] 2.3 Unit tests: same cell same growth (FW-8), bare terrain (FW-9, FW-20), every walkable terrain names a footing sound (FW-19)
-- [ ] 2.4 Play at Low and High, pickups readable (FW-10); perf; docs; PR 2
+- [x] 2.1 `TerrainType.growth` and `footing.sound` in types; realm and event data
+  - _Built:_ `TerrainType.growth` and `footing.sound`; every realm and event terrain names a sound, and grass, reeds, pebbles or shards where they fit (stone floors, water and snow bare).
+- [x] 2.2 `growth.ts`: hashed cells around the eye, terrain lookup, exclusions, instanced blades and stones, wind; quality reach; ground detail texture at Medium and High
+  - _Built:_ all in the vertex shader: a growth map of the arena (8 units a texel, from `terrainField`, the painted ground's own band noise; bare under obstacles, props, roads, plazas, temple floors) read by one slot per 16-unit cell round the eye. Reach: Low 240 at half density, Medium 300, High 360, since the nearest ground in view is about 86 units out.
+- [x] 2.3 Unit tests: same cell same growth (FW-8), bare terrain (FW-9, FW-20), every walkable terrain names a footing sound (FW-19)
+  - _Tests:_ `growth.spec.ts` (7): FW-7, FW-8, FW-9, FW-11, FW-19, FW-20, the detail grain tiles.
+- [x] 2.4 Play at Low and High, pickups readable (FW-10); perf; docs; PR 2
+  - _Played:_ Olympus at Low, Medium and High, the marsh, the Underworld and the Labyrinth at High: 60 fps on this machine; gems stand clear above the grass. Full horde, CPU ×4, with Blender rendering alongside: High 38–45 fps across three runs (43.9 before), Low 45.5 (44.9).
 
 ## 3. Sounds of the world (PR 3)
 

@@ -7,6 +7,7 @@ import {
   eyeLevelPlacement,
   walkRate,
 } from '../../data/assets';
+import { MapGenConfig } from '../../data/types';
 import { ArenaData } from '../../maps/generate-arena';
 import { GraphicsQuality } from '../../session';
 import { playerLook, skinnedSprite } from '../../sim/look';
@@ -33,6 +34,8 @@ import { GroundMarks } from './ground-marks';
 import { BattleMarks } from '../battle-marks';
 import { LATE_LAYER, PostChain } from './post';
 import { SolidProps } from './props-3d';
+import { Growth } from './growth';
+import { detailTexture } from './ground-detail';
 import { EyeLevelSheets } from './eye-level-sheets';
 import { MissilePose, missilePose } from './missiles';
 import { HandsDraw, HandsView, handsLook } from './hands';
@@ -90,6 +93,10 @@ export interface FirstPersonOptions {
   /** The run's assets: which sheets have an eye-level version (spec: first-person-view / figures in first person). */
   readonly manifest: AssetManifest;
   readonly arena: ArenaData;
+  /** The realm's map: what grows on each terrain near the eye (spec: first-person-view / the ground up close). */
+  readonly terrain: MapGenConfig;
+  /** The realm's weather wind (world units a second), for the grass. */
+  readonly wind: number;
   readonly ground: HTMLCanvasElement;
   /** The top-down view's static figures and floors (obstacles, props, features), drawn upright or flat here. */
   readonly statics: readonly StaticSprite[];
@@ -164,6 +171,7 @@ export class FirstPersonView {
   private readonly uniforms = viewUniforms();
   private readonly billboards: Billboards;
   private readonly solid: SolidProps;
+  private readonly growth: Growth;
   private readonly ground: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
   private readonly decals = new Decals(DECAL_LIFT);
   /** Attack warnings: drawn after the glow is taken, so they never bloom (D13, FP-39). */
@@ -268,6 +276,7 @@ export class FirstPersonView {
     this.uniforms.uMoon.value.copy(rgb(moonlight(o.ambient))).multiplyScalar(SHADE.moon);
     this.ground = this.makeGround(o.arena, o.ground, anisotropy);
     this.scene3.add(this.ground);
+    this.growth = new Growth(this.scene3, this.uniforms, o.arena, o.terrain, o.wind);
     this.battleMarks = new GroundMarks(this.uniforms, BATTLE_MARK_LIFT);
     this.scene3.add(this.battleMarks.mesh);
     this.scene3.add(this.decals.mesh);
@@ -301,6 +310,8 @@ export class FirstPersonView {
       this.post.setSamples(this.renderer, this.quality.samples) > 0 ? 1 : 0;
     this.horizon.setDetail(settings.quality !== 'low');
     this.solid.setLow(settings.quality === 'low');
+    this.growth.configure(this.quality.growth);
+    this.ground.material.uniforms['uDetail'].value = this.quality.detail ? 1 : 0;
     this.mouse.speed = settings.lookSpeed;
     this.effects.damageNumbers = settings.damageNumbers;
     this.effects.particleScale = settings.particles;
@@ -334,7 +345,12 @@ export class FirstPersonView {
     geometry.rotateX(-Math.PI / 2);
     geometry.translate(arena.width / 2, 0, arena.height / 2);
     const material = new THREE.ShaderMaterial({
-      uniforms: { ...this.uniforms, map: { value: texture } },
+      uniforms: {
+        ...this.uniforms,
+        map: { value: texture },
+        detail: { value: detailTexture() },
+        uDetail: { value: 0 },
+      },
       vertexShader: /* glsl */ `
         varying vec2 vUv;
         varying vec2 vGround;
@@ -347,11 +363,20 @@ export class FirstPersonView {
         }`,
       fragmentShader: /* glsl */ `
         uniform sampler2D map;
+        uniform sampler2D detail;
+        uniform float uDetail;
         varying vec2 vUv;
         varying vec2 vGround;
         ${FOG_GLSL}
         void main() {
-          gl_FragColor = vec4(darken(texture2D(map, vUv).rgb, vGround, 0.0), 1.0);
+          vec3 c = texture2D(map, vUv).rgb;
+          // Fine grain of its own near the eye (Medium, High), fading out with distance (spec: the ground up close).
+          float near = uDetail * (1.0 - smoothstep(40.0, 300.0, distance(vGround, cameraPosition.xz)));
+          if (near > 0.0) {
+            float n = texture2D(detail, vGround / 71.0).r * 0.55 + texture2D(detail, vGround / 19.0).r * 0.45;
+            c *= 1.0 + (n - 0.5) * 0.5 * near;
+          }
+          gl_FragColor = vec4(darken(c, vGround, 0.0), 1.0);
         }`,
     });
     return new THREE.Mesh(geometry, material);
@@ -403,6 +428,7 @@ export class FirstPersonView {
     const view: View = { x: eyeX, y: eyeY, dirX, dirY, far: this.quality.far };
     this.billboards.begin();
     this.solid.begin(time);
+    this.growth.update(eyeX, eyeY, time);
     this.decals.begin();
     this.warnings.begin();
     this.marks.begin();
@@ -1300,6 +1326,7 @@ export class FirstPersonView {
     this.mouse.destroy();
     this.billboards.dispose();
     this.solid.dispose();
+    this.growth.dispose();
     this.hands.dispose();
     this.decals.dispose();
     this.warnings.dispose();
@@ -1310,6 +1337,7 @@ export class FirstPersonView {
     this.horizon.dispose();
     this.ground.geometry.dispose();
     this.ground.material.uniforms['map'].value.dispose();
+    this.ground.material.uniforms['detail'].value.dispose();
     this.ground.material.dispose();
     this.renderer.dispose();
     this.renderer.forceContextLoss();

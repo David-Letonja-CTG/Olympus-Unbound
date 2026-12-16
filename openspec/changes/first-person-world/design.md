@@ -45,7 +45,7 @@
   - The terrain at a point is read from the arena's terrain field, the same function the painted ground uses (`engine/maps/ground.ts`). Obstacles' discs and the plaza are excluded.
   - Instances are written into one instanced batch per kind: crossed blades for grass and reeds, small flat-topped stones for pebbles and shards. They are rebuilt only when the eye crosses into a new cell, so there is no per-frame allocation.
   - Wind is a vertex sway from the realm's weather wind.
-- **Reach and density** are in `QUALITY`: Low 90 units, sparse; Medium 220; High 320.
+- **Reach and density** are in `QUALITY`: Low 240 units, at half density; Medium 300; High 360; it thins over the outer half. Looking level from the eye (52 units up, 62° field), the nearest ground in view is about 86 units out, so a shorter reach would show nothing.
 - **Detail texture.** A small tiling noise texture, generated once, is multiplied into the ground shader near the eye at Medium and High, fading out by 300 units.
 
 ### 3. Sounds of the world

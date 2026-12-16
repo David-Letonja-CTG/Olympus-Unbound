@@ -47,7 +47,7 @@ In first person, the ground near the god SHALL carry what grows or lies on it.
 
 - **What.** A terrain type MAY name its near growth (see `visual-atmosphere`). Around the god, small upright growth SHALL stand on the ground of that terrain: grass blades on grass, reeds on reedbeds, pebbles or shards on earth and stone. A terrain that names none SHALL stay bare.
 - **Placement.** Growth SHALL be placed by the place itself: the same spot of ground SHALL always carry the same growth, also after walking away and back, and in every run of the same arena. Growth SHALL NOT stand on obstacles, water features or the shrine's paving unless its terrain names it.
-- **Reach.** Growth SHALL fill a reach around the god and thin out toward its edge. The reach and the density SHALL follow the quality level; Low SHALL keep a short reach.
+- **Reach.** Growth SHALL fill a reach around the god and thin out toward its edge. The reach and the density SHALL follow the quality level; Low SHALL keep the shortest reach and the sparsest growth.
 - **Motion and light.** Grass and reeds SHALL sway with the realm's wind. Growth SHALL be lit and darkened like the ground under it.
 - **Detail.** At Medium and High, the ground near the eye SHALL show fine detail of its own, fading out with distance, so that close ground is not plain colour.
 - **Readability.** Growth SHALL be low enough not to hide pickups, warnings or monsters' feet (D13).
@@ -75,7 +75,7 @@ In first person, the ground near the god SHALL carry what grows or lies on it.
 #### Scenario: FW-11 Low quality
 
 - **WHEN** the graphics quality is Low in first person
-- **THEN** growth fills only a short reach around the god, and the frame time is no worse than before this change
+- **THEN** growth is sparser and reaches less far than at High, and the frame time is no worse than before this change
 
 ### Requirement: Figures turn in first person
 

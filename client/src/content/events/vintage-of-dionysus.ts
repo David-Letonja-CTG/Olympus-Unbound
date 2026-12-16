@@ -200,16 +200,35 @@ const VINEYARDS_OF_NAXOS: RealmDefinition = {
     ...MAP_FRAME,
     terrain: {
       types: [
-        { id: 'vineyard_earth', color: 0x6a4e3e, texture: { kind: 'earth' }, clutter: ['leaves'] },
+        {
+          id: 'vineyard_earth',
+          color: 0x6a4e3e,
+          texture: { kind: 'earth' },
+          clutter: ['leaves'],
+          footing: { sound: 'soft' },
+          growth: { kind: 'pebbles', color: 0x7a5a47, density: 0.5 },
+        },
         {
           id: 'grass',
           color: 0x5a6a3a,
           texture: { kind: 'grass' },
           clutter: ['leaves'],
           clutterDensity: 0.4,
+          footing: { sound: 'soft' },
+          growth: { kind: 'grass', color: 0x758a4b, density: 1 },
         },
-        { id: 'pressed_must', color: 0x5a2e4a, texture: { kind: 'mud', strength: 0.6 } },
-        { id: 'terrace_slabs', color: 0xa89888, texture: { kind: 'slabs' } },
+        {
+          id: 'pressed_must',
+          color: 0x5a2e4a,
+          texture: { kind: 'mud', strength: 0.6 },
+          footing: { sound: 'wet' },
+        },
+        {
+          id: 'terrace_slabs',
+          color: 0xa89888,
+          texture: { kind: 'slabs' },
+          footing: { sound: 'hard' },
+        },
         { id: 'cliff', color: 0x140c14 },
       ],
       noiseScale: 9,
