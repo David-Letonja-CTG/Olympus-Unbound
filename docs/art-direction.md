@@ -4,27 +4,27 @@ How OLYMPUS UNBOUND should look and feel. Applies to code-drawn art (`client/src
 
 ## Mood
 
-**Mythology at night, after the fall.** Sacred places overrun, lit by fire, moonlight and lightning. Grim and weighty rather than cute; heroic light against cold darkness. We take inspiration from the _mood_ of gothic action-RPGs and classical myth — never from any specific game's layouts, icons, fonts or assets (see "Originality").
+**Mythology at night, after the fall.** Sacred places overrun, lit by fire, moonlight and lightning. Grim and weighty rather than cute; heroic light against cold darkness. We take inspiration from the *mood* of gothic action-RPGs and classical myth — never from any specific game's layouts, icons, fonts or assets (see "Originality").
 
 ## Light and colour
 
-| Element    | Rule                                                                                                             |
-| ---------- | ---------------------------------------------------------------------------------------------------------------- |
-| Ambient    | Cold moonlight (realm `atmosphere.ambient`), never darker than 30% brightness                                    |
-| Hero light | Warm white, the brightest thing on screen; Zeus carries it                                                       |
-| Fire       | Braziers, burning, gate fires: orange `#ff9a4a`, flickering                                                      |
-| Lightning  | Cold white-blue `#dcefff`, the only thing that may flash the whole view                                          |
-| Corruption | Sickly green `#9cff6a` in the eyes and cracks of corrupted creatures; beasts have ember-red eyes                 |
-| Palette    | Desaturated earth, moss and stone; gold reserved for the divine and for rewards; blood red for health and danger |
+| Element | Rule |
+|---|---|
+| Ambient | Cold moonlight (realm `atmosphere.ambient`), never darker than 30% brightness |
+| Hero light | Warm white, the brightest thing on screen; Zeus carries it |
+| Fire | Braziers, burning, gate fires: orange `#ff9a4a`, flickering |
+| Lightning | Cold white-blue `#dcefff`, the only thing that may flash the whole view |
+| Corruption | Sickly green `#9cff6a` in the eyes and cracks of corrupted creatures; beasts have ember-red eyes |
+| Palette | Desaturated earth, moss and stone; gold reserved for the divine and for rewards; blood red for health and danger |
 
 **Shaped by light** (Medium and High): gods with their gear, allies, companions, the merchant, elites and bosses are shaded by the lights near them through normal sheets rendered beside their colour sheets (code-drawn figures get a soft rounded "pillow" from their outline). Ordinary monsters stay flat in the top-down view, where a horde would cost too much; in first person every figure is shaded. The values, the same in both views:
 
-| Light               | Value                                                                                                                                                |
-| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Floor               | A face turned away from every light keeps 85% of its colour; a face turned to one gets up to about 115%                                              |
-| Lights              | The frame's strongest lights (6 at Medium, 9 at High in top-down) at 30% of their light-map intensity, standing 0.3 of their radius above the ground |
-| Moon                | The realm's ambient colour at full brightness, 30%, low from the upper left: the cold rim on the lit edge                                            |
-| Stone relief (High) | Slabs, cobbles and cracks catch 50% of each light on the faces turned to it; flat ground and faces turned away are never darkened                    |
+| Light | Value |
+|---|---|
+| Floor | A face turned away from every light keeps 85% of its colour; a face turned to one gets up to about 115% |
+| Lights | The frame's strongest lights (6 at Medium, 9 at High in top-down) at 30% of their light-map intensity, standing 0.3 of their radius above the ground |
+| Moon | The realm's ambient colour at full brightness, 30%, low from the upper left: the cold rim on the lit edge |
+| Stone relief (High) | Slabs, cobbles and cracks catch 50% of each light on the faces turned to it; flat ground and faces turned away are never darkened |
 
 Pickups, missiles, telegraphs and props are never shaded (D13).
 
