@@ -4,27 +4,27 @@ How OLYMPUS UNBOUND should look and feel. Applies to code-drawn art (`client/src
 
 ## Mood
 
-**Mythology at night, after the fall.** Sacred places overrun, lit by fire, moonlight and lightning. Grim and weighty rather than cute; heroic light against cold darkness. We take inspiration from the *mood* of gothic action-RPGs and classical myth — never from any specific game's layouts, icons, fonts or assets (see "Originality").
+**Mythology at night, after the fall.** Sacred places overrun, lit by fire, moonlight and lightning. Grim and weighty rather than cute; heroic light against cold darkness. We take inspiration from the _mood_ of gothic action-RPGs and classical myth — never from any specific game's layouts, icons, fonts or assets (see "Originality").
 
 ## Light and colour
 
-| Element | Rule |
-|---|---|
-| Ambient | Cold moonlight (realm `atmosphere.ambient`), never darker than 30% brightness |
-| Hero light | Warm white, the brightest thing on screen; Zeus carries it |
-| Fire | Braziers, burning, gate fires: orange `#ff9a4a`, flickering |
-| Lightning | Cold white-blue `#dcefff`, the only thing that may flash the whole view |
-| Corruption | Sickly green `#9cff6a` in the eyes and cracks of corrupted creatures; beasts have ember-red eyes |
-| Palette | Desaturated earth, moss and stone; gold reserved for the divine and for rewards; blood red for health and danger |
+| Element    | Rule                                                                                                             |
+| ---------- | ---------------------------------------------------------------------------------------------------------------- |
+| Ambient    | Cold moonlight (realm `atmosphere.ambient`), never darker than 30% brightness                                    |
+| Hero light | Warm white, the brightest thing on screen; Zeus carries it                                                       |
+| Fire       | Braziers, burning, gate fires: orange `#ff9a4a`, flickering                                                      |
+| Lightning  | Cold white-blue `#dcefff`, the only thing that may flash the whole view                                          |
+| Corruption | Sickly green `#9cff6a` in the eyes and cracks of corrupted creatures; beasts have ember-red eyes                 |
+| Palette    | Desaturated earth, moss and stone; gold reserved for the divine and for rewards; blood red for health and danger |
 
 **Shaped by light** (Medium and High): gods with their gear, allies, companions, the merchant, elites and bosses are shaded by the lights near them through normal sheets rendered beside their colour sheets (code-drawn figures get a soft rounded "pillow" from their outline). Ordinary monsters stay flat in the top-down view, where a horde would cost too much; in first person every figure is shaded. The values, the same in both views:
 
-| Light | Value |
-|---|---|
-| Floor | A face turned away from every light keeps 85% of its colour; a face turned to one gets up to about 115% |
-| Lights | The frame's strongest lights (6 at Medium, 9 at High in top-down) at 30% of their light-map intensity, standing 0.3 of their radius above the ground |
-| Moon | The realm's ambient colour at full brightness, 30%, low from the upper left: the cold rim on the lit edge |
-| Stone relief (High) | Slabs, cobbles and cracks catch 50% of each light on the faces turned to it; flat ground and faces turned away are never darkened |
+| Light               | Value                                                                                                                                                |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Floor               | A face turned away from every light keeps 85% of its colour; a face turned to one gets up to about 115%                                              |
+| Lights              | The frame's strongest lights (6 at Medium, 9 at High in top-down) at 30% of their light-map intensity, standing 0.3 of their radius above the ground |
+| Moon                | The realm's ambient colour at full brightness, 30%, low from the upper left: the cold rim on the lit edge                                            |
+| Stone relief (High) | Slabs, cobbles and cracks catch 50% of each light on the faces turned to it; flat ground and faces turned away are never darkened                    |
 
 Pickups, missiles, telegraphs and props are never shaded (D13).
 
@@ -53,6 +53,7 @@ The optional first-person view (D24) keeps the same art: figures are the top-dow
   - At Medium and High, figures' outlines are smoothed (multisampling).
   - Monsters with an eye-level sheet are drawn from it. It is rendered from the same model, from 10° above the ground and turned toward the viewer, at twice the top-down detail and with no shadow baked in. So a monster stands upright and faces the god instead of looking hunched.
   - Low and the top-down view keep the isometric sheets.
+- **Solid props:** columns, statues, steles, rocks, trees, altars, braziers, walls and pots stand as low-poly solid shapes built in code from recipes beside their top-down art (`engine/art/models.ts`), in the art's own colours, flat-shaded like the Blender figures. They are lit from above and from the moon's side, so their faces read at every quality, and by the fires near them; fire and lamplight in them glow. Landmarks and small decorations stay pictures.
 - **The god's hands:** the god's own arms and held weapon, rendered from the same models (`art/blender/hands.py`), are posed for the eyes rather than taken from the top-down animations, which hang the hands below the view. At rest they sit low beside the centre, the weapon leaning forward so its head is small and the crosshair stays clear; a strike may cross the centre. They carry the god's skin and the evolved weapon's glow, are lit by the lights near the god (shaded by their normal sheets at Medium and High), and are graded like the world but never bloom or darken with distance.
 - **Glow and colour:** at Medium and High, what is brighter than 0.8 (lightning, fire, sparks, glowing missiles, lit braziers) glows past its edges, as a soft halo. That is a little higher than top-down's 0.7, so a monster flashing white at the eye does not bloom into a blot. At every quality the picture is graded like the top-down view (saturation −0.22, contrast +0.12) and darkened at the edges by the same vignette. Warnings and enemy missiles are drawn after the glow is taken: they never bloom (D13).
 

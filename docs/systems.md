@@ -18,14 +18,14 @@ Stats are recomputed only when the loadout changes (`refreshPlayer`), together w
 
 `resolveWeaponStats`: base + level deltas, then `cooldown × stats.cooldown`, `amount + stats.projectiles` (not for nova), `size × stats.area`, projectile `speed × stats.projectileSpeed`, `pierce + stats.pierce` (unless unlimited), `chains + stats.chains`, `duration × stats.duration`.
 
-| Behavior | Targeting | Uses |
-|---|---|---|
-| `projectile` | nearest enemy in `range`, else facing | `amount` fanned over `arc`, `speed`, `size`, `pierce`, `duration`, `homing` |
-| `chain` | nearest enemy in `range`, then nearest unhit within `size` | `amount` bolts, `chains` jumps |
-| `orbit` | orbs circle at radius `range` | `amount` orbs, `size`, `speed` rad/s, `cooldown` = re-hit interval per enemy |
-| `nova` | everything within `size`, only if something is there | knockback, effects |
-| `sweep` | arc `arc` of reach `size` toward the nearest enemy; extra swings alternate | effects, lifesteal |
-| `strike` | `amount` distinct random enemies within `range`, blast `size` | used by Zeus's ability |
+| Behavior     | Targeting                                                                  | Uses                                                                         |
+| ------------ | -------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `projectile` | nearest enemy in `range`, else facing                                      | `amount` fanned over `arc`, `speed`, `size`, `pierce`, `duration`, `homing`  |
+| `chain`      | nearest enemy in `range`, then nearest unhit within `size`                 | `amount` bolts, `chains` jumps                                               |
+| `orbit`      | orbs circle at radius `range`                                              | `amount` orbs, `size`, `speed` rad/s, `cooldown` = re-hit interval per enemy |
+| `nova`       | everything within `size`, only if something is there                       | knockback, effects                                                           |
+| `sweep`      | arc `arc` of reach `size` toward the nearest enemy; extra swings alternate | effects, lifesteal                                                           |
+| `strike`     | `amount` distinct random enemies within `range`, blast `size`              | used by Zeus's ability                                                       |
 
 A weapon with nothing to hit retries after 0.1 s instead of spending its cooldown. Abilities are weapon definitions fired on demand; `base.cooldown` is the ability cooldown.
 
@@ -49,12 +49,12 @@ After a hit the player is invulnerable for 0.12 s; contact damage from each enem
 
 ## Status effects — `engine/combat/status.ts`
 
-| Effect | Potency | Stacking |
-|---|---|---|
-| burn | damage per second = hit damage × potency, ticks every 0.5 s | refresh: longest duration, strongest dps |
-| shock | extra damage taken | refresh |
-| stun | — (bosses take 20% of the duration) | longest |
-| slow | speed reduction | refresh |
+| Effect | Potency                                                     | Stacking                                 |
+| ------ | ----------------------------------------------------------- | ---------------------------------------- |
+| burn   | damage per second = hit damage × potency, ticks every 0.5 s | refresh: longest duration, strongest dps |
+| shock  | extra damage taken                                          | refresh                                  |
+| stun   | — (bosses take 20% of the duration)                         | longest                                  |
+| slow   | speed reduction                                             | refresh                                  |
 
 Durations scale with the player's `duration` stat.
 
@@ -63,9 +63,10 @@ Durations scale with the player's `duration` stat.
 Behaviors decide only movement and their special action; the enemy system applies status, speed, knockback (decays ×e^(−9t)), separation (≤ 4 neighbours), world collision and contact damage.
 
 **Finding the way** (`enemies/navigation.ts`, spec: enemy-spawning / finding the way):
+
 - **The field.** A flow field over the playable area in 32 px cells. A cell is blocked within an obstacle's or standing wall's radius + 16 px, which closes the seams between wall blocks and leaves breaches open. A shortest-path pass (costs 10 straight, 14 diagonal, no corner cutting; a bucket queue, linear time) from every living god's cell gives each cell its distance by path to the nearest god. It is refreshed at most every 6 steps, when a god changes cell, and at once when walls rise or sink (`WorldCollision.dynamicVersion`).
 - **Walking.** A walker heads for the centre of its lowest open neighbour cell.
-- **Sight.** A walker that *sees* its target walks straight instead. Sight is a line over the blocked cells, ≤ 900 px; a body wider than the clearance also tests two side lines. It is re-tested every 8 steps, staggered by id. With no way to any god, a walker goes straight.
+- **Sight.** A walker that _sees_ its target walks straight instead. Sight is a line over the blocked cells, ≤ 900 px; a body wider than the clearance also tests two side lines. It is re-tested every 8 steps, staggered by id. With no way to any god, a walker goes straight.
 - **Turning.** A walking enemy turns toward the heading it wants at 12 rad/s (an about-turn in about a quarter second) instead of snapping; a charger's wind-up and dash keep their line.
 - **Bosses.** A boss uses its own field with clearance `max(16, 0.6 × radius)`, so it is not led through gaps its body cannot pass.
 
@@ -84,18 +85,21 @@ Behaviors decide only movement and their special action; the enemy system applie
 
 Values in `balance.director` (`content/chaos.ts`); encounters and boons are content (`ENCOUNTERS`, `BOONS`).
 
-- **Observation** (`observe.ts`, every 0.5 s, reads only): factors, each 0–1 — *threat* = Σ weights of things within 460 of a living god (monster 1, elite or champion 5, boss 12, warned hazard 3, hostile missile 0.5) ÷ 70; *damage* = recent damage per second ÷ party maximum health (halved every 4 s) ÷ 0.06; *health* = 1 − party health share (fallen gods empty, gods who left ignored); *boss* = awake; *encounters* = 1 for an active major, 0.4 for any other active one.
+- **Observation** (`observe.ts`, every 0.5 s, reads only): factors, each 0–1 — _threat_ = Σ weights of things within 460 of a living god (monster 1, elite or champion 5, boss 12, warned hazard 3, hostile missile 0.5) ÷ 70; _damage_ = recent damage per second ÷ party maximum health (halved every 4 s) ÷ 0.06; _health_ = 1 − party health share (fallen gods empty, gods who left ignored); _boss_ = awake; _encounters_ = 1 for an active major, 0.4 for any other active one.
+
 ```text
 pressure = min(1, 0.45·threat + 0.35·damage + 0.3·health + 0.35·boss + 0.2·encounters)
 ```
-  Also: kills per second over 30 s; *still* = every living god within 160 of one place for 20 s.
+
+Also: kills per second over 30 s; _still_ = every living god within 160 of one place for 20 s.
+
 - **Pacing** (once a second): nothing within 20 s of the last start or end. Chance to start = min(1, (quiet − 20) ÷ 40) × (1 − 0.5·pressure), at least 5%, on the `chaos` stream. Pressure ≥ 0.72 for 10 s opens a 30 s **recovery**: no majors.
 - **Eligibility** (each failure has a reason in the report): offered only by contracts; realm list; realm time ≥ max(`from`, 45); depth; cooldown (from its end); `perRealm`; not already under way; boss awake (only shrines); gate open; ≤ 2 running; majors: none running, not in recovery, 50 s after the last major ended, pressure ≤ 0.5; others ≤ 0.75 (relief: any); the encounter's own band; `requires` (corruption min/max, grudge, elites slain in the run).
 - **Selection:** weight × 2.5 for the first tag whose signal holds (`relief`: recovery or health < 40%; `durable`: ≥ 4 kills/s with pressure < 0.4; `movement`: still), only if no adaptive boost decided a choice in the last 90 s; × 0.35 for the encounter chosen last.
 - **Lifecycle:** `telegraph` (its warning) → `active` → `resolving` (2 s: the ending announced, its pieces cleared) → `completed` (a successful ending) or `failed`; `cancelled` from any of them. Other transitions are refused. The ending's reward and realm-state change apply once, on completing or failing. Passing a gate settles resolving encounters and cancels the rest; the boss's awakening cancels warnings (not shrines).
 - **Rewards:** gold × (1 + 0.5·depth) as a gold pickup, a chest pickup, a boon for every living god, healing. A contract's bonus joins its encounter's successful ending.
 - **Realm state:** corruption 0–100, grudge 0–2, clamped; +15 corruption entering each deeper realm.
-- **Behaviors** (`behaviors.ts`, `ENCOUNTER_BEHAVIORS`): *invasion* — a rift beyond the view's corner (≥ 400 from the gods, clear of obstacles), stages of `count` × party room × depth room (≤ `maxCount`) from the current spawn phase around it, never within 170 of a god; the next stage when ≤ 25% of the current one lives or after `stageGap`; an elite of the realm last; `repelled` when all are dead, `overrun` at `timeLimit`. *eclipse* — darkness ramps in during the warning; while active `omen.enemySpeed` (walking speed, not the boss) and `omen.spawnRate`; the champion (an elite of the realm × `health`) after an arrival mark; `broken` when it dies, `endured` at the end (it escapes). *hunt* — one elite of the realm (those due by now, not summoners) × `health`, × `speed`, at its arrival mark (out of sight if a god stands there); attacks within 520 every `pause` s through `placeAttack` and stands still through each wind-up; `slain`, or `escaped` after `escapeAfter` s (removed: no kill, no drops); no room within 4 s cancels it. *shrine* — `distance` from a random living god (× 1.6 when still); the first living god inside blesses every living god (relief boons × 2.5 while struggling). *contract* — an altar; a living god inside accepts it (the offered encounter starts at once; if it cannot, the offer is withdrawn).
+- **Behaviors** (`behaviors.ts`, `ENCOUNTER_BEHAVIORS`): _invasion_ — a rift beyond the view's corner (≥ 400 from the gods, clear of obstacles), stages of `count` × party room × depth room (≤ `maxCount`) from the current spawn phase around it, never within 170 of a god; the next stage when ≤ 25% of the current one lives or after `stageGap`; an elite of the realm last; `repelled` when all are dead, `overrun` at `timeLimit`. _eclipse_ — darkness ramps in during the warning; while active `omen.enemySpeed` (walking speed, not the boss) and `omen.spawnRate`; the champion (an elite of the realm × `health`) after an arrival mark; `broken` when it dies, `endured` at the end (it escapes). _hunt_ — one elite of the realm (those due by now, not summoners) × `health`, × `speed`, at its arrival mark (out of sight if a god stands there); attacks within 520 every `pause` s through `placeAttack` and stands still through each wind-up; `slain`, or `escaped` after `escapeAfter` s (removed: no kill, no drops); no room within 4 s cancels it. _shrine_ — `distance` from a random living god (× 1.6 when still); the first living god inside blesses every living god (relief boons × 2.5 while struggling). _contract_ — an altar; a living god inside accepts it (the offered encounter starts at once; if it cannot, the offer is withdrawn).
 - **Boons:** modifiers through `collectModifiers`; receiving one held refreshes it; counted down by the step, removed with `refreshPlayer`.
 - **Streams:** decisions, places, boon picks: `chaos`. Monsters it spawns also draw their first action timer from `spawn` (deterministic).
 
@@ -169,30 +173,30 @@ A run's `party` lists 1–4 seats (god, name, the player's own permanent upgrade
 
 ## Endless runs — `engine/sim/realms.ts`, `run-simulation.ts`
 
-| Rule | Value |
-|---|---|
-| Realm order | content order from the starting realm, wrapping (`realmAt`) |
-| Arena seed | the run's seed in the first realm, then `realmSeed(seed, depth)` |
-| Realm time | timeline, events, boss time and per-minute scaling restart in every realm (spawn phases with the head start); the run clock (`time`) does not |
-| Boss defeated | `realm.rewards.bossGold` added to the run's gold; a gate opens where the boss fell |
-| Gate | radius 70; travels after a living god has stood in it for 2 s in a row, or 60 s after opening |
-| Travel | pickups gathered (quietly), enemies/projectiles/hazards cleared, fallen gods (not left) raised at 50%, party placed on the plaza, new director |
-| Depth `d` (realms cleared) | enemy health ×3.5^d, damage ×1.65^d, spawn rate ×(1 + 0.35·d), enemies alive ×(1 + 0.3·d), boss health ×2.8^d, boss attack damage ×1.65^d (`balance.endless`); then ×`rules.realmGrowth`^d on all four healths and damages |
-| Difficulty dial (D23) | the server's `/api/difficulty`, read when the main menu opens and cached; `withDial` multiplies the run's `rules.enemies` health, damage and spawn rate and its `rules.realmGrowth`, for runs started here and a room host's |
-| Head start | spawn phases are read at realm time + min(180, 120·d) s; events, the boss time, the merchant and per-minute scaling keep realm time |
+| Rule                       | Value                                                                                                                                                                                                                        |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Realm order                | content order from the starting realm, wrapping (`realmAt`)                                                                                                                                                                  |
+| Arena seed                 | the run's seed in the first realm, then `realmSeed(seed, depth)`                                                                                                                                                             |
+| Realm time                 | timeline, events, boss time and per-minute scaling restart in every realm (spawn phases with the head start); the run clock (`time`) does not                                                                                |
+| Boss defeated              | `realm.rewards.bossGold` added to the run's gold; a gate opens where the boss fell                                                                                                                                           |
+| Gate                       | radius 70; travels after a living god has stood in it for 2 s in a row, or 60 s after opening                                                                                                                                |
+| Travel                     | pickups gathered (quietly), enemies/projectiles/hazards cleared, fallen gods (not left) raised at 50%, party placed on the plaza, new director                                                                               |
+| Depth `d` (realms cleared) | enemy health ×3.5^d, damage ×1.65^d, spawn rate ×(1 + 0.35·d), enemies alive ×(1 + 0.3·d), boss health ×2.8^d, boss attack damage ×1.65^d (`balance.endless`); then ×`rules.realmGrowth`^d on all four healths and damages   |
+| Difficulty dial (D23)      | the server's `/api/difficulty`, read when the main menu opens and cached; `withDial` multiplies the run's `rules.enemies` health, damage and spawn rate and its `rules.realmGrowth`, for runs started here and a room host's |
+| Head start                 | spawn phases are read at realm time + min(180, 120·d) s; events, the boss time, the merchant and per-minute scaling keep realm time                                                                                          |
 
 ## Rooms — `engine/net/` (D16)
 
-| Parameter | Value |
-|---|---|
-| Frames (snapshot + events) | 20 Hz of real time, every guest |
-| HUD | 10 Hz; every 10th also carries the guest's result so far |
-| Guest input | every guest step (60 Hz); the host applies one per step, in order; more than 6 queued → the oldest are dropped down to 3 |
-| Interpolation | drawn at newest − 100 ms; eased toward it, jumps when more than 250 ms off |
-| Prediction | own god only, walking, sprinting and dashing by the host's rule (`stepMovement`); position and stamina corrected by the host's error at the acknowledged input; corrections eased (15% per frame kept), jumps beyond 64 px |
-| Snapshot | positions i16 at ¼ px, IDs u32, flags and health ratio in bytes; under 20 bytes per entity (test) |
-| Loading | the host starts when every guest has loaded, at most 60 s |
-| Room code | 5 characters from `ABCDEFGHJKLMNPQRSTUVWXYZ23456789`; up to 4 members |
+| Parameter                  | Value                                                                                                                                                                                                                      |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Frames (snapshot + events) | 20 Hz of real time, every guest                                                                                                                                                                                            |
+| HUD                        | 10 Hz; every 10th also carries the guest's result so far                                                                                                                                                                   |
+| Guest input                | every guest step (60 Hz); the host applies one per step, in order; more than 6 queued → the oldest are dropped down to 3                                                                                                   |
+| Interpolation              | drawn at newest − 100 ms; eased toward it, jumps when more than 250 ms off                                                                                                                                                 |
+| Prediction                 | own god only, walking, sprinting and dashing by the host's rule (`stepMovement`); position and stamina corrected by the host's error at the acknowledged input; corrections eased (15% per frame kept), jumps beyond 64 px |
+| Snapshot                   | positions i16 at ¼ px, IDs u32, flags and health ratio in bytes; under 20 bytes per entity (test)                                                                                                                          |
+| Loading                    | the host starts when every guest has loaded, at most 60 s                                                                                                                                                                  |
+| Room code                  | 5 characters from `ABCDEFGHJKLMNPQRSTUVWXYZ23456789`; up to 4 members                                                                                                                                                      |
 
 ## Lighting and atmosphere — `engine/phaser/atmosphere.ts` (D13)
 

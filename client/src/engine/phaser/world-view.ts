@@ -141,6 +141,9 @@ interface FeatureView {
 export interface StaticSprite {
   readonly object: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite;
   readonly flat: boolean;
+  /** Its sprite id and the ground it blocks, for first person's solid props (spec: first-person-view). */
+  readonly sprite?: string;
+  readonly radius?: number;
 }
 
 /** Draws the arena and keeps one sprite per simulation entity in sync with its (interpolated) position. */
@@ -1115,13 +1118,14 @@ export class WorldView {
 
     const kinds = new Map([...config.obstacles, ...config.decorations].map((k) => [k.id, k]));
     for (const d of arena.decorations) {
-      const r = this.resolver.resolve(kinds.get(d.kind)?.visual.sprite ?? d.kind);
+      const key = kinds.get(d.kind)?.visual.sprite ?? d.kind;
+      const r = this.resolver.resolve(key);
       const sprite = scene.add
         .sprite(d.x, d.y, r.texture, r.frame)
         .setDepth(DEPTH.decoration)
         .setAlpha(0.9);
       sprite.setOrigin(r.originX, r.originY).setScale(r.scale);
-      this.statics.push({ object: sprite, flat: false });
+      this.statics.push({ object: sprite, flat: false, sprite: key });
       const sway = kinds.get(d.kind)?.sway;
       if (sway) this.swaying.push({ sprite, amp: sway, seed: d.x * 0.013 + d.y * 0.007 });
     }
@@ -1134,7 +1138,12 @@ export class WorldView {
         .setOrigin(r.originX, r.originY)
         .setScale(r.scale)
         .setDepth(o.y + o.radius * 0.4);
-      this.statics.push({ object: obstacleSprites[o.id], flat: false });
+      this.statics.push({
+        object: obstacleSprites[o.id],
+        flat: false,
+        sprite: kind?.visual.sprite ?? o.kind,
+        radius: o.radius,
+      });
       if (kind?.sway)
         this.swaying.push({ sprite: obstacleSprites[o.id], amp: kind.sway, seed: o.id * 0.77 });
       if (kind?.light)
@@ -1142,14 +1151,15 @@ export class WorldView {
     }
     const propKinds = new Map((config.props?.kinds ?? []).map((k) => [k.id, k]));
     for (const p of arena.props) {
-      const r = this.resolver.resolve(propKinds.get(p.kind)?.visual.sprite ?? p.kind);
+      const key = propKinds.get(p.kind)?.visual.sprite ?? p.kind;
+      const r = this.resolver.resolve(key);
       const prop = scene.add
         .sprite(p.x, p.y, r.texture, r.frame)
         .setOrigin(r.originX, r.originY)
         .setScale(r.scale)
         .setDepth(p.y + p.radius * 0.4);
       this.props.push(prop);
-      this.statics.push({ object: prop, flat: false });
+      this.statics.push({ object: prop, flat: false, sprite: key, radius: p.radius });
     }
     this.drawFeatures(arena, config, obstacleSprites);
     // The boss arena: a ritual circle of dried blood on the plaza.

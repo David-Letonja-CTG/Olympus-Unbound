@@ -27,16 +27,16 @@ flowchart LR
   Player["Browser"] -- "HTTPS · WSS" --> Site
 ```
 
-| Piece | Where it is defined |
-|---|---|
-| CI (every push and pull request) | [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) |
-| Deploy (on releases) | [`.github/workflows/deploy.yml`](../.github/workflows/deploy.yml) |
-| The image: the game built for its own address, and the server | [`deploy/api.Dockerfile`](../deploy/api.Dockerfile) |
-| The container on the VM | [`deploy/compose.yml`](../deploy/compose.yml) |
-| Its site in the host's Caddy | [`deploy/olympus.caddy`](../deploy/olympus.caddy) |
-| Install or update on the VM: database role and database, container, site, Caddy reload | [`deploy/install.sh`](../deploy/install.sh) |
-| A stand-in host stack for testing `install.sh` | [`deploy/test/`](../deploy/test/) |
-| Smoke test (CI, deploys, by hand) | [`deploy/smoke-test.sh`](../deploy/smoke-test.sh) |
+| Piece                                                                                  | Where it is defined                                               |
+| -------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| CI (every push and pull request)                                                       | [`.github/workflows/ci.yml`](../.github/workflows/ci.yml)         |
+| Deploy (on releases)                                                                   | [`.github/workflows/deploy.yml`](../.github/workflows/deploy.yml) |
+| The image: the game built for its own address, and the server                          | [`deploy/api.Dockerfile`](../deploy/api.Dockerfile)               |
+| The container on the VM                                                                | [`deploy/compose.yml`](../deploy/compose.yml)                     |
+| Its site in the host's Caddy                                                           | [`deploy/olympus.caddy`](../deploy/olympus.caddy)                 |
+| Install or update on the VM: database role and database, container, site, Caddy reload | [`deploy/install.sh`](../deploy/install.sh)                       |
+| A stand-in host stack for testing `install.sh`                                         | [`deploy/test/`](../deploy/test/)                                 |
+| Smoke test (CI, deploys, by hand)                                                      | [`deploy/smoke-test.sh`](../deploy/smoke-test.sh)                 |
 
 - **One address:** the game is built with `OLYMPUS_SERVER='same-origin'`, so it calls the server at its own address. No CORS, and the WebSocket's origin is the game's.
 - **Deep links:** a path with no file behind it (`/play`) gets the game, whose router takes over. The addresses players send each other (`challenge`, `coop`, `daily`) get their own pages (`challenge.html` and so on, made by `scripts/entry-pages.mjs`) with 200 OK, since chat apps only show a link preview for a page that is found. A missing file with an extension is a real 404.
@@ -66,13 +66,13 @@ When a release is published, the **Deploy** workflow:
 4. installs it on the VM with `install.sh`, waits for `/health`, and rolls back to the previous version if it never answers;
 5. smoke-tests the site: the game, its deep links and shared pages, caching, the API, a room, and the 404s. The test's own world board entry is hidden again with the admin token.
 
-**By hand:** *Actions → Deploy → Run workflow* with a version tag redeploys that version, for example to roll back to an older release.
+**By hand:** _Actions → Deploy → Run workflow_ with a version tag redeploys that version, for example to roll back to an older release.
 
 Saves live in each player's browser (`localStorage`, per site), so a new version keeps everyone's progress. Older saves are migrated (D8).
 
 ## The VM
 
-The game server runs on an Oracle Cloud Always Free Arm VM next to another stack (the *host stack*), and shares that stack's Caddy and PostgreSQL server:
+The game server runs on an Oracle Cloud Always Free Arm VM next to another stack (the _host stack_), and shares that stack's Caddy and PostgreSQL server:
 
 - **Container:** `olympus-api` (compose project `olympus`) in the deploy user's `~/olympus`, on the host stack's network.
 - **Database:** `olympus`, with its own `olympus` role, on the host's PostgreSQL. The host's daily backup dumps it too.
@@ -95,18 +95,18 @@ flowchart LR
 
 Nothing about the host stack is in this repository: the workflow reads it from GitHub settings.
 
-| Name | Kind | What it is |
-|---|---|---|
-| `SERVER_ADDRESS` | repository variable | `olympus.138-2-144-201.sslip.io` |
-| `HOST_DIR` | `production` variable | the host stack's directory, whose `sites/` its Caddy imports |
-| `HOST_PROJECT` | `production` variable | the host stack's compose project: its containers are `<project>-db-1` and `<project>-web-1`, its network `<project>_default` |
-| `HOST_DB_USER` | `production` variable | the host PostgreSQL's superuser |
-| `DEPLOY_HOST` | `production` secret | the VM's IP |
-| `DEPLOY_USER` | `production` secret | the VM's deploy user, in the `docker` group |
-| `DEPLOY_SSH_KEY` | `production` secret | this repository's own deploy key, authorized for that user |
-| `DEPLOY_KNOWN_HOSTS` | `production` secret | the VM's SSH host keys (`ssh-keyscan`) |
-| `POSTGRES_PASSWORD` | `production` secret | the `olympus` role's password (12+ letters and digits). `install.sh` sets it on every deploy |
-| `ADMIN_TOKEN` | `production` secret | **the one admin password:** unlocks `/admin`, sets the difficulty dial, hides world board entries. Use letters and digits only (it passes through a compose `.env` file) |
+| Name                 | Kind                  | What it is                                                                                                                                                               |
+| -------------------- | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `SERVER_ADDRESS`     | repository variable   | `olympus.138-2-144-201.sslip.io`                                                                                                                                         |
+| `HOST_DIR`           | `production` variable | the host stack's directory, whose `sites/` its Caddy imports                                                                                                             |
+| `HOST_PROJECT`       | `production` variable | the host stack's compose project: its containers are `<project>-db-1` and `<project>-web-1`, its network `<project>_default`                                             |
+| `HOST_DB_USER`       | `production` variable | the host PostgreSQL's superuser                                                                                                                                          |
+| `DEPLOY_HOST`        | `production` secret   | the VM's IP                                                                                                                                                              |
+| `DEPLOY_USER`        | `production` secret   | the VM's deploy user, in the `docker` group                                                                                                                              |
+| `DEPLOY_SSH_KEY`     | `production` secret   | this repository's own deploy key, authorized for that user                                                                                                               |
+| `DEPLOY_KNOWN_HOSTS` | `production` secret   | the VM's SSH host keys (`ssh-keyscan`)                                                                                                                                   |
+| `POSTGRES_PASSWORD`  | `production` secret   | the `olympus` role's password (12+ letters and digits). `install.sh` sets it on every deploy                                                                             |
+| `ADMIN_TOKEN`        | `production` secret   | **the one admin password:** unlocks `/admin`, sets the difficulty dial, hides world board entries. Use letters and digits only (it passes through a compose `.env` file) |
 
 `ALLOWED_ORIGINS` is set by the workflow to `https://<SERVER_ADDRESS>`: only the game's own site may call the server from a browser. Clients that are no browser send no origin and are let in.
 
@@ -142,7 +142,7 @@ Already done for this repository (2026-10-22); repeat it only for a fork or a ne
 
 - **Logs:** `ssh <deploy user>@<vm> 'cd ~/olympus && docker compose logs --tail 200 olympus-api'`
 - **Hide an entry:** `curl -X POST -H "Authorization: Bearer $ADMIN_TOKEN" https://olympus.138-2-144-201.sslip.io/api/admin/scores/<id>/hide`. The id is in `/api/leaderboards/<board>`.
-- **The admin password** is `ADMIN_TOKEN`: `/admin` unlocks with it (the server checks it, 60 tries an hour per address) and its *Difficulty for every player* (D23) saves with it. A secret cannot be read back, so set one you know: `gh secret set ADMIN_TOKEN --env production --repo $repo` (type it; letters and digits), then redeploy (publish a release, or *Actions → Deploy → Run workflow*). From a shell: `curl -X POST -H "Authorization: Bearer $ADMIN_TOKEN" -H 'content-type: application/json' -d '{"enemyHealth":1.2,"enemyDamage":1.1,"spawnRate":1,"realmGrowth":1.15}' https://olympus.138-2-144-201.sslip.io/api/admin/difficulty`.
+- **The admin password** is `ADMIN_TOKEN`: `/admin` unlocks with it (the server checks it, 60 tries an hour per address) and its _Difficulty for every player_ (D23) saves with it. A secret cannot be read back, so set one you know: `gh secret set ADMIN_TOKEN --env production --repo $repo` (type it; letters and digits), then redeploy (publish a release, or _Actions → Deploy → Run workflow_). From a shell: `curl -X POST -H "Authorization: Bearer $ADMIN_TOKEN" -H 'content-type: application/json' -d '{"enemyHealth":1.2,"enemyDamage":1.1,"spawnRate":1,"realmGrowth":1.15}' https://olympus.138-2-144-201.sslip.io/api/admin/difficulty`.
 - **Backups:** the host's daily backup dumps `olympus` with the other databases.
 - **Restore a backup:** `docker exec -i <project>-db-1 pg_restore -U <superuser> -d olympus --clean --if-exists < olympus-<time>.dump`
 - **Locally,** without a database: `cd server && npm run serve`. Or run the VM's setup against a stand-in host stack, as CI does:
@@ -165,10 +165,10 @@ The zip is the game for the root of a static host, without the server: solo play
 
 ## Troubleshooting
 
-| Symptom | Cause and fix |
-|---|---|
-| *no CI run on main for …* | The tag points at a commit that is not on `main`. Release from `main`. |
-| Deploy fails at *Wait for the health check* | The container did not start; the rollback step prints its logs. The previous version is running again. |
-| The smoke test's room check times out | The rooms WebSocket is refused: check `ALLOWED_ORIGINS` and the server's logs. |
-| Players keep an old version | Their game has not checked yet, or they have not tapped *Reload* on the menu's notice. A check runs at every launch. In an emergency, deleting `ngsw.json` from the site makes the worker step aside on the next visit. |
-| A pasted challenge link shows no preview | The address answers 404: `challenge.html` is missing, or the route is not in `scripts/entry-pages.mjs`. |
+| Symptom                                     | Cause and fix                                                                                                                                                                                                           |
+| ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| _no CI run on main for …_                   | The tag points at a commit that is not on `main`. Release from `main`.                                                                                                                                                  |
+| Deploy fails at _Wait for the health check_ | The container did not start; the rollback step prints its logs. The previous version is running again.                                                                                                                  |
+| The smoke test's room check times out       | The rooms WebSocket is refused: check `ALLOWED_ORIGINS` and the server's logs.                                                                                                                                          |
+| Players keep an old version                 | Their game has not checked yet, or they have not tapped _Reload_ on the menu's notice. A check runs at every launch. In an emergency, deleting `ngsw.json` from the site makes the worker step aside on the next visit. |
+| A pasted challenge link shows no preview    | The address answers 404: `challenge.html` is missing, or the route is not in `scripts/entry-pages.mjs`.                                                                                                                 |
