@@ -221,6 +221,7 @@ ground image + grain → marble plazas → cliff shadow → decorations → shad
   - It is centred on the eye and drawn first, without depth. Every piece stays in the opaque pass with blending, because three draws transparent objects after the world, where they would cover enemies (D13).
   - Its `haze` is the colour the world's far darkness fades into, so the ground meets the skyline without a seam.
   - Only a sliver of the horizon below eye level shows past the ground's far edge, so seas and rivers are drawn to read in it.
+- **Glow and grade** (`post.ts`, `PostChain`): the world is drawn into an off-screen picture. At Medium and High (`glow`), its bright parts (above 0.8) are taken at half the CSS size and blurred across and down twice. Then the late camera layer (`LATE_LAYER`: the warnings' own `Decals` and late billboard batches, the enemy missiles and their glows) is drawn into the same picture against its depth, so it never blooms. A final pass adds the glow, the vignette and the top-down colour grade onto the canvas. Low runs only that final pass. Its own passes rather than three.js's composer, because the late layer must be drawn between the glow and the grade.
 - **Darkness:** the shaders darken by distance toward the realm's ambient colour, then fade into the sky at the draw distance. Point lights add to the light, and a lit place shows through the far darkness. Monsters and pickups keep a minimum brightness. Enemy missiles and warnings ignore it (D13). An eclipse dims the ambient colour, eased like the light map's.
 
 ## Loading a run
@@ -360,6 +361,7 @@ Targets: 60 fps at 1080p with ~300 enemies at High. Measured 2026-10-11 (GTX 166
 - Both views hold 60 fps (the display's rate; median, 95th percentile and worst frame 16.7 ms) at Low, Medium and High in a 1280 × 720 window, and at High in 1920 × 1080.
 - With the CPU slowed 4× (Medium, 1280 × 720), first person first ran at 26 fps (median 33 ms) against top-down's 28. A profile put a quarter of the main thread in the ground shadows: every figure's shadow was a 40-segment circle with fresh sines and cosines. `Decals.circle` now reads a table worked out once and gives a figure's shadow 12 segments. First person: **48 fps, median 17 ms, 95th percentile 33 ms**; top-down at the same slowdown: 28 fps, median 33 ms.
 - The 3D view is its own chunk (about 600 kB, three.js included), loaded only when first person is first used (FP-28): a player who stays top-down never downloads it.
+- Glow and grade (measured 2026-12-16, CPU slowed 4×, 1280 × 720): Low 46 → 49 fps, Medium 47.5 → 45.4, High 45.4 → 43–46, median 16.7 ms throughout: within the runs' spread. The chunk grew by 4.8 kB (1.4 kB transferred).
 
 ## The game server (D21)
 

@@ -140,15 +140,18 @@ Relies on:
   - The billboard shader gains a normal sampler from the same normal textures, as a second texture array or atlas matching the colour atlas. It is fed by the figures' sheets at Medium and High.
   - The normal's xy is turned by the billboard's facing, and z points at the camera.
   - The diffuse term uses the existing point lights plus a moon direction, with the same floor as top-down: about 0.85 away, up to about 1.3 lit.
-- **Post-processing:** the `EffectComposer` from `three/examples/jsm`, within the lazy first-person chunk:
-  - a `RenderPass`;
-  - an `UnrealBloomPass` at half resolution, Medium and High only, with a threshold so only bright effects bloom;
-  - one `ShaderPass` for grading (the same saturation −0.22 and contrast +0.12 as top-down) and the vignette.
-- **Low:** the grading pass only. It is merged into a single full-screen pass, or folded into the output with `renderer.toneMapping` none.
+- **Post-processing:** a small chain of its own (`post.ts`), within the lazy first-person chunk:
+  - the world is drawn into an off-screen picture at the canvas's drawing size, with depth;
+  - at Medium and High, a bright pass takes what is brighter than 0.8 at half the view's CSS size, then a blur runs across and down twice, the second time twice as wide;
+  - one final pass adds the glow back (0.75), darkens the edges as the top-down vignette does, and grades the colours with the top-down matrix (saturation −0.22, contrast +0.12, contrast applied first, as Phaser's `ColorMatrix` does).
+  - *Changed in implementation:* three.js's `EffectComposer` and `UnrealBloomPass` were not used. The late layer below has to be drawn between the glow and the grade, into the first pass's depth, which the composer does not offer; the bloom pass's five levels also cost more than this view needs.
+- **Low:** the off-screen picture and the final pass only, without glow.
 - **Readability:**
-  - Warnings and enemy missiles are drawn after the bloom pass, as an overlay scene, so they are never blurred or bloomed into other colours.
-  - The grading pass leaves the warnings' colours within tolerance; FP-39 is checked in a test.
-- **Size:** about 15 kB of the first-person chunk, measured. Top-down loads nothing new (FP-28).
+  - Warnings (their own `Decals`) and enemy missiles with their glows (late billboard batches) are on a second camera layer. It is drawn into the picture after the glow is taken, against the world's depth, so they are never blurred or bloomed into other colours.
+  - The grade applies to them as in top-down; FP-39 is checked in a test against Phaser's matrix.
+  - *Found in play:* at the top-down threshold (0.7), a monster at the eye in its hit flash (60% white) bloomed into a white blot filling the screen. The threshold is 0.8; added light still reaches 1 and glows.
+  - *Found in play:* a colour background makes three.js clear the target on every render, even without `autoClear`; the late pass draws with no background.
+- **Size:** measured +4.8 kB raw, +1.4 kB transferred on the first-person chunk. Top-down loads nothing new (FP-28).
 
 ### State ownership
 

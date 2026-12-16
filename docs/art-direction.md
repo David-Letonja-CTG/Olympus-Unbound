@@ -49,6 +49,7 @@ The optional first-person view (D24) keeps the same art: figures are the top-dow
 - **Darkness closes in** with distance in the realm's ambient colour, and the world ends at the draw distance in the haze at the horizon's foot. What the player must react to keeps the D13 rule: telegraphs, enemy missiles and pickups are never darkened by distance, and monsters in the god's light keep a minimum brightness.
 - **The horizon** is drawn in code, original silhouettes seeded by the realm's id (`engine/phaser/first-person/skyline.ts`), coloured only from the realm's own atmosphere: the glow at the horizon from its particle colour, the far ranges fading from that glow toward the dark (aerial perspective), moonlight on the slopes. Each realm names its great sight and life in `atmosphere.skyline`.
 - **Calm, not busy:** the horizon moves slowly (drifting clouds and fog, twinkling, flickering fires, wisps); only lightning may flash it. It is always drawn behind the world, never over a monster.
+- **Glow and colour:** at Medium and High, what is brighter than 0.8 (lightning, fire, sparks, glowing missiles, lit braziers) glows past its edges, as a soft halo. That is a little higher than top-down's 0.7, so a monster flashing white at the eye does not bloom into a blot. At every quality the picture is graded like the top-down view (saturation −0.22, contrast +0.12) and darkened at the edges by the same vignette. Warnings and enemy missiles are drawn after the glow is taken: they never bloom (D13).
 
 ## UI
 

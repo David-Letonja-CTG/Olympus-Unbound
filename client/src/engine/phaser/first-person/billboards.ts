@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { LATE_LAYER } from './post';
 
 /**
  * Upright figures for the first-person view (D24, design §3): one instanced quad per figure, batched by texture.
@@ -351,9 +352,12 @@ class Batch {
   }
 }
 
-/** Every billboard of the view, one batch per texture source and blend. */
+/** A batch's key: its blend, and `-late` for quads drawn after the glow is taken (see post.ts, D13). */
+type BatchKey = Blend | `${Blend}-late`;
+
+/** Every billboard of the view, one batch per texture source, blend and layer. */
 export class Billboards {
-  private readonly batches = new Map<TexImageSource, Partial<Record<Blend, Batch>>>();
+  private readonly batches = new Map<TexImageSource, Partial<Record<BatchKey, Batch>>>();
   private readonly textures = new Map<TexImageSource, THREE.Texture>();
   private frame = 0;
 
@@ -371,17 +375,20 @@ export class Billboards {
       for (const b of Object.values(entry)) if (b) b.count = 0;
   }
 
-  push(frame: QuadFrame, options: QuadOptions, blend: Blend = 'solid'): void {
+  /** Queues a quad; `late` ones are drawn after the glow is taken, so they never bloom (enemy missiles, D13). */
+  push(frame: QuadFrame, options: QuadOptions, blend: Blend = 'solid', late = false): void {
     let entry = this.batches.get(frame.source);
     if (!entry) {
       entry = {};
       this.batches.set(frame.source, entry);
     }
-    let batch = entry[blend];
+    const key: BatchKey = late ? `${blend}-late` : blend;
+    let batch = entry[key];
     if (!batch) {
       batch = new Batch(this.texture(frame.source), this.uniforms, blend);
+      if (late) batch.mesh.layers.set(LATE_LAYER);
       this.scene.add(batch.mesh);
-      entry[blend] = batch;
+      entry[key] = batch;
     }
     if (batch.normals === 'wanted' && batch.checked !== this.frame && this.uniforms.uShade.value) {
       batch.checked = this.frame;
