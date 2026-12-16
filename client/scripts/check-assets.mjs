@@ -176,6 +176,21 @@ for (const body of bodies)
     ...[...weapons].map((weapon) => `weapon_${body}_${weapon}`),
   ])
     if (!ASSETS.sprites[layer]) errors.push(`${layer}: missing gear layer.`);
+// First person's hands are complete (spec: asset-pipeline / hands sheets): every god's arms in every strike group,
+// every weapon layer in its hand, so no god or weapon ever shows a missing arm.
+const HANDS_GROUPS = ['thrust', 'chop', 'slash', 'cast', 'draw'];
+const filesById = new Map(ASSETS.files.map((f) => [f.id, f]));
+for (const key of Object.keys(ASSETS.sprites).filter((k) => k.endsWith('_body'))) {
+  const hands = filesById.get(ASSETS.sprites[key].file)?.hands ?? {};
+  for (const group of HANDS_GROUPS)
+    if (!hands[group]) errors.push(`${key}: no hands sheet for ${group}.`);
+}
+for (const body of bodies)
+  for (const weapon of weapons) {
+    const file = filesById.get(ASSETS.sprites[`weapon_${body}_${weapon}`]?.file);
+    if (file && Object.keys(file.hands ?? {}).length !== 1)
+      errors.push(`weapon_${body}_${weapon}: needs one hands sheet, in its strike group.`);
+  }
 const figures = Object.keys(ASSETS.sprites).filter((key) => key.endsWith('_body'));
 const figureFrames = frameCounts.get(ASSETS.sprites[figures[0]]?.file);
 for (const key of [...figures, ...gear.map((m) => m[0])]) {

@@ -79,21 +79,21 @@ Alternatives considered:
   - every god has all five groups and every weapon both bodies;
   - frame counts and sizes;
   - normals at half size (FH-13).
-- **Skins.** `withSkins` adds `<god>_hands_<group>@<skin>` with the skin's recolour, as it does for the figure.
+- **Skins.** _Built (step 2):_ a skin is one colour multiplied over the god's figure (`recolor`, which `withSkins` already sets on `<god>_body@<skin>`). The arms take the same colour as a tint in the shader, so a skin needs no sheets or entries of its own.
 
 ### 3. Drawing: a hands layer in the first-person view
 
 A new `hands.ts` holds a `HandsView` class. It owns a small orthographic Three.js scene. _Built (step 1):_ it is drawn last into the picture, after the glow is taken and before the final grade and vignette (`PostChain.render`'s `over`). The 2D overlay (minimap, markers, HUD) stays above it.
 
 - **Why there.** Taken after the glow, the world's bloom never bleeds onto the arm, and the hands are drawn outside the fog, so the realm's darkness never hides them. Drawn before the grade, they take the same colour grade and vignette as the world. Drawn after the grade, they looked brighter and more saturated than everything around them.
-- **Quads.** One quad per layer (arms, weapon, weapon glow) with the same frame index, placed by `handsPlacement(width, height)`:
+- **Quads.** One quad per layer (arms, weapon) with the same frame index, fitted to the screen's height:
   - The frame covers the view: its height is the screen's height, centred, so on a screen wider or narrower than 16:9 the perspective holds and the sides are cut or left empty.
   - **Phones** (touch controls): the same, so the arm meets the screen's edge; the joystick and dash button are DOM above it.
   - The HUD is DOM above the canvas, so it stays on top without work.
 - **Shading.** A small lit-sprite shader:
   - colour times (ambient + the nearest lights at the god's position), with the normal sheet at Medium and High;
   - flat ambient plus light at Low, like the billboards' Low path;
-  - the glow quad additive, pulsing in `evolutionColor` as in top-down.
+  - _Built (step 2):_ no glow quad. The weapon's shader adds its own colour times `evolutionColor`, pulsing as in top-down (0.45 + 0.2 sin), which is what top-down's additive copy of the layer amounts to.
   - The lights come from the view's existing light list (`lights.ts`) at the god's position, so a brazier lights the arm (FH-12).
 - **Loading.** `HandsView` loads the sheets it needs the first time they are needed, as plain images the way `EyeLevelSheets` does (not Phaser's loader):
   - a part whose sheet is not ready, or failed, is skipped (FH-11);

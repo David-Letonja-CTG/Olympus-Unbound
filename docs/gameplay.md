@@ -40,6 +40,8 @@ The game pauses by itself when the window loses focus or the tab is hidden (not 
 
 **First person.** Settings (or the pause menu) → **View: First person** shows the run through your god's eyes, and it can be switched at any moment, also mid-run. It is offered with a keyboard or gamepad, for one player at a screen (not on touch devices or in local co-op; in a room, everyone chooses their own view).
 
+Your god's own arms and weapon are drawn low in the view: the weapon in the right hand, the bow in the left. They swing with your stride, lag behind a quick turn, dip in a dash and jolt when you are hit, and every attack of your strongest weapon plays its strike: spears thrust, hammers and scythes chop, the sword slashes, orbs and bolts are cast, and the bow is drawn. Orbs always at work strike only with your ability. With **Screen shake** off the hands hold still.
+
 <img src="images/first-person.gif" width="100%" alt="Zeus walks into the horde on Mount Olympus in first person, the summit's temple on the horizon">
 
 | Action | Keyboard and mouse | Gamepad |

@@ -2,7 +2,10 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { CONTENT } from '../../testing/content';
 import { HandsSheet } from '../../data/assets';
-import { HANDS_RELEASE_AFTER, HandsSheets, frameRect } from './hands';
+import { HANDS_RELEASE_AFTER, HandsSheets, frameRect, handsLook } from './hands';
+import { DEFAULT_STATS } from '../../core/stats';
+import { createWeapon } from '../../progression/loadout';
+import { WeaponInstance } from '../../sim/types';
 
 const SHEET: HandsSheet = {
   url: 'assets/olympus/zeus_hands_thrust.png',
@@ -100,5 +103,52 @@ describe('hands in the content (spec: asset-pipeline / hands sheets)', () => {
   it('keeps hands sheets out of what a run loads for top-down (FH-15)', () => {
     for (const f of CONTENT.assets.files)
       expect([f.url, f.data, f.normals, f.firstPerson?.url].join(' ')).not.toContain('_hands');
+  });
+});
+
+describe("the god's hands (spec: first-person-view / the god's hands in first person)", () => {
+  const files = new Map(CONTENT.assets.files.map((f) => [f.id, f]));
+  const god = (id: string) => CONTENT.gods.find((g) => g.id === id)!;
+  const weapon = (id: string, level = 1): WeaponInstance => ({
+    ...createWeapon(
+      CONTENT.weapons.find((w) => w.id === id)!,
+      DEFAULT_STATS,
+    ),
+    level,
+  });
+  const look = (godId: string, weapons: WeaponInstance[], skin?: string) =>
+    handsLook(CONTENT.assets, files, {
+      god: god(godId),
+      skin,
+      loadout: { weapons, armour: undefined, relics: [] },
+    });
+
+  it("shows the god's arms in the held weapon's strike, with that weapon in the hand (FH-1)", () => {
+    const zeus = look('zeus', [weapon('thunder_spear')]);
+    expect(zeus?.group).toBe('thrust');
+    expect(zeus?.arms?.url).toBe('assets/olympus/zeus_hands_thrust.png');
+    expect(zeus?.weapon?.url).toBe('assets/olympus/weapon_hero_thunder_spear_hands.png');
+    const athena = look('athena', [weapon('divine_bow')]);
+    expect(athena?.group).toBe('draw');
+    expect(athena?.weapon?.url).toBe('assets/olympus/weapon_heroine_divine_bow_hands.png');
+  });
+
+  it('changes to a stronger weapon when it takes over, and keeps the first on a tie (FH-2)', () => {
+    expect(look('zeus', [weapon('thunder_spear'), weapon('war_hammer')])?.group).toBe('thrust');
+    expect(look('zeus', [weapon('thunder_spear'), weapon('war_hammer', 2)])?.group).toBe('chop');
+  });
+
+  it("casts empty-handed with no weapon, in the god's own skin, and an evolved weapon glows (FH-3)", () => {
+    const bare = look('hades', []);
+    expect(bare?.group).toBe('cast');
+    expect(bare?.weapon).toBeUndefined();
+    expect(bare?.arms?.url).toBe('assets/olympus/hades_hands_cast.png');
+    expect(bare?.armsTint).toBe(0xffffff);
+    const skin = CONTENT.skins.find((s) => s.god === 'zeus')!;
+    expect(look('zeus', [weapon('thunder_spear')], skin.id)?.armsTint).toBe(skin.recolor);
+    const evolution = CONTENT.evolutions[0];
+    const evolved = { ...weapon('thunder_spear'), evolution };
+    expect(look('zeus', [evolved])?.weaponGlow).toBe(evolution.visual.color);
+    expect(look('zeus', [weapon('thunder_spear')])?.weaponGlow).toBe(0);
   });
 });
