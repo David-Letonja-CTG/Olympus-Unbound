@@ -196,6 +196,7 @@ export function encodeSnapshot(state: RunState, phase: RunPhase, waiting = false
     w.i8(Math.round(p.hurtX * 127));
     w.i8(Math.round(p.hurtY * 127));
     w.u8(p.casts);
+    w.u8(p.strikes);
     const g = looks[i];
     w.u8(g.look);
     w.u32(g.armourColor ?? NO_COLOR);
@@ -408,6 +409,7 @@ export function decodeSnapshot(buffer: ArrayBuffer, index: ContentIndex): Snapsh
       hurtX: r.i8() / 127,
       hurtY: r.i8() / 127,
       casts: r.u8(),
+      strikes: r.u8(),
       gear: readLook(r, names),
       ...readProfile(r, names),
       // Only whether the god is dashing reaches a guest, for the lean the view draws.

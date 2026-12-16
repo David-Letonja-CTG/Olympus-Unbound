@@ -4,8 +4,10 @@ import type {
   AssetManifest,
   SpriteAnimation,
   SpriteAsset,
+  StrikeGroup,
 } from '../engine';
 import { EYE_LEVEL } from './eye-level';
+import { WEAPONS } from './weapons';
 
 /**
  * External art and fonts (D12). Files live under `client/public/assets/<pack>/` and `client/public/fonts/`; every
@@ -246,15 +248,37 @@ const GEAR_WEAPONS = [
   'bident',
   'spear_of_athena',
 ] as const;
+/**
+ * First person's hands (spec: asset-pipeline / hands sheets, art/blender/hands.py): a god's arms per strike group
+ * (`<god>_hands_<group>`) and each weapon in the hand per body (`weapon_<body>_<weapon>_hands`), the whole 16:9 view
+ * per frame. Rendered so far: Zeus and the thunder spear (first-person-hands, step 1).
+ */
+const HANDS_FRAME = [768, 432] as const;
+const HANDS_ARMS: Readonly<Partial<Record<string, readonly StrikeGroup[]>>> = { zeus: ['thrust'] };
+const HANDS_WEAPONS: Readonly<Partial<Record<string, readonly string[]>>> = {
+  hero: ['thunder_spear'],
+};
+/** The weapon's strike group (content/weapons.ts). */
+const strikeOf = (weapon: string): StrikeGroup =>
+  WEAPONS.find((w) => w.id === weapon)?.strike ?? 'cast';
+const handsSheet = (name: string) => ({
+  url: `assets/olympus/${name}.png`,
+  normals: `assets/olympus/${name}_n.png`,
+  frameWidth: HANDS_FRAME[0],
+  frameHeight: HANDS_FRAME[1],
+});
 const GEAR_FILES: AssetFile[] = [
-  ...(['zeus', 'hades', 'poseidon', 'athena'] as const).map((god) =>
-    rendered(
+  ...(['zeus', 'hades', 'poseidon', 'athena'] as const).map((god) => ({
+    ...rendered(
       `${god}_body`,
       128,
       HERO_MODEL,
       `${god}'s figure without the weapon in hand, for runs`,
     ),
-  ),
+    hands: Object.fromEntries(
+      (HANDS_ARMS[god] ?? []).map((group) => [group, handsSheet(`${god}_hands_${group}`)]),
+    ),
+  })),
   ...GEAR_BODIES.flatMap((body) => [
     ...[1, 2, 3].map((look) =>
       rendered(
@@ -264,14 +288,17 @@ const GEAR_FILES: AssetFile[] = [
         `Armour look ${look} on the ${body}: modelled plates, helm and cape in grey, tinted by the game`,
       ),
     ),
-    ...GEAR_WEAPONS.map((weapon) =>
-      rendered(
+    ...GEAR_WEAPONS.map((weapon) => ({
+      ...rendered(
         `weapon_${body}_${weapon}`,
         128,
         HERO_MODEL,
         `${weapon} in the ${body}'s hand: a Flare weapon recoloured and reshaped`,
       ),
-    ),
+      ...(HANDS_WEAPONS[body]?.includes(weapon) && {
+        hands: { [strikeOf(weapon)]: handsSheet(`weapon_${body}_${weapon}_hands`) },
+      }),
+    })),
   ]),
 ];
 

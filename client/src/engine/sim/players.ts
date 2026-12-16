@@ -35,6 +35,7 @@ export function createPlayer(state: RunState, slot: number, x: number, y: number
     hurtX: -1,
     hurtY: 0,
     casts: 0,
+    strikes: 0,
     alive: true,
     revive: 0,
     revivalsUsed: 0,

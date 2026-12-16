@@ -10,6 +10,7 @@
 #   slash   the flaming sword
 #   cast    the lightning orb (wand) and the thunderbolt (rod)
 #   draw    the divine bow (in the left hand)
+# (render-all.mjs's STRIKE names each weapon's group.) The test renders behind these poses: first-person-hands design.
 import math
 import os
 
@@ -17,12 +18,6 @@ import bpy
 from mathutils import Matrix, Quaternion, Vector
 
 from flare_lib import armature, strip_vertex_groups
-
-STRIKE = {
-    'thunder_spear': 'thrust', 'trident': 'thrust', 'bident': 'thrust', 'spear_of_athena': 'thrust',
-    'war_hammer': 'chop', 'soul_scythe': 'chop', 'flaming_sword': 'slash',
-    'lightning_orb': 'cast', 'thunderbolt': 'cast', 'divine_bow': 'draw',
-}
 
 # Per group and hand: keys (frame, where the hand is, where the weapon's working end points, where the knuckles face),
 # in metres and directions from the eyes (forward, right, up). A key without directions leaves the hand as the arm
@@ -40,9 +35,11 @@ def _breath(p, tip=None, knuckles=OUT):
 
 POSES = {
     'thrust': {
-        'Right': _breath((0.52, 0.22, -0.28), (0.45, 0.1, 1)) + [
-            (5, (0.42, 0.27, -0.16), (0.5, 0.05, 0.9), OUT), (6, (0.8, 0.08, -0.14), (1, -0.1, 0.25), OUT),
-            (7, (0.68, 0.13, -0.2), (0.8, 0.0, 0.55), OUT), (8, (0.56, 0.2, -0.26), (0.5, 0.08, 0.95), OUT)],
+        # At rest the spear leans forward to the right, so its head sits far and small beside the centre (seen in
+        # play: held upright it filled the right of the view); the strike draws back, then drives at the centre.
+        'Right': _breath((0.5, 0.28, -0.25), (1, 0.2, 0.45)) + [
+            (5, (0.38, 0.3, -0.19), (0.9, 0.25, 0.55), OUT), (6, (0.8, 0.08, -0.14), (1, -0.1, 0.25), OUT),
+            (7, (0.68, 0.15, -0.19), (1, 0.05, 0.35), OUT), (8, (0.54, 0.26, -0.24), (1, 0.18, 0.43), OUT)],
         'Left': LOW_LEFT,
     },
     'chop': {

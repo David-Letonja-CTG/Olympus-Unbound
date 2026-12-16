@@ -11,7 +11,8 @@
 // packs over rgb(128,128,255), a flat normal facing the viewer, so its edges and empty space light like a flat
 // surface (spec: asset-pipeline / normal sheets). Layers are drawn in the order given. `--measure` also prints the opaque bounds of the first frame, which helps
 // pick `scale` and `originY` in src/content/assets.ts. `--edges` fails when a frame has visible pixels on its border:
-// the figure was clipped (eye-level sheets, spec: asset-pipeline / eye-level sheets, FF-2). Uses the Chromium that
+// the figure was clipped (eye-level sheets, spec: asset-pipeline / eye-level sheets, FF-2). `--height <px>` makes the
+// frames that tall instead of square (the 16:9 hands sheets, spec: asset-pipeline / hands sheets). Uses the Chromium that
 // Playwright installs (a dev tool).
 import { readFileSync, writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
@@ -21,6 +22,7 @@ const { values, positionals } = parseArgs({
   allowPositionals: true,
   options: {
     frame: { type: 'string' },
+    height: { type: 'string' },
     row: { type: 'string' },
     columns: { type: 'string', default: '8' },
     out: { type: 'string' },
@@ -44,7 +46,7 @@ const browser = await chromium.launch();
 try {
   const page = await browser.newPage();
   const result = await page.evaluate(
-    async ({ layers, frame, row, columns, framesMode, background }) => {
+    async ({ layers, frame, height, row, columns, framesMode, background }) => {
       const images = await Promise.all(
         layers.map(
           (src) =>
@@ -63,10 +65,11 @@ try {
         while (size / 2 >= frame) {
           size /= 2;
           const step = document.createElement('canvas');
-          step.width = step.height = size;
+          step.width = size;
+          step.height = Math.round((size * height) / frame);
           const sg = step.getContext('2d');
           sg.imageSmoothingQuality = 'high';
-          sg.drawImage(source, 0, 0, size, size);
+          sg.drawImage(source, 0, 0, step.width, step.height);
           source = step;
         }
         return source;
@@ -75,17 +78,17 @@ try {
       const rows = Math.ceil(count / columns);
       const canvas = document.createElement('canvas');
       canvas.width = Math.min(count, columns) * frame;
-      canvas.height = rows * frame;
+      canvas.height = rows * height;
       const g = canvas.getContext('2d');
       g.imageSmoothingQuality = 'high';
       for (let i = 0; i < count; i++) {
         const x = (i % columns) * frame;
-        const y = Math.floor(i / columns) * frame;
+        const y = Math.floor(i / columns) * height;
         if (background) {
           g.fillStyle = background;
-          g.fillRect(x, y, frame, frame);
+          g.fillRect(x, y, frame, height);
         }
-        if (framesMode) g.drawImage(shrink(images[i]), x, y, frame, frame);
+        if (framesMode) g.drawImage(shrink(images[i]), x, y, frame, height);
         else
           for (const image of images)
             g.drawImage(image, i * frame, row * frame, frame, frame, x, y, frame, frame);
@@ -94,18 +97,18 @@ try {
       const clipped = [];
       for (let i = 0; i < count; i++) {
         const x0 = (i % columns) * frame;
-        const y0 = Math.floor(i / columns) * frame;
-        const d = g.getImageData(x0, y0, frame, frame).data;
+        const y0 = Math.floor(i / columns) * height;
+        const d = g.getImageData(x0, y0, frame, height).data;
         const at = (x, y) => d[(y * frame + x) * 4 + 3] > 24;
         let hit = false;
-        for (let k = 0; k < frame && !hit; k++)
-          hit = at(k, 0) || at(k, frame - 1) || at(0, k) || at(frame - 1, k);
+        for (let k = 0; k < frame && !hit; k++) hit = at(k, 0) || at(k, height - 1);
+        for (let k = 0; k < height && !hit; k++) hit = at(0, k) || at(frame - 1, k);
         if (hit) clipped.push(i);
       }
       // Opaque bounds of frame 0 (alpha > 200 leaves out the soft drop shadow).
-      const pixels = g.getImageData(0, 0, frame, frame).data;
-      let [left, top, right, bottom] = [frame, frame, -1, -1];
-      for (let y = 0; y < frame; y++)
+      const pixels = g.getImageData(0, 0, frame, height).data;
+      let [left, top, right, bottom] = [frame, height, -1, -1];
+      for (let y = 0; y < height; y++)
         for (let x = 0; x < frame; x++)
           if (pixels[(y * frame + x) * 4 + 3] > 200) {
             left = Math.min(left, x);
@@ -124,6 +127,7 @@ try {
     {
       layers,
       frame: Number(values.frame),
+      height: Number(values.height ?? values.frame),
       row: Number(values.row ?? 0),
       columns: Number(values.columns),
       framesMode: values.frames,

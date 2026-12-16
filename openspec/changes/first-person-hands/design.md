@@ -75,7 +75,7 @@ Alternatives considered:
   - Rendered at 1536 × 864, packed at half that: **768 × 432 per frame**, 16 frames in a 4 × 4 sheet (3072 × 1728, about 21 MB of graphics memory).
   - Drawn at about 2.5× on a 1080p screen. If that looks soft in play, the frames grow in step 2 (more download and memory).
 - **Size estimate.** Each sheet is mostly transparent: about 0.3–0.8 MB, plus normals at half the size. About 25–35 MB for all 40, of which a run loads 2.
-- **The manifest.** `AssetFile` gains `hands?: { group, frames, frameWidth, frameHeight }`. Gods' figures name their arms sheets (`figure.hands`), weapons their hands sheets, so `assets:check` can check:
+- **The manifest.** `AssetFile` gains `hands?: Partial<Record<StrikeGroup, { url, normals, frameWidth, frameHeight }>>`. It is nested like `firstPerson`, so a run never preloads it. _Built (step 1):_ the god's arms sit on its figure's own file (`<god>_body`) rather than on a new `figure.hands`, and each weapon's sit on its layer file (`weapon_<body>_<weapon>`). That way the view finds both from what it already draws, with no new content field. Each weapon names its strike group in its content (`strike`), and a weapon's hands sheet is keyed by that group. With these, `assets:check` can check:
   - every god has all five groups and every weapon both bodies;
   - frame counts and sizes;
   - normals at half size (FH-13).
@@ -83,9 +83,9 @@ Alternatives considered:
 
 ### 3. Drawing: a hands layer in the first-person view
 
-A new `hands.ts` holds a `HandsView` class. It owns a small orthographic Three.js scene, drawn after the world and its post effects and before the 2D overlay (minimap, markers, HUD).
+A new `hands.ts` holds a `HandsView` class. It owns a small orthographic Three.js scene. _Built (step 1):_ it is drawn last into the picture, after the glow is taken and before the final grade and vignette (`PostChain.render`'s `over`). The 2D overlay (minimap, markers, HUD) stays above it.
 
-- **Why after the post effects.** Glow and grading would otherwise bleed the world's bloom onto the arm, and the arm must never be fogged by the realm's darkness.
+- **Why there.** Taken after the glow, the world's bloom never bleeds onto the arm, and the hands are drawn outside the fog, so the realm's darkness never hides them. Drawn before the grade, they take the same colour grade and vignette as the world. Drawn after the grade, they looked brighter and more saturated than everything around them.
 - **Quads.** One quad per layer (arms, weapon, weapon glow) with the same frame index, placed by `handsPlacement(width, height)`:
   - The frame covers the view: its height is the screen's height, centred, so on a screen wider or narrower than 16:9 the perspective holds and the sides are cut or left empty.
   - **Phones** (touch controls): the same, so the arm meets the screen's edge; the joystick and dash button are DOM above it.
@@ -95,9 +95,9 @@ A new `hands.ts` holds a `HandsView` class. It owns a small orthographic Three.j
   - flat ambient plus light at Low, like the billboards' Low path;
   - the glow quad additive, pulsing in `evolutionColor` as in top-down.
   - The lights come from the view's existing light list (`lights.ts`) at the god's position, so a brazier lights the arm (FH-12).
-- **Loading.** `HandsView` asks Phaser's loader for the sheets it needs, the first time they are needed, through the same lazy path `EyeLevelSheets` uses:
+- **Loading.** `HandsView` loads the sheets it needs the first time they are needed, as plain images the way `EyeLevelSheets` does (not Phaser's loader):
   - a part whose sheet is not ready, or failed, is skipped (FH-11);
-  - unused hands textures are released when the god or the weapon changes and on realm change.
+  - unused hands textures are released 30 s after they were last drawn (a weapon or god changed), and with the view on realm change.
 
 ### 4. Motion in code
 

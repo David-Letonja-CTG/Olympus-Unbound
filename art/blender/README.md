@@ -63,22 +63,51 @@ check fails when any frame has visible pixels on its border: the figure was clip
 elevations; `eye-level.mjs` writes them into `client/src/content/eye-level.ts`, from which the game works out the
 figure's scale and origin (`eyeLevelPlacement`), so nothing is tuned by hand.
 
+**Hands sheets (first person).** `HANDS=1 node art/blender/render-all.mjs [name ...]` renders the sheets of
+`HANDS_SHEETS`: the god's arms seen from its own eyes and each held weapon (spec: asset-pipeline / hands sheets).
+`flare_render.py` runs with `VIEW=hands`, and `hands_layer.py` stages the figure with `hands.py` first:
+
+- only the arms are kept. Every other vertex group is stripped, and parts on other bones are hidden. Flare's finger
+  grip from its first frame is kept, and every other bone starts at rest;
+- each hand is placed by IK on a target keyed in eye space (forward, right, up from `POSES`), with the elbow out
+  and down (`POLES`). The hand is turned so the weapon's working end (`AXES`, measured per body and strike group)
+  points along the keyed tip direction, with the knuckles out;
+- the camera is a perspective camera at the eyes (the head bone, 12 cm up), looking along the figure's facing, with
+  first person's own 62° vertical field of view. A frame is the whole 16:9 view, so the game lays it over the
+  screen at its height and the arms keep first person's perspective.
+
+Flare's own animations do not work from the eyes: the hands hang about 50° below the line of sight, and the cast
+and shot put the camera inside the shoulders. So the five strike groups are posed here:
+
+- thrust: the spears;
+- chop: the hammer and the scythe;
+- slash: the sword;
+- cast: wands and rods;
+- draw: the bow, in the left hand.
+
+Each strike group has frames 1–4 as the ready pose (a breath) and 5–8 as the strike. With in-betweens that makes
+16 frames, packed at 768 × 432 in a 4 × 4 sheet, with the normals at half that size. The sheets are named
+`<god>_hands_<group>` (the god's own script with `EMPTY_HANDED=1`) and `weapon_<body>_<weapon>_hands` (the kind's
+layer file, where the body is already a holdout). No armour is drawn: on the arms its looks have only the shoulder
+plates, which never come into view.
+
 **Head anchors.** `anchors.json` (copied to `art/blender/anchors/<name>.json`) holds the top of the head per
 sheet frame, 0–1 from the frame's top left. It comes from the `HEAD` bone (default `Head`), and is `null` for
 models without one.
 
 ## Files
 
-| File                                      | What it does                                                                                                                                                                                       |
-| ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `flare_render.py`                         | Opens a source, runs a character script, renders the frames (row 4 of Flare's 8 directions)                                                                                                        |
-| `flare_lib.py`                            | Helpers: append parts from other files, recolour, attach meshes to bones, hold weapons (and make a club a labrys), strip faces                                                                     |
-| `beasts.py`                               | The CC0 beasts staged on a Flare file: hounds (extra heads, mane), serpents (thickened), crabs, the Hydra (snakes as necks), Scylla's hound heads and tentacles; poses baked from their own cycles |
-| `measure_grip.py`                         | Measures how a weapon sits in the hand in its own file (the numbers in `flare_lib.py`)                                                                                                             |
-| `zeus.py` and the other character scripts | One character each; the header says what it is and which source it starts from                                                                                                                     |
-| `render-all.mjs`                          | Renders and packs every character                                                                                                                                                                  |
-| `eye-level.mjs`                           | Writes the eye-level sheets' placement into `client/src/content/eye-level.ts`                                                                                                                      |
-| `gear.py`, `armour_layer.py`, `weapon_layer.py` | The gods' gear as layers (see below)                                                                                                                                                          |
+| File                                            | What it does                                                                                                                                                                                       |
+| ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `flare_render.py`                               | Opens a source, runs a character script, renders the frames (row 4 of Flare's 8 directions)                                                                                                        |
+| `flare_lib.py`                                  | Helpers: append parts from other files, recolour, attach meshes to bones, hold weapons (and make a club a labrys), strip faces                                                                     |
+| `beasts.py`                                     | The CC0 beasts staged on a Flare file: hounds (extra heads, mane), serpents (thickened), crabs, the Hydra (snakes as necks), Scylla's hound heads and tentacles; poses baked from their own cycles |
+| `measure_grip.py`                               | Measures how a weapon sits in the hand in its own file (the numbers in `flare_lib.py`)                                                                                                             |
+| `zeus.py` and the other character scripts       | One character each; the header says what it is and which source it starts from                                                                                                                     |
+| `render-all.mjs`                                | Renders and packs every character                                                                                                                                                                  |
+| `eye-level.mjs`                                 | Writes the eye-level sheets' placement into `client/src/content/eye-level.ts`                                                                                                                      |
+| `gear.py`, `armour_layer.py`, `weapon_layer.py` | The gods' gear as layers (see below)                                                                                                                                                               |
+| `hands.py`, `hands_layer.py`                    | First person's hands: the arms posed from the eyes per strike group (see above)                                                                                                                    |
 
 ## The gods' gear (layers)
 

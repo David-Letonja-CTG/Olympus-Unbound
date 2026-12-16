@@ -1,5 +1,6 @@
 import { hitEnemy, damagePlayer } from '../combat/damage';
 import { RunState } from '../sim/run-state';
+import { heldWeapon } from '../sim/look';
 import { Player } from '../sim/types';
 import { WEAPON_BEHAVIORS } from './behaviors';
 
@@ -15,7 +16,13 @@ export function updateWeapons(state: RunState, dt: number): void {
       const ctx = { state, player, weapon };
       behavior.maintain?.(ctx);
       weapon.timer -= dt;
-      if (weapon.timer <= 0) weapon.timer = behavior.fire(ctx) ? weapon.stats.cooldown : RETRY;
+      if (weapon.timer > 0) continue;
+      const fired = behavior.fire(ctx);
+      weapon.timer = fired ? weapon.stats.cooldown : RETRY;
+      // Drawing only: first person's hands strike with the held weapon; orbs always at work never strike (spec:
+      // first-person-view / the strike in first person).
+      if (fired && !behavior.continuous && weapon === heldWeapon(player.loadout))
+        player.strikes = (player.strikes + 1) & 255;
     }
   }
 }

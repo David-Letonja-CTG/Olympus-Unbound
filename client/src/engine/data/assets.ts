@@ -62,7 +62,32 @@ export interface AssetFile {
   readonly normals?: string;
   /** The sheet rendered again from eye level, for first person at Medium and High (spec: asset-pipeline / eye-level sheets). */
   readonly firstPerson?: EyeLevelSheet;
+  /**
+   * First person's hands from this figure or weapon layer, per strike group (spec: asset-pipeline / hands sheets): a
+   * god's empty-handed figure has its arms, a weapon layer the weapon in the hand.
+   */
+  readonly hands?: Readonly<Partial<Record<StrikeGroup, HandsSheet>>>;
   readonly licence: AssetLicence;
+}
+
+/**
+ * How first person's hands strike with a weapon (spec: first-person-view / the strike in first person): a thrust for
+ * the spears, a chop for hammers and scythes, a slash for swords, a cast for wands and rods, a draw for bows.
+ */
+export type StrikeGroup = 'thrust' | 'chop' | 'slash' | 'cast' | 'draw';
+
+/**
+ * A hands sheet's frames (art/blender/hands.py): the ready pose, a slow breath looping at `readyFps`, then the strike
+ * at `fps` (0.4 s, as long as a god's swing in top-down).
+ */
+export const HANDS_FRAMES = { ready: [0, 8], strike: [8, 16], fps: 20, readyFps: 5 } as const;
+
+/** A hands sheet: the whole 16:9 view of first person per frame, with its normals at half the size. */
+export interface HandsSheet {
+  readonly url: string;
+  readonly normals: string;
+  readonly frameWidth: number;
+  readonly frameHeight: number;
 }
 
 /**
