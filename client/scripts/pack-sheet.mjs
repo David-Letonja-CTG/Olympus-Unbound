@@ -10,7 +10,9 @@
 // frame size in halving steps for clean edges. `--background <css colour>` fills every frame first: a normal sheet
 // packs over rgb(128,128,255), a flat normal facing the viewer, so its edges and empty space light like a flat
 // surface (spec: asset-pipeline / normal sheets). Layers are drawn in the order given. `--measure` also prints the opaque bounds of the first frame, which helps
-// pick `scale` and `originY` in src/content/assets.ts. Uses the Chromium that Playwright installs (a dev tool).
+// pick `scale` and `originY` in src/content/assets.ts. `--edges` fails when a frame has visible pixels on its border:
+// the figure was clipped (eye-level sheets, spec: asset-pipeline / eye-level sheets, FF-2). Uses the Chromium that
+// Playwright installs (a dev tool).
 import { readFileSync, writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { chromium } from 'playwright';
@@ -25,6 +27,7 @@ const { values, positionals } = parseArgs({
     measure: { type: 'boolean', default: false },
     frames: { type: 'boolean', default: false },
     background: { type: 'string' },
+    edges: { type: 'boolean', default: false },
   },
 });
 if (!values.frame || (!values.row && !values.frames) || !values.out || positionals.length === 0) {
@@ -87,6 +90,18 @@ try {
           for (const image of images)
             g.drawImage(image, i * frame, row * frame, frame, frame, x, y, frame, frame);
       }
+      // Frames with visible pixels on their border (alpha > 24: the faint fringe of a soft edge is no clip).
+      const clipped = [];
+      for (let i = 0; i < count; i++) {
+        const x0 = (i % columns) * frame;
+        const y0 = Math.floor(i / columns) * frame;
+        const d = g.getImageData(x0, y0, frame, frame).data;
+        const at = (x, y) => d[(y * frame + x) * 4 + 3] > 24;
+        let hit = false;
+        for (let k = 0; k < frame && !hit; k++)
+          hit = at(k, 0) || at(k, frame - 1) || at(0, k) || at(frame - 1, k);
+        if (hit) clipped.push(i);
+      }
       // Opaque bounds of frame 0 (alpha > 200 leaves out the soft drop shadow).
       const pixels = g.getImageData(0, 0, frame, frame).data;
       let [left, top, right, bottom] = [frame, frame, -1, -1];
@@ -103,6 +118,7 @@ try {
         count,
         rows,
         bounds: { left, top, right, bottom },
+        clipped,
       };
     },
     {
@@ -119,6 +135,12 @@ try {
     `${values.out}: ${result.count} frames in ${result.rows} row(s) of ${values.columns}`,
   );
   if (values.measure) console.log('frame 0 opaque bounds', result.bounds);
+  if (values.edges && result.clipped.length) {
+    console.error(
+      `${values.out}: frames ${result.clipped.join(', ')} touch the frame's edge (clipped); widen FP_ZOOM`,
+    );
+    process.exitCode = 1;
+  }
 } finally {
   await browser.close();
 }

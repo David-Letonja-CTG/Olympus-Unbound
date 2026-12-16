@@ -60,7 +60,56 @@ export interface AssetFile {
    * normal sheets). Recoloured copies of the sheet share them.
    */
   readonly normals?: string;
+  /** The sheet rendered again from eye level, for first person at Medium and High (spec: asset-pipeline / eye-level sheets). */
+  readonly firstPerson?: EyeLevelSheet;
   readonly licence: AssetLicence;
+}
+
+/**
+ * How an eye-level sheet was rendered (art/blender/flare_render.py, VIEW=eye): where the figure's feet fall in its
+ * frame and in the top-down frame (0–1 from the top left), both cameras' orthographic scales and elevations
+ * (degrees), and the top-down frame size in pixels.
+ */
+export interface EyeLevelView {
+  readonly frame: number;
+  readonly feet: readonly [number, number];
+  readonly feetIso: readonly [number, number];
+  readonly ortho: number;
+  readonly orthoIso: number;
+  readonly elevation: number;
+  readonly elevationIso: number;
+}
+
+/** An eye-level sheet: frame for frame the top-down sheet's, at twice its frame size, with its own normals. */
+export interface EyeLevelSheet {
+  readonly url: string;
+  readonly normals: string;
+  readonly frameWidth: number;
+  readonly frameHeight: number;
+  readonly view: EyeLevelView;
+}
+
+/**
+ * A sprite's scale and origin on its eye-level sheet, worked out from how both sheets were rendered (spec:
+ * first-person-view / FP-45): the feet stay where the top-down origin puts them, and the figure keeps its height on
+ * screen (the top-down camera squashes height by the cosine of its elevation, so the eye-level figure is brought back
+ * by the ratio of the two cosines; its proportions stay true).
+ */
+export function eyeLevelPlacement(
+  view: EyeLevelView,
+  scale: number,
+  originX: number,
+  originY: number,
+): { readonly scale: number; readonly originX: number; readonly originY: number } {
+  const rad = Math.PI / 180;
+  const k =
+    (view.ortho / (2 * view.orthoIso)) *
+    (Math.cos(view.elevationIso * rad) / Math.cos(view.elevation * rad));
+  return {
+    scale: scale * k,
+    originX: view.feet[0] + (originX - view.feetIso[0]) / (2 * k),
+    originY: view.feet[1] + (originY - view.feetIso[1]) / (2 * k),
+  };
 }
 
 export type AnimationName = 'idle' | 'walk' | 'attack' | 'cast' | 'death';

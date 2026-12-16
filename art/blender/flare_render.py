@@ -11,6 +11,13 @@
 # Then the same frames again as normals in <out dir>/normals/ (NORMALS=0 leaves them out): every surface emits its
 # camera-space normal as colour (x right, y up, z toward the viewer, n * 0.5 + 0.5), for lighting in the game
 # (spec: asset-pipeline / normal sheets).
+#
+# VIEW=eye renders the eye-level sheet for first person instead (spec: asset-pipeline / eye-level sheets): the camera
+# orbits the isometric frame's centre down to EYE_ELEVATION degrees (default 10) at the same azimuth, the figure turns
+# to FP_ROW (default 5: toward the viewer, facing right; row 3 turns it away), the frame tightens by FP_ZOOM (default
+# 0.85) and is aimed FP_DROP (default 0.06) of the isometric frame lower, leaving room below the feet for a fall toward
+# the viewer, and the shadow catcher is off. <out dir>/view.json records where the feet fall in both cameras' frames, both
+# orthographic scales and the elevation, so the game can place the figure (art/blender/eye-level.mjs).
 import json
 import math
 import os
@@ -88,6 +95,43 @@ try:
     sc.cycles.device = 'GPU'
 except Exception as error:  # CPU rendering gives the same image, only slower
     print('Rendering on the CPU:', error)
+
+eye = os.environ.get('VIEW', 'iso') == 'eye'
+if eye:
+    row = settings.get('FP_ROW', 5)
+    camera = sc.camera
+    feet = Vector((0, 0, 0))  # the platform's origin: where the figure stands
+
+
+    def frame_point(p):
+        q = world_to_camera_view(sc, camera, p)
+        return [round(q.x, 4), round(1 - q.y, 4)]
+
+
+    bpy.context.view_layer.update()
+    feet_iso = frame_point(feet)
+    ortho_iso = camera.data.ortho_scale
+    elevation_iso = math.degrees(math.radians(90) - camera.rotation_euler.x)
+    # The isometric frame's centre: where the camera's view ray passes closest to the platform's vertical axis.
+    forward = camera.matrix_world.to_quaternion() @ Vector((0, 0, -1))
+    flat = Vector((forward.x, forward.y))
+    t = -Vector((camera.location.x, camera.location.y)).dot(flat) / flat.length_squared
+    pivot = camera.location + forward * t
+    pivot.z -= ortho_iso * float(os.environ.get('FP_DROP', settings.get('FP_DROP', 0.06)))
+    reach = (camera.location - pivot).length
+    away = Vector((camera.location.x - pivot.x, camera.location.y - pivot.y)).normalized()
+    elevation = math.radians(float(os.environ.get('EYE_ELEVATION', settings.get('EYE_ELEVATION', 10))))
+    camera.location = pivot + Vector((away.x * math.cos(elevation), away.y * math.cos(elevation), math.sin(elevation))) * reach
+    camera.rotation_euler.x = math.radians(90) - elevation
+    camera.data.ortho_scale = ortho_iso * float(os.environ.get('FP_ZOOM', settings.get('FP_ZOOM', 0.85)))
+    if shadow:
+        shadow.hide_render = True
+    bpy.context.view_layer.update()
+    os.makedirs(out, exist_ok=True)
+    with open(os.path.join(out, 'view.json'), 'w') as f:
+        json.dump({'feet': frame_point(feet), 'feetIso': feet_iso, 'ortho': round(camera.data.ortho_scale, 4),
+                   'orthoIso': round(ortho_iso, 4), 'elevation': round(math.degrees(elevation), 3),
+                   'elevationIso': round(elevation_iso, 3)}, f)
 
 platform = bpy.data.objects['RenderPlatform']
 platform.rotation_euler.z = -(row + 1) * math.radians(45)  # render8dirs.py turned it -45 degrees per row

@@ -213,7 +213,8 @@ The owner asked for first person (`add-first-person-view`) and chose it as an **
 
 - **Only the drawing and the controls change.** The simulation, its rules, saves of runs and rooms are the same in both views (D2, D5, D16). Input is turned from the view's direction into world-space movement before it reaches the simulation.
 - **Three.js draws it.** `three` (MIT) is the second drawing library, beside Phaser. Only `client/src/engine/phaser/first-person/` imports it (lint-enforced). It is loaded on demand, the first time first person is used, so the top-down game downloads none of it.
-- **The cast stays one source** (D15). Figures are the same sheets, shown as upright quads that face the camera. They are read through Phaser's texture manager, so recolours and code-drawn fallbacks carry over.
+- **The cast stays one source** (D15). Figures are the same models and the same cast, shown as upright quads that face the camera. They are read through Phaser's texture manager, so recolours and code-drawn fallbacks carry over.
+  - *Amended 2026-12-16 (`first-person-figures`):* at Medium and High, a monster or companion may be drawn from an **eye-level sheet**, rendered from the same model from 10° above the ground, turned toward the viewer, at twice the frame size. First person falls back to the top-down sheet whenever the eye-level one is missing, still loading or too large for the device. The owner asked for it because monsters seen close up from the isometric sheets looked soft, jagged and hunched.
 - **Readability (D13)** is kept by the first-person view's own rules:
   - warnings and enemy missiles ignore fog and darkness;
   - monsters near the god keep a minimum brightness;

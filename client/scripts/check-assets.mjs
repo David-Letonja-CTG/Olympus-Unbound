@@ -3,6 +3,7 @@
 // licence, every listed file must exist, and sprite-sheet frames must lie inside their sheet. Run with
 // `npm run assets:check` (part of `npm run check`).
 import { readdirSync, readFileSync, statSync, existsSync } from 'node:fs';
+import { registerHooks } from 'node:module';
 import { join, relative, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -20,7 +21,21 @@ const ALLOWED = [
 // Files that document a pack rather than being used by the game.
 const IGNORED = /(^|\/)(LICEN[CS]E[^/]*|OFL[^/]*|README[^/]*|CREDITS[^/]*|\.gitkeep)$/i;
 
-/** Node strips the TypeScript types of the manifest module (it imports only types). */
+/**
+ * Node strips the TypeScript types of the manifest module (it imports only types, and its generated data in
+ * content/, e.g. eye-level.ts): extensionless relative imports resolve to their `.ts` file, as in the app's build.
+ */
+registerHooks({
+  resolve(specifier, context, next) {
+    try {
+      return next(specifier, context);
+    } catch (error) {
+      if (specifier.startsWith('.') && !/\.[cm]?[jt]s$/.test(specifier))
+        return next(`${specifier}.ts`, context);
+      throw error;
+    }
+  },
+});
 const { ASSETS } = await import(pathToFileURL(join(root, 'src', 'content', 'assets.ts')).href);
 
 function walk(dir) {
@@ -36,7 +51,14 @@ function walk(dir) {
 const errors = [];
 const listed = new Map();
 for (const file of ASSETS.files) {
-  for (const path of [file.url, file.data, file.normals].filter(Boolean)) listed.set(path, file);
+  const paths = [
+    file.url,
+    file.data,
+    file.normals,
+    file.firstPerson?.url,
+    file.firstPerson?.normals,
+  ];
+  for (const path of paths.filter(Boolean)) listed.set(path, file);
   if (!ALLOWED.includes(file.licence?.name))
     errors.push(`${file.id}: licence "${file.licence?.name}" is not allowed.`);
   if (file.licence?.name === 'commercial' && !file.licence.notes)
@@ -68,6 +90,29 @@ for (const file of ASSETS.files) {
   const [a, b] = [pngSize(colour), pngSize(normals)];
   if (!a || !b || b[0] * 2 !== a[0] || b[1] * 2 !== a[1])
     errors.push(`${file.id}: normal sheet ${b?.join('x')} is not half of ${a?.join('x')}.`);
+}
+// Eye-level sheets: the top-down sheet's grid at twice the frame size, so frame counts match, with normals at half
+// their size and a view to place them (spec: asset-pipeline / eye-level sheets, FF-1).
+for (const file of ASSETS.files) {
+  const fp = file.firstPerson;
+  if (!fp) continue;
+  const [colour, sheet, normals] = [file.url, fp.url, fp.normals].map((p) => join(publicDir, p));
+  if (!existsSync(colour) || !existsSync(sheet) || !existsSync(normals)) continue;
+  const [a, b, n] = [pngSize(colour), pngSize(sheet), pngSize(normals)];
+  if (!a || !b || b[0] !== a[0] * 2 || b[1] !== a[1] * 2)
+    errors.push(`${file.id}: eye-level sheet ${b?.join('x')} is not twice ${a?.join('x')}.`);
+  if (fp.frameWidth !== file.frameWidth * 2 || fp.frameHeight !== file.frameHeight * 2)
+    errors.push(
+      `${file.id}: eye-level frames ${fp.frameWidth}x${fp.frameHeight} are not twice the sheet's.`,
+    );
+  if (!b || !n || n[0] * 2 !== b[0] || n[1] * 2 !== b[1])
+    errors.push(
+      `${file.id}: eye-level normal sheet ${n?.join('x')} is not half of ${b?.join('x')}.`,
+    );
+  if (!fp.view || fp.view.frame !== file.frameWidth)
+    errors.push(
+      `${file.id}: eye-level sheet has no view of a ${file.frameWidth} px frame (art/blender/eye-level.mjs).`,
+    );
 }
 for (const file of ASSETS.files) {
   const path = join(publicDir, file.url);

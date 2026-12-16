@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import * as THREE from 'three';
-import { AnimationName, walkRate } from '../../data/assets';
+import { AnimationName, AssetManifest, eyeLevelPlacement, walkRate } from '../../data/assets';
 import { ArenaData } from '../../maps/generate-arena';
 import { GraphicsQuality } from '../../session';
 import { playerLook, skinnedSprite } from '../../sim/look';
@@ -26,6 +26,7 @@ import { LookState } from './view-math';
 import { GroundMarks } from './ground-marks';
 import { BattleMarks } from '../battle-marks';
 import { LATE_LAYER, PostChain } from './post';
+import { EyeLevelSheets } from './eye-level-sheets';
 
 /** The god's eyes above the ground (world px): about two thirds of a god's figure. */
 const EYE = 52;
@@ -76,6 +77,8 @@ export interface FirstPersonOptions {
   /** The game's element: the view's canvases are placed over Phaser's. */
   readonly parent: HTMLElement;
   readonly resolver: SpriteResolver;
+  /** The run's assets: which sheets have an eye-level version (spec: first-person-view / figures in first person). */
+  readonly manifest: AssetManifest;
   readonly arena: ArenaData;
   readonly ground: HTMLCanvasElement;
   /** The top-down view's static figures and floors (obstacles, props, features), drawn upright or flat here. */
@@ -186,6 +189,19 @@ export class FirstPersonView {
   private height = 0;
   private ratio = 0;
   private pruned = 0;
+  private readonly eyeLevel: EyeLevelSheets;
+  /** Placements on eye-level sheets per resolved sprite, worked out once (FP-45). */
+  private readonly placements = new WeakMap<
+    ResolvedSprite,
+    { scale: number; originX: number; originY: number } | null
+  >();
+  /** The quad and placement `place` picked; reused, so the figure loop allocates nothing. */
+  private readonly placed = {
+    frame: undefined as unknown as QuadFrame,
+    scale: 1,
+    originX: 0,
+    originY: 0,
+  };
 
   constructor(private readonly o: FirstPersonOptions) {
     this.root = document.createElement('div');
@@ -215,7 +231,15 @@ export class FirstPersonView {
     this.scene3.background = new THREE.Color(sky.r, sky.g, sky.b);
     // Higher anisotropy turned the mipmapped ground black on some GPUs; 4 is sharp enough at eye level.
     const anisotropy = Math.min(4, this.renderer.capabilities.getMaxAnisotropy());
-    this.billboards = new Billboards(this.scene3, this.uniforms, anisotropy, o.normalsOf);
+    this.eyeLevel = new EyeLevelSheets(o.manifest, (id) => {
+      const t = o.scene.textures;
+      const source = t.exists(id) ? t.get(id).source[0] : undefined;
+      return source ? [source.width, source.height] : undefined;
+    });
+    this.eyeLevel.maxSize = this.renderer.capabilities.maxTextureSize;
+    this.billboards = new Billboards(this.scene3, this.uniforms, anisotropy, (key) =>
+      key.includes('__fp') ? this.eyeLevel.normals(key) : o.normalsOf?.(key),
+    );
     this.uniforms.uMoon.value.copy(rgb(moonlight(o.ambient))).multiplyScalar(SHADE.moon);
     this.ground = this.makeGround(o.arena, o.ground, anisotropy);
     this.scene3.add(this.ground);
@@ -245,6 +269,9 @@ export class FirstPersonView {
     this.quality = QUALITY[settings.quality];
     this.lights.budget = this.quality.lights;
     this.uniforms.uShade.value = this.quality.shading ? 1 : 0;
+    // Smooth outlines only where the picture really is multisampled (a device may offer no samples).
+    this.uniforms.uEdge.value =
+      this.post.setSamples(this.renderer, this.quality.samples) > 0 ? 1 : 0;
     this.horizon.setDetail(settings.quality !== 'low');
     this.mouse.speed = settings.lookSpeed;
     this.effects.damageNumbers = settings.damageNumbers;
@@ -503,12 +530,13 @@ export class FirstPersonView {
                     : e.boss?.enraged
                       ? 0xff7a60
                       : 0xffffff;
-      this.billboards.push(frame, {
+      const p = this.place(r, frame, fig, time);
+      this.billboards.push(p.frame, {
         x,
         y,
-        scale: r.scale * scale,
-        originX: r.originX,
-        originY: r.originY,
+        scale: p.scale * scale,
+        originX: p.originX,
+        originY: p.originY,
         flip: r.faces === 'right' ? left : !left,
         shaded: true,
         tint,
@@ -520,6 +548,7 @@ export class FirstPersonView {
       if (!e.dead) {
         shadow(x, y + 2, e.radius * 1.1);
         // Health bars over the head: common monsters once hurt (Settings), elites always (effects.ts `drawBars`).
+        // From the top-down frame: an eye-level frame leaves more room above the head, at the same height (FP-45).
         const head = frame.height * r.scale * scale * r.originY + BAR_GAP;
         if (e.elite && !e.boss)
           this.bar(x, y, head, e.radius * 2.2, 5, e.health / e.maxHealth, 0xffcc33);
@@ -620,12 +649,13 @@ export class FirstPersonView {
         c.moving ? c.x - c.px : c.facingX,
         c.moving ? c.y - c.py : 0,
       );
-      this.billboards.push(frame, {
+      const p = this.place(r, frame, fig, time);
+      this.billboards.push(p.frame, {
         x,
         y,
-        scale: r.scale * c.def.visual.scale,
-        originX: r.originX,
-        originY: r.originY,
+        scale: p.scale * c.def.visual.scale,
+        originX: p.originX,
+        originY: p.originY,
         flip: r.faces === 'right' ? left : !left,
         shaded: true,
         tint: c.def.visual.tint,
@@ -1089,8 +1119,42 @@ export class FirstPersonView {
     return q;
   }
 
+  /**
+   * A monster's or companion's quad and placement: its eye-level sheet's frame at Medium and High once that sheet is
+   * in, else the top-down frame as it is (spec: first-person-view / figures in first person, FP-40 to FP-45).
+   */
+  private place(
+    r: ResolvedSprite,
+    frame: QuadFrame,
+    fig: Figure,
+    time: number,
+  ): typeof this.placed {
+    const p = this.placed;
+    p.frame = frame;
+    p.scale = r.scale;
+    p.originX = r.originX;
+    p.originY = r.originY;
+    if (!this.quality.eyeLevel) return p;
+    let at = this.placements.get(r);
+    if (at === undefined) {
+      const view = this.eyeLevel.view(r.texture);
+      at = view ? eyeLevelPlacement(view, r.scale, r.originX, r.originY) : null;
+      this.placements.set(r, at);
+    }
+    if (!at) return p;
+    const index = Number(fig.frameName ?? r.frame ?? 0);
+    const eye = Number.isInteger(index) ? this.eyeLevel.frame(r.texture, index, time) : undefined;
+    if (!eye) return p;
+    p.frame = eye;
+    p.scale = at.scale;
+    p.originX = at.originX;
+    p.originY = at.originY;
+    return p;
+  }
+
   private prune(time: number): void {
     this.pruned = time;
+    for (const source of this.eyeLevel.release(time)) this.billboards.forget(source);
     this.walk.prune(time);
     for (const [key, f] of this.figures) if (time - f.seen > 2000) this.figures.delete(key);
   }

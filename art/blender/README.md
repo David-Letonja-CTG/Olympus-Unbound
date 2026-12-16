@@ -45,6 +45,22 @@ them; `NORMALS_ONLY=1` renders and packs only the normals, leaving the colour sh
 `NORMAL_AXES` (default `1,1,-1`) flips axes if a camera setup ever needs it. `npm run assets:check` fails on a
 missing normal sheet or one that is not exactly half its colour sheet.
 
+**Eye-level sheets (first person).** `FP=1 node art/blender/render-all.mjs [name ...]` renders the characters in
+`FP_CAST` again for first person (spec: asset-pipeline / eye-level sheets). `flare_render.py` runs with `VIEW=eye`:
+
+- the camera orbits the isometric frame's centre down to `EYE_ELEVATION` (10°) at the same azimuth;
+- the figure turns to `FP_ROW` (5: toward the viewer, facing right; row 3 turns it away);
+- the frame tightens by `FP_ZOOM` (0.85) and is aimed `FP_DROP` (0.06 of the isometric frame) lower, so a fall
+  toward the viewer stays inside it;
+- the shadow catcher is off: first person draws its own ground shadow.
+
+A character script may set its own `FP_ROW`, `FP_ZOOM`, `FP_DROP` or `EYE_ELEVATION`. The frames pack at twice the
+top-down frame size into `<name>_fp.png`, the normals at half that into `<name>_fp_n.png`. The packer's `--edges`
+check fails when any frame has visible pixels on its border: the figure was clipped, so widen `FP_ZOOM`.
+`anchors/<name>_fp.json` records where the feet fall in both cameras' frames, both orthographic scales and
+elevations; `eye-level.mjs` writes them into `client/src/content/eye-level.ts`, from which the game works out the
+figure's scale and origin (`eyeLevelPlacement`), so nothing is tuned by hand.
+
 **Head anchors.** `anchors.json` (copied to `art/blender/anchors/<name>.json`) holds the top of the head per
 sheet frame, 0–1 from the frame's top left. It comes from the `HEAD` bone (default `Head`), and is `null` for
 models without one.
@@ -59,6 +75,7 @@ models without one.
 | `measure_grip.py`                         | Measures how a weapon sits in the hand in its own file (the numbers in `flare_lib.py`)                                                                                                             |
 | `zeus.py` and the other character scripts | One character each; the header says what it is and which source it starts from                                                                                                                     |
 | `render-all.mjs`                          | Renders and packs every character                                                                                                                                                                  |
+| `eye-level.mjs`                           | Writes the eye-level sheets' placement into `client/src/content/eye-level.ts`                                                                                                                      |
 | `gear.py`, `armour_layer.py`, `weapon_layer.py` | The gods' gear as layers (see below)                                                                                                                                                          |
 
 ## The gods' gear (layers)
