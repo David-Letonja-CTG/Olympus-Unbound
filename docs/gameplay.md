@@ -35,10 +35,11 @@ The game as the player experiences it. Numbers live in `client/src/content/` and
 | Pause / resume | Esc or P | Start | the pause button at the top left |
 | Choose an upgrade | 1–3, or arrows/W/S + Enter/Space, or mouse | d-pad + A | tap it |
 | Your build (weapons, upgrades, fusions) | Tab, or click the ⬡ button above the ability | Back / Select | the ⬡ button beside pause |
+| Switch between first person and top-down | V | (the settings) | (top-down only) |
 
 The game pauses by itself when the window loses focus or the tab is hidden (not in a room's run).
 
-**First person.** Settings (or the pause menu) → **View: First person** shows the run through your god's eyes, and it can be switched at any moment, also mid-run. It is offered with a keyboard or gamepad, for one player at a screen (not on touch devices or in local co-op; in a room, everyone chooses their own view).
+**First person.** Settings (or the pause menu) → **View: First person** shows the run through your god's eyes, and it can be switched at any moment, also mid-run: press **V** to switch between first person and top-down. It is offered with a keyboard or gamepad, for one player at a screen (not on touch devices or in local co-op; in a room, everyone chooses their own view).
 
 Grass and reeds sway round your feet and stones lie on the bare earth. The realms stand round you as solid shapes: columns with their capitals, statues, trees swaying in the wind, altars and braziers with their fires, the Labyrinth's walls too tall to look over.
 
@@ -57,7 +58,7 @@ Your god's own arms and weapon are drawn low in the view: the weapon in the righ
 - **Monsters turn:** one crossing your view is seen in profile, one walking off shows its back; they face you to strike. Bosses turn too, and in a room the other gods stand at eye level in their armour and turn as they walk.
 - **The minimap** shows which way you look.
 - **Look speed** sets how fast the mouse turns.
-- **Esc** lets go of the mouse and pauses. Menus (level-up, the shop) free the mouse too; click into the game to look around again.
+- **Esc** lets go of the mouse and pauses. Menus (level-up, the shop) free the mouse too, and the game takes it back when you choose (an upgrade, Resume); if the browser refuses, click into the game to look around again.
 - **The horizon:** every realm stands under its own sky: stars, the Milky Way, shooting stars and the moon over open realms, clouds and lightning where the realm has storms, ranges of mountains with ruins, fires on the far hills and the realm's great sight (the temple on Olympus's summit, the Aegean's sea under the moon, the Underworld's glowing river under a cavern roof, Othrys's volcano, the Labyrinth's palace). Events bring their own: a great tree, an aurora, a meteor shower, drifting wisps.
 - **Graphics quality** also sets how far you see in first person, how sharp the picture is and how many lights shine: Low sees less far and draws at a lower resolution.
 

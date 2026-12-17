@@ -256,6 +256,34 @@ describe('PlayScreen', () => {
     expect(el.querySelector('#levelup-title')?.textContent).toContain('Level 6!');
   });
 
+  it('switches the view with V, saved with the settings (spec: first-person-view, FP-49)', async () => {
+    const { session, update } = await setup();
+    await update({ type: 'hud', hud });
+    const progression = TestBed.inject(Progression);
+    expect(progression.settings().view).toBe('top-down');
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'v' }));
+    await update();
+    expect(progression.settings().view).toBe('first-person');
+    expect(session.sent).toContainEqual({
+      type: 'updateSettings',
+      settings: expect.objectContaining({ view: 'first-person' }),
+    });
+    // Held down, the key does not flicker the view; Ctrl+V is not V.
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'v', repeat: true }));
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'v', ctrlKey: true }));
+    expect(progression.settings().view).toBe('first-person');
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'V' }));
+    expect(progression.settings().view).toBe('top-down');
+  });
+
+  it('leaves the view alone on V with two players at one screen (spec: first-person-view, FP-50)', async () => {
+    const { update } = await setup(undefined, (run) => run.addPlayer('athena'));
+    await update({ type: 'hud', hud });
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'v' }));
+    await update();
+    expect(TestBed.inject(Progression).settings().view).toBe('top-down');
+  });
+
   it('lets players at one screen choose in turn, each named (spec: co-op / local co-op on one screen)', async () => {
     const { el, update, session } = await setup(undefined, (run) => {
       run.addPlayer('athena');

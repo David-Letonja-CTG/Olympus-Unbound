@@ -72,3 +72,86 @@ describe('mouse look (spec: first-person-view / first-person controls)', () => {
     mouse.destroy();
   });
 });
+
+describe('the mouse comes back (spec: first-person-view / first-person controls)', () => {
+  afterEach(() => hold(null));
+
+  const setup = () => {
+    const element = document.createElement('canvas');
+    const request = vi.fn(() => hold(element));
+    element.requestPointerLock = request as unknown as HTMLCanvasElement['requestPointerLock'];
+    document.exitPointerLock = vi.fn(() => hold(null));
+    const released = vi.fn();
+    const mouse = new MouseLook(element, newLook(), released);
+    return { element, request, released, mouse };
+  };
+
+  it('FP-51: a menu lets go, and resuming play takes the pointer back without a click', () => {
+    const { element, request, mouse } = setup();
+    element.click();
+    expect(mouse.held).toBe(true);
+    // A level-up: the scene lets go and turns the mouse off, frame after frame.
+    mouse.release();
+    mouse.enabled = false;
+    mouse.release();
+    mouse.enabled = false;
+    expect(mouse.held).toBe(false);
+    expect(request).toHaveBeenCalledTimes(1);
+    // The upgrade is chosen: play resumes.
+    mouse.enabled = true;
+    expect(request).toHaveBeenCalledTimes(2);
+    expect(mouse.held).toBe(true);
+    // Only once: later frames ask nothing more.
+    mouse.enabled = true;
+    expect(request).toHaveBeenCalledTimes(2);
+    mouse.destroy();
+  });
+
+  it('FP-52: let go by the player (Escape), Resume takes it back', () => {
+    const { element, request, released, mouse } = setup();
+    element.click();
+    hold(null); // Escape: the browser lets go
+    expect(released).toHaveBeenCalledTimes(1);
+    mouse.enabled = false; // paused
+    mouse.enabled = true; // Resume
+    expect(request).toHaveBeenCalledTimes(2);
+    expect(mouse.held).toBe(true);
+    mouse.destroy();
+  });
+
+  it('FP-53: a refused request leaves the pointer free, and a click still takes it', () => {
+    const { element, mouse } = setup();
+    const refused = vi.fn(() => Promise.reject(new Error('NotAllowedError')));
+    element.click();
+    mouse.release();
+    mouse.enabled = false;
+    element.requestPointerLock = refused as unknown as HTMLCanvasElement['requestPointerLock'];
+    mouse.enabled = true;
+    expect(refused).toHaveBeenCalledTimes(1);
+    expect(mouse.held).toBe(false);
+    element.requestPointerLock = vi.fn(() =>
+      hold(element),
+    ) as unknown as HTMLCanvasElement['requestPointerLock'];
+    element.click();
+    expect(mouse.held).toBe(true);
+    mouse.destroy();
+  });
+
+  it('FP-49: hidden (top-down) and shown again during play, the view takes the pointer back', () => {
+    const { request, mouse } = setup();
+    mouse.hidden();
+    expect(request).not.toHaveBeenCalled();
+    mouse.enabled = true; // shown during play: the scene turns the mouse on
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(mouse.held).toBe(true);
+    mouse.destroy();
+  });
+
+  it('nothing is taken back before the pointer was ever lost', () => {
+    const { request, mouse } = setup();
+    mouse.enabled = false;
+    mouse.enabled = true;
+    expect(request).not.toHaveBeenCalled();
+    mouse.destroy();
+  });
+});

@@ -507,7 +507,10 @@ export class PlayScreen {
     this.buildOpen.update((open) => !open);
   }
 
-  /** Tab opens and closes the build panel; Escape closes it first instead of pausing (spec: hud / the build panel). */
+  /**
+   * Tab opens and closes the build panel; Escape closes it first instead of pausing (spec: hud / the build panel).
+   * V switches the view where first person is offered, saved as the setting is (spec: first-person-view, FP-49).
+   */
   protected onKey(event: KeyboardEvent): void {
     if (!this.hud() || this.ended()) return;
     if (event.key === 'Tab') {
@@ -516,7 +519,23 @@ export class PlayScreen {
     } else if (event.key === 'Escape' && this.buildOpen() && !this.paused()) {
       event.preventDefault();
       this.buildOpen.set(false);
+    } else if (
+      (event.key === 'v' || event.key === 'V') &&
+      !event.repeat &&
+      !event.ctrlKey &&
+      !event.metaKey &&
+      !event.altKey &&
+      this.firstPersonOffered()
+    ) {
+      const view =
+        this.progression.settings().view === 'first-person' ? 'top-down' : 'first-person';
+      this.progression.updateSettings({ view });
     }
+  }
+
+  /** One player at a screen with a keyboard or a gamepad (spec: first-person-view / choosing the view). */
+  private firstPersonOffered(): boolean {
+    return !this.touch() && (this.local?.length ?? 1) <= 1;
   }
 
   protected choose(choice: UpgradeChoice, index: number): void {
@@ -613,8 +632,7 @@ export class PlayScreen {
         debug,
         room: this.room?.seat,
         local: this.controls,
-        // One player at a screen with a keyboard or a gamepad (spec: first-person-view / choosing the view).
-        firstPerson: !this.touch() && (this.local?.length ?? 1) <= 1,
+        firstPerson: this.firstPersonOffered(),
       });
       if (this.destroyed) {
         session.destroy();
