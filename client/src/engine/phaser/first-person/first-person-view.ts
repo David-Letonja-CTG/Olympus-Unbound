@@ -1320,7 +1320,11 @@ export class FirstPersonView {
     const index = Number(fig.frameName ?? r.frame ?? 0);
     if (!Number.isInteger(index)) return p;
     // The facing's own sheet once it is in; the toward sheet until then, or when there is none (FW-16).
-    let eye = facing === 'toward' ? undefined : this.eyeLevel.frame(r.texture, index, time, facing);
+    // A sprite without that facing (a boss, a god) skips straight to the toward sheet.
+    let eye =
+      facing === 'toward' || !this.placement(r, facing)
+        ? undefined
+        : this.eyeLevel.frame(r.texture, index, time, facing);
     const drawn: Facing = eye ? facing : 'toward';
     const at = this.placement(r, drawn);
     if (!at) return p;

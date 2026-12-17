@@ -54,8 +54,15 @@ export const RELEASE_AFTER = 60_000;
 export class EyeLevelSheets {
   private readonly files = new Map<string, EyeLevelSheet>();
   private readonly sheets = new Map<string, Sheet>();
-  /** Per top-down texture key (`file` or `file~hex`) and facing (`key|facing`): the picture and its frames. */
-  private readonly copies = new Map<string, Copy>();
+  /**
+   * Per facing, then per top-down texture key (`file` or `file~hex`): the picture and its frames. Two maps, not a
+   * joined key, so drawing a figure builds no string each frame.
+   */
+  private readonly copies: Readonly<Record<Facing, Map<string, Copy>>> = {
+    toward: new Map(),
+    side: new Map(),
+    away: new Map(),
+  };
   /** The largest texture the device holds; larger sheets are never asked for (FF-4). */
   maxSize = Infinity;
 
@@ -85,13 +92,13 @@ export class EyeLevelSheets {
     now: number,
     facing: Facing = 'toward',
   ): QuadFrame | undefined {
-    const key = `${textureKey}|${facing}`;
-    let copy = this.copies.get(key);
+    const copies = this.copies[facing];
+    let copy = copies.get(textureKey);
     if (!copy) {
       const made = this.make(textureKey, facing);
       if (!made) return undefined;
       copy = made;
-      this.copies.set(key, copy);
+      copies.set(textureKey, copy);
     }
     copy.used = now;
     return copy.frames[index] ?? this.cut(copy, textureKey, index);
@@ -107,13 +114,18 @@ export class EyeLevelSheets {
   /** Lets go of sheets not drawn for `RELEASE_AFTER`; returns their pictures, for the view to free its textures. */
   release(now: number): TexImageSource[] {
     const freed: TexImageSource[] = [];
-    for (const [key, copy] of this.copies) {
-      if (now - copy.used < RELEASE_AFTER) continue;
-      this.copies.delete(key);
-      freed.push(copy.source);
-    }
+    const all = Object.values(this.copies);
+    for (const copies of all)
+      for (const [key, copy] of copies) {
+        if (now - copy.used < RELEASE_AFTER) continue;
+        copies.delete(key);
+        freed.push(copy.source);
+      }
     for (const [id, sheet] of this.sheets) {
-      if (sheet.state !== 'ready' || [...this.copies.values()].some((c) => c.sheet === id))
+      if (
+        sheet.state !== 'ready' ||
+        all.some((copies) => [...copies.values()].some((c) => c.sheet === id))
+      )
         continue;
       this.sheets.delete(id);
       if (sheet.normals) freed.push(sheet.normals);
