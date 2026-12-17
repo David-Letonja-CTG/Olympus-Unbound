@@ -7,7 +7,7 @@ Lets a player see a run through their god's eyes, as an optional view beside top
 
 ### Requirement: Choosing the view
 
-The settings screen and the pause menu SHALL offer a View setting with two choices, Top-down and First person, and a Look speed setting. Top-down SHALL be the default. The choices SHALL be saved with the other settings. Changing the view during a run SHALL switch the run's view at once, without restarting or pausing it longer than the menu does. First person SHALL be offered only on a device whose main pointer is not touch. A run with more than one player at the screen SHALL be drawn top-down, whatever the setting. In an online room, each player's own setting SHALL decide that player's view only.
+The settings screen and the pause menu SHALL offer a View setting with two choices, Top-down and First person, and a Look speed setting. Top-down SHALL be the default. The choices SHALL be saved with the other settings. Changing the view during a run SHALL switch the run's view at once, without restarting or pausing it longer than the menu does. First person SHALL be offered only on a device whose main pointer is not touch. A run with more than one player at the screen SHALL be drawn top-down, whatever the setting. In an online room, each player's own setting SHALL decide that player's view only. Where first person is offered, the V key SHALL switch the View setting between the two during a run, as the setting itself does, and the switch SHALL be saved.
 
 #### Scenario: FP-1 Top-down by default
 
@@ -39,6 +39,18 @@ The settings screen and the pause menu SHALL offer a View setting with two choic
 - **WHEN** a room's host plays in first person and a guest plays top-down
 - **THEN** each sees the same run in their own view
 
+#### Scenario: FP-49 Switching with a key
+
+- **WHEN** the player presses V during a top-down run on a computer with a keyboard
+- **THEN** the run is drawn in first person at once, and the View setting reads First person
+- **AND WHEN** the player presses V again
+- **THEN** the run is drawn top-down again
+
+#### Scenario: FP-50 No key where first person is not offered
+
+- **WHEN** two players at one screen play a run and one presses V
+- **THEN** the run stays top-down and the View setting is unchanged
+
 ### Requirement: The first-person camera
 
 In first person, the run SHALL be drawn from the eyes of the player's god: the camera SHALL stand at the god's position at about the height of its eyes and SHALL follow it every frame. The player SHALL turn the view freely around the god and tilt it up or down a little. The ground SHALL be the realm's painted ground with its floors. Obstacles, decorations, props, features, monsters, the boss, other gods, companions, the merchant, pickups and projectiles SHALL stand upright at their places, turned to face the viewer. Figures SHALL be animated as in the top-down view, and a figure SHALL face left or right by the direction it moves across the view. The god's own figure SHALL NOT be drawn; only its hands and held weapon are (see "The god's hands in first person"). The realm's darkness SHALL close in with distance in the realm's ambient colour. The world SHALL NOT be drawn beyond a draw distance. When the god has fallen and waits for revival, the camera SHALL stay where the god fell.
@@ -60,7 +72,7 @@ In first person, the run SHALL be drawn from the eyes of the player's god: the c
 
 ### Requirement: First-person controls
 
-In first person, W and S (or the up and down arrows) SHALL move the god forward and back along the view's direction, and A and D SHALL move it sideways. The left and right arrows SHALL turn the view. Once the player clicks into the game, moving the mouse SHALL turn the view by the Look speed setting, and the pointer SHALL be hidden and held. A gamepad's left stick SHALL move the god relative to the view, and its right stick SHALL turn the view. Sprint, dash and the ability SHALL work as in the top-down view. While the mouse is not held during play, a hint SHALL tell the player to click to look around. Releasing the mouse (Escape) SHALL pause a solo run as Escape does in the top-down view.
+In first person, W and S (or the up and down arrows) SHALL move the god forward and back along the view's direction, and A and D SHALL move it sideways. The left and right arrows SHALL turn the view. Once the player clicks into the game, moving the mouse SHALL turn the view by the Look speed setting, and the pointer SHALL be hidden and held. A gamepad's left stick SHALL move the god relative to the view, and its right stick SHALL turn the view. Sprint, dash and the ability SHALL work as in the top-down view. While the mouse is not held during play, a hint SHALL tell the player to click to look around. Releasing the mouse (Escape) SHALL pause a solo run as Escape does in the top-down view. When play resumes after a menu (an upgrade chosen, the shop left, the pause menu resumed), or the view is switched to first person during play, the mouse SHALL be held again without another click, where the browser allows it; where it does not, the hint SHALL show as before.
 
 #### Scenario: FP-10 Forward is where the view looks
 
@@ -91,6 +103,21 @@ In first person, W and S (or the up and down arrows) SHALL move the god forward 
 
 - **WHEN** the player holds W and presses the dash key
 - **THEN** the god dashes along the view's direction
+
+#### Scenario: FP-51 Back to the fight after an upgrade
+
+- **WHEN** the player, in first person with the mouse held, levels up and chooses an upgrade
+- **THEN** play resumes with the mouse held, and moving it turns the view without a click
+
+#### Scenario: FP-52 Resuming from the pause menu
+
+- **WHEN** the player presses Escape in a solo run in first person, then chooses Resume
+- **THEN** the run resumes with the mouse held
+
+#### Scenario: FP-53 The browser refuses
+
+- **WHEN** the browser refuses to hold the mouse as play resumes
+- **THEN** the hint to click into the game shows, and a click holds the mouse
 
 ### Requirement: The same run in both views
 

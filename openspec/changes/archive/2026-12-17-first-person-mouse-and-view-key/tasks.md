@@ -12,4 +12,4 @@
 ## 3. Check
 
 - [x] 3.1 Play: choose an upgrade in first person and turn with the mouse without a click; V switches both ways (in a visible Chromium: after the last of 4 upgrades by click and 2 by key the mouse was held; Resume after Escape held it; V went top-down and back, holding it again; headless Chromium never grants the lock)
-- [ ] 3.2 Full check, e2e, validate; PR; archive; merge; release
+- [x] 3.2 Full check, e2e, validate; PR; archive; merge; release (PR #105 green; released with the turning bosses and gods as v0.24.1)
