@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { markerPosition, THREAT_RANGE, threatMarkers } from './threat-markers';
-import { MAX_PITCH, newLook, relativeAngle, START_YAW, toWorldMove, turn } from './view-math';
+import {
+  MAX_PITCH,
+  nearFigure,
+  newLook,
+  relativeAngle,
+  START_YAW,
+  toWorldMove,
+  turn,
+} from './view-math';
 
 const close = (a: { x: number; y: number }, b: { x: number; y: number }) => {
   expect(a.x).toBeCloseTo(b.x, 5);
@@ -109,5 +117,16 @@ describe('threat markers (spec: first-person-view / threat awareness)', () => {
     const at = markerPosition(markers[0].angle, 1000, 600, 20);
     expect(at.x).toBeCloseTo(20, 0);
     expect(at.y).toBeCloseTo(300, 0);
+  });
+});
+
+describe('figures at the eye (spec: first-person-view / FP-72)', () => {
+  it('draws a monster pressed against the god see-through, and solid a little further out', () => {
+    expect(nearFigure(0)).toBeCloseTo(0.3);
+    expect(nearFigure(20)).toBeCloseTo(0.3);
+    expect(nearFigure(46)).toBeGreaterThan(0.3);
+    expect(nearFigure(46)).toBeLessThan(1);
+    expect(nearFigure(64)).toBe(1);
+    expect(nearFigure(500)).toBe(1);
   });
 });

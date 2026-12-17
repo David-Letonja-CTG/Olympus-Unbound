@@ -187,6 +187,13 @@ void main() {
     gl_FragColor = vec4(c.rgb * c.a, 1.0);
     return;
   }
+  // A solid figure's alpha (fading in, or standing at the eye) is a screen door: a fine scatter of its pixels is left
+  // out, so it reads as see-through without sorting; the outline below tests the sheet's own alpha.
+  if (vTint.a < 0.999) {
+    float door = fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715))));
+    if (door >= vTint.a) discard;
+  }
+  c.a = tex.a;
   // The outline: with multisampling (Medium, High) the alpha's 0.5 crossing becomes coverage over about a screen
   // pixel, so magnified sheets keep a smooth edge instead of stair steps; Low keeps the hard test.
   float cover = 1.0;

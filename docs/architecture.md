@@ -214,9 +214,11 @@ ground image + grain → marble plazas → cliff shadow → decorations → shad
   - rings, arcs and streaks on the ground, and lightning as camera-facing beams (an additive `Decals`);
   - sparks (glow) and dust (`soft` billboards, blended and darkened);
   - floating numbers, which the view projects to the screen for the `Overlay`, with the health bars it gathers over figures;
-  - the red edge of the local god's wounds and the fusion flash.
+  - the red edge of the local god's wounds and the fusion flash;
+  - through `Feedback` (`first-person/feedback.ts`), the hit markers and wound marks. `hit` and `kill` events name the player whose hit it was (`by`, from the `HitSource`'s owner; damage over time names nobody), so only the local god's hits flash the crosshair. A wound's side is read from the god's `hurtX/hurtY` in the frame (every blow passes where it came from, the boss's too) and kept as a world bearing, so the mark turns with the view.
     Screen shake turns the camera a little instead of moving Phaser's.
 - **Lights:** `PointLights` takes the same `add` calls as the top-down `LightMap` (both are a `LightSink`): the arena's lights through `WorldView.addArenaLights`, plus figures, missiles and effects. The strongest near the eye, up to the quality's budget (4, 8 or 16), go to the shaders as uniforms.
+- **See-through figures:** a solid billboard's tint alpha is drawn as a screen door (a fixed scatter of pixels left out), so figures need no sorting. It smooths a figure's fade-in, and `nearFigure` (`view-math.ts`) draws a monster within 28 to 64 px of the eye at 30% to full, so one pressed against the god never covers the screen.
 - **Shading** (Medium, High): solid figure billboards (`shaded`: gods and gear, monsters, companions, the merchant) sample their texture's normal sheet, found through `FigureLighting.normalImage` once per batch per frame until it is in. The shader stands the sheet's normals up on the billboard (x along the camera's right, mirrored for flipped quads), and lights them with the same point lights and moon as the top-down view, with the same floor and strength (`SHADE`). Pickups, missiles and props are not shaded (D13).
 - **Sound:** in first person the listener carries the view's `yaw`, so `placement` pans by left and right of where the god looks.
 
