@@ -73,14 +73,15 @@
 ### 4. Monsters that turn
 
 - **Renders.** `render-all.mjs` takes `FP_FACING=side|away`, which sets Flare's row 4 (side) or 3 (away) through `FP_ROW` and writes `<name>_fp_side.png` and `<name>_fp_away.png`, each with `_n` normals. The cast is the monsters and companions of `FP_CAST`; bosses and gods are left out (non-goal).
-- **Manifest.** `EyeLevel` (`engine/data/assets.ts`) gains `facings?: { side?: Sheet; away?: Sheet }`, and `assets:check` validates them like the toward sheet.
+- **Manifest.** `EyeLevelSheet` (`engine/data/assets.ts`) gains `facings?: { side?, away? }`, each with its own url, normals and `view`; `eye-level.mjs` writes `EYE_LEVEL_FACINGS` from `anchors/*_fp_side.json` and `*_fp_away.json`. `assets:check` validates them like the toward sheet (same size, normals at half, a view of the right frame). The service worker's lazy first-person group takes `*_fp_side*` and `*_fp_away*` too, since `*_fp.png` does not match them.
 - **Choice.**
-  - `first-person/facing.ts` (pure, tested) takes the monster's motion (its interpolated velocity) and the direction from it to the eye: |angle| < 60° is toward, 60°–125° is side-on, beyond is away.
-  - Hysteresis of 12° and a minimum hold of 0.25 s stop flicker; the facing state is kept per enemy id.
-  - The mirror comes from the sign of the cross product, so a monster crossing to the viewer's right faces right.
-  - Attack, cast and death force toward.
+  - `first-person/facing.ts` (pure, tested) takes the way the monster means to walk and the direction from it to the eye: |angle| < 60° is toward, 60°–125° is side-on, beyond is away.
+  - The way it means to walk is the enemy's heading (`headX`, `headY`), which the world frame now carries, not its velocity: a knocked-back monster moves away from the god, and by velocity it turned its back at every hit. A room's guest has no heading and uses the velocity.
+  - Hysteresis of 12° and a minimum hold of 0.25 s stop flicker; the facing state is kept on the figure, per enemy id.
+  - The mirror is the one the toward sheet already uses (`facesLeft`, by which way it crosses the view), so a monster crossing to the viewer's right faces right.
+  - Standing, a wind-up and death force toward at once, without waiting for the hold; so do bosses, which have no facings.
 - **Loading.** `EyeLevelSheets` loads a facing sheet the first time it is chosen, and uses the toward sheet until it is in.
-- **Placement.** The camera and pivot are the toward render's, so `eye-level.ts`'s placement serves all three facings.
+- **Placement.** Each facing places by its own render (`eyeLevelPlacement` over its own view), worked out once per sprite and facing. The plan was to reuse the toward placement, since camera and pivot are the same; but the curete's away facing clipped at the usual zoom and was rendered wider (`FP_ZOOM=0.97`), so its feet sit elsewhere in the frame.
 
 ### PR order
 

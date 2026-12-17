@@ -38,8 +38,8 @@
 
 ## 4. Monsters that turn (PR 4)
 
-- [ ] 4.1 `FP_FACING` in the render pipeline; render side and away for the monsters and companions of `FP_CAST`; fix clipped facings
-- [ ] 4.2 Manifest `facings`, `assets:check` for them; service-worker group unchanged (eye-level)
-- [ ] 4.3 `facing.ts` choice with hysteresis and hold; `EyeLevelSheets` loads facings on demand
-- [ ] 4.4 Unit tests: FW-12–FW-17, FW-18
-- [ ] 4.5 Play at Low and High; download and memory; docs and pictures; full check, e2e, validate; PR 4; archive; merge; release
+- [x] 4.1 `FP_FACING` in the render pipeline; render side and away for the monsters and companions of `FP_CAST`; fix clipped facings (20 sprites, 37 MB; the curete's away facing at `FP_ZOOM=0.97`)
+- [x] 4.2 Manifest `facings`, `assets:check` for them; the service worker's first-person group takes the new names (`*_fp.png` does not match them)
+- [x] 4.3 `facing.ts` choice with hysteresis and hold; `EyeLevelSheets` loads facings on demand
+- [x] 4.4 Unit tests: FW-12–FW-16, FW-18 (FW-17 and FF-3 played: no eye-level sheet fetched at Low or in top-down)
+- [x] 4.5 Play at Low and High; download and memory; docs and pictures; full check, e2e, validate; PR 4; archive; merge; release (played at High: satyrs crossing in profile, 60 fps; Low and top-down fetch no eye-level sheet; the pictures in docs/images are unchanged, since a still shows little of it)

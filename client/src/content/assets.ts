@@ -2,11 +2,12 @@ import type {
   AssetFile,
   AssetLicence,
   AssetManifest,
+  EyeLevelSheet,
   SpriteAnimation,
   SpriteAsset,
   StrikeGroup,
 } from '../engine';
-import { EYE_LEVEL } from './eye-level';
+import { EYE_LEVEL, EYE_LEVEL_FACINGS } from './eye-level';
 import { WEAPONS } from './weapons';
 
 /**
@@ -85,10 +86,29 @@ function rendered(
         frameWidth: frame * 2,
         frameHeight: frame * 2,
         view: EYE_LEVEL[id],
+        ...(EYE_LEVEL_FACINGS[id] && { facings: facingsOf(id) }),
       },
     }),
     licence: { ...licence, notes: `${what}. ${RENDERED}` },
   };
+}
+
+/** A rendered sheet's side-on and away sheets (art/blender/render-all.mjs FP_FACING), as far as they exist. */
+function facingsOf(id: string): NonNullable<EyeLevelSheet['facings']> {
+  const views = EYE_LEVEL_FACINGS[id] ?? {};
+  const one = (facing: 'side' | 'away') => {
+    const view = views[facing];
+    return view
+      ? {
+          [facing]: {
+            url: `assets/olympus/${id}_fp_${facing}.png`,
+            normals: `assets/olympus/${id}_fp_${facing}_n.png`,
+            view,
+          },
+        }
+      : {};
+  };
+  return { ...one('side'), ...one('away') };
 }
 
 function flareSheet(

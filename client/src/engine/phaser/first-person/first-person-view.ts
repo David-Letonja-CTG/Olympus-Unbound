@@ -5,6 +5,7 @@ import {
   AssetFile,
   AssetManifest,
   eyeLevelPlacement,
+  Facing,
   walkRate,
 } from '../../data/assets';
 import { MapGenConfig } from '../../data/types';
@@ -34,6 +35,7 @@ import { GroundMarks } from './ground-marks';
 import { BattleMarks } from '../battle-marks';
 import { LATE_LAYER, PostChain } from './post';
 import { SolidProps } from './props-3d';
+import { FacingMemory, turnFacing } from './facing';
 import { Growth } from './growth';
 import { detailTexture } from './ground-detail';
 import { EyeLevelSheets } from './eye-level-sheets';
@@ -156,6 +158,8 @@ interface Figure {
   pose: AnimationName;
   /** The frame last shown, so gear layers take the same one. */
   frameName: string | number | undefined;
+  /** Which way it is drawn from its eye-level sheets, and since when (spec: figures turn in first person). */
+  turn: FacingMemory;
 }
 
 /**
@@ -220,10 +224,10 @@ export class FirstPersonView {
   private screenShake = true;
   /** The missile pose `missilePose` writes into; reused, so the missile loop allocates nothing. */
   private readonly pose: MissilePose = { angle: 0, length: 1 };
-  /** Placements on eye-level sheets per resolved sprite, worked out once (FP-45). */
+  /** Placements on eye-level sheets per resolved sprite and facing, worked out once (FP-45). */
   private readonly placements = new WeakMap<
     ResolvedSprite,
-    { scale: number; originX: number; originY: number } | null
+    Partial<Record<Facing, { scale: number; originX: number; originY: number } | null>>
   >();
   /** The quad and placement `place` picked; reused, so the figure loop allocates nothing. */
   private readonly placed = {
@@ -633,6 +637,18 @@ export class FirstPersonView {
       const anim: AnimationName = e.dead ? 'death' : moving ? 'walk' : 'idle';
       const frame = this.animate(fig, r, anim, dt, walkRate(r.walkCycle, r.stride, scale, speed));
       const left = this.facesLeft(fig, view, moving ? vx : e.facing, moving ? vy : 0);
+      // Side-on or away as it walks past or off; toward when it stands, winds up an attack or dies (FW-12 to FW-14).
+      // By the way it means to walk, so a knockback does not turn its back (velocity for a room's guest).
+      const heading = e.headX !== undefined && (e.headX !== 0 || e.headY !== 0);
+      const facing = turnFacing(
+        fig.turn,
+        heading ? (e.headX ?? 0) : vx,
+        heading ? (e.headY ?? 0) : vy,
+        view.x - x,
+        view.y - y,
+        time,
+        e.dead || !moving || e.mode === 'windup' || !!e.boss,
+      );
       const s = e.status;
       const tint =
         e.mode === 'windup'
@@ -650,7 +666,7 @@ export class FirstPersonView {
                     : e.boss?.enraged
                       ? 0xff7a60
                       : 0xffffff;
-      const p = this.place(r, frame, fig, time);
+      const p = this.place(r, frame, fig, time, facing);
       this.billboards.push(p.frame, {
         x,
         y,
@@ -804,7 +820,16 @@ export class FirstPersonView {
         c.moving ? c.x - c.px : c.facingX,
         c.moving ? c.y - c.py : 0,
       );
-      const p = this.place(r, frame, fig, time);
+      const facing = turnFacing(
+        fig.turn,
+        c.x - c.px,
+        c.y - c.py,
+        view.x - x,
+        view.y - y,
+        time,
+        !c.moving,
+      );
+      const p = this.place(r, frame, fig, time, facing);
       this.billboards.push(p.frame, {
         x,
         y,
@@ -1210,6 +1235,7 @@ export class FirstPersonView {
         until: 0,
         pose: 'attack',
         frameName: undefined,
+        turn: { facing: 'toward', since: time },
       };
       this.figures.set(key, f);
     }
@@ -1283,6 +1309,7 @@ export class FirstPersonView {
     frame: QuadFrame,
     fig: Figure,
     time: number,
+    facing: Facing = 'toward',
   ): typeof this.placed {
     const p = this.placed;
     p.frame = frame;
@@ -1290,21 +1317,43 @@ export class FirstPersonView {
     p.originX = r.originX;
     p.originY = r.originY;
     if (!this.quality.eyeLevel) return p;
-    let at = this.placements.get(r);
-    if (at === undefined) {
-      const view = this.eyeLevel.view(r.texture);
-      at = view ? eyeLevelPlacement(view, r.scale, r.originX, r.originY) : null;
-      this.placements.set(r, at);
-    }
-    if (!at) return p;
     const index = Number(fig.frameName ?? r.frame ?? 0);
-    const eye = Number.isInteger(index) ? this.eyeLevel.frame(r.texture, index, time) : undefined;
+    if (!Number.isInteger(index)) return p;
+    // The facing's own sheet once it is in; the toward sheet until then, or when there is none (FW-16).
+    // A sprite without that facing (a boss, a god) skips straight to the toward sheet.
+    let eye =
+      facing === 'toward' || !this.placement(r, facing)
+        ? undefined
+        : this.eyeLevel.frame(r.texture, index, time, facing);
+    const drawn: Facing = eye ? facing : 'toward';
+    const at = this.placement(r, drawn);
+    if (!at) return p;
+    eye ??= this.eyeLevel.frame(r.texture, index, time);
     if (!eye) return p;
     p.frame = eye;
     p.scale = at.scale;
     p.originX = at.originX;
     p.originY = at.originY;
     return p;
+  }
+
+  /** A sprite's placement on its eye-level sheet in a facing, worked out once; null without that sheet. */
+  private placement(
+    r: ResolvedSprite,
+    facing: Facing,
+  ): { scale: number; originX: number; originY: number } | null {
+    let all = this.placements.get(r);
+    if (!all) {
+      all = {};
+      this.placements.set(r, all);
+    }
+    let at = all[facing];
+    if (at === undefined) {
+      const view = this.eyeLevel.view(r.texture, facing);
+      at = view ? eyeLevelPlacement(view, r.scale, r.originX, r.originY) : null;
+      all[facing] = at;
+    }
+    return at;
   }
 
   /** An orbiting missile spins at top-down's rate, its whole length showing. */

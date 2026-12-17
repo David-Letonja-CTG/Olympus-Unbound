@@ -63,6 +63,11 @@ check fails when any frame has visible pixels on its border: the figure was clip
 elevations; `eye-level.mjs` writes them into `client/src/content/eye-level.ts`, from which the game works out the
 figure's scale and origin (`eyeLevelPlacement`), so nothing is tuned by hand.
 
+`FP_FACING=side` or `FP_FACING=away` (with `FP=1`) renders the same figure turned: Flare's row 4 (in profile) or row 3
+(three-quarters away) instead of row 5, into `<name>_fp_side.png` or `<name>_fp_away.png` and their anchors. Each
+facing keeps its own anchors, so a facing that clips may be rendered at a wider `FP_ZOOM` (the curete's away facing at
+0.97); `eye-level.mjs` writes them into `EYE_LEVEL_FACINGS`.
+
 **Hands sheets (first person).** `HANDS=1 node art/blender/render-all.mjs [name ...]` renders the sheets of
 `HANDS_SHEETS`: the god's arms seen from its own eyes and each held weapon (spec: asset-pipeline / hands sheets).
 `flare_render.py` runs with `VIEW=hands`, and `hands_layer.py` stages the figure with `hands.py` first:
