@@ -8,7 +8,7 @@ interface FirstPersonSnapshot {
 
 const snapshot = (page: Page) => inspect(page) as Promise<FirstPersonSnapshot | undefined>;
 
-test('first person: the run opens in it, W walks where the view looks, and the view switches live (spec: first-person-view)', async ({
+test('first person: the run opens in it, W walks where the view looks, and the view switches live, also with V (spec: first-person-view)', async ({
   page,
 }) => {
   // A returning player who chose First person (FP-3: the choice is saved with the settings).
@@ -61,4 +61,14 @@ test('first person: the run opens in it, W walks where the view looks, and the v
   await expect(page.getByTestId('first-person')).toBeHidden();
   const time = (await inspect(page))?.time ?? 0;
   await expect.poll(async () => (await inspect(page))?.time ?? 0).toBeGreaterThan(time + 0.5);
+
+  // FP-49: V switches the view during play, both ways.
+  await page.keyboard.press('v');
+  await expect
+    .poll(async () => (await snapshot(page))?.firstPerson?.active, { timeout: 10_000 })
+    .toBe(true);
+  await page.keyboard.press('v');
+  await expect
+    .poll(async () => (await snapshot(page))?.firstPerson?.active, { timeout: 10_000 })
+    .toBe(false);
 });

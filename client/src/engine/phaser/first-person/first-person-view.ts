@@ -303,7 +303,8 @@ export class FirstPersonView {
     this.active = active;
     this.root.style.display = active ? 'block' : 'none';
     if (!active) {
-      this.mouse.release();
+      // Shown again (V or the settings), the scene turns the mouse on and it takes the pointer back (FP-49).
+      this.mouse.hidden();
       // Effects caught while hidden would burst all at once when the view comes back.
       this.effects.clear();
     }

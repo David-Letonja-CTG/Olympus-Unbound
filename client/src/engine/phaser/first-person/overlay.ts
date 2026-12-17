@@ -322,7 +322,7 @@ export class Overlay {
 
   private hint(): void {
     const g = this.g;
-    const text = 'Click to look around';
+    const text = 'Click to look around  ·  V for top-down';
     g.font = '600 17px Cinzel, Georgia, serif';
     g.textAlign = 'center';
     g.textBaseline = 'middle';
