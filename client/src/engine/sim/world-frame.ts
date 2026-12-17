@@ -121,6 +121,8 @@ export type FrameEnemy = Readonly<
     readonly enraged?: boolean;
     readonly exposed?: number;
     readonly final?: boolean;
+    /** The attack winding up (the host's own boss; a room's guest has none). First person turns it toward the god. */
+    readonly current?: unknown;
   };
   readonly status: Readonly<Pick<StatusState, 'stun' | 'burn' | 'shock' | 'slow'>>;
 };

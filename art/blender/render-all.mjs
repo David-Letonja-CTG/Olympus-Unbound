@@ -121,6 +121,12 @@ const FP_CAST = [
   ...["curete", "bronze_guardian", "snake_priestess", "zeus"],
   // Bosses (512 px eye-level frames).
   ...["cyclops", "cerberus", "hydra", "scylla", "asterion"],
+  // Other gods in rooms: the bodies and every gear layer, so a god and what it wears turn together.
+  ...GODS.map(([god]) => `${god}_body`),
+  ...["hero", "heroine"].flatMap((body) => [
+    ...[1, 2, 3].map((look) => `armour_${body}_${look}`),
+    ...Object.keys(WEAPON_KINDS).map((weapon) => `weapon_${body}_${weapon}`),
+  ]),
 ];
 /** First person's strike group of each held weapon (hands.py has the poses; spec: first-person-view / the strike). */
 const STRIKE = {
