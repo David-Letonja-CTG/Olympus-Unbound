@@ -29,6 +29,15 @@ Stats are recomputed only when the loadout changes (`refreshPlayer`), together w
 
 A weapon with nothing to hit retries after 0.1 s instead of spending its cooldown. Abilities are weapon definitions fired on demand; `base.cooldown` is the ability cooldown.
 
+**Aiming where the player looks** (spec: first-person-view / aiming where the player looks): in first person with Aim set to *Where I look*, the input carries `aim`, the view's direction in world radians. The simulation keeps it on the player (`Player.aim`) only when it is finite, turned into (−π, π]. With an aim:
+- `projectile` fires along it, always.
+- `sweep` swings along it, and only once an enemy within `size` stands inside the arc (`arc`/2 to either side) or touches the god.
+- `chain` starts at the nearest enemy in `range` inside the aim cone (`balance.aim.cone`, 30° to either side), then jumps as before.
+- `strike` picks among enemies in `range` inside the cone.
+- `nova`, `orbit` and homing are unchanged; abilities follow the aim like weapons.
+
+Without an aim every behavior targets exactly as before, and bots and companions never aim. A run is the same bit for bit without an aim (`sim/determinism.spec.ts`).
+
 A weapon with `gods` is only offered to those gods; without, to every god (`wieldableBy`, spec: run-progression / god arsenals). Content validation requires every god's starting weapon to be theirs and at least four weapons per god.
 
 ## Movement and stamina — `engine/sim/movement.ts`

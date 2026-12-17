@@ -90,7 +90,7 @@ const DRESSED = {
   crowns: { zeus: 'gold', hades: 'laurel' },
 };
 /** The same save in first person (spec: first-person-view). */
-const FIRST_PERSON = { ...SAVE, version: 13, settings: { quality: 'high', view: 'first-person' } };
+const FIRST_PERSON = { ...SAVE, version: 14, settings: { quality: 'high', view: 'first-person' } };
 const GOD_NAMES = { zeus: 'Zeus', hades: 'Hades', poseidon: 'Poseidon', athena: 'Athena' };
 
 /** Every realm in the chain, the god shown in it, and its name on the realm screen. */

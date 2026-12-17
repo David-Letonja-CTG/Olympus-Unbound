@@ -76,6 +76,11 @@ export class InputReader {
    * is read relative to it and turned into world movement, so the simulation sees no difference (D24).
    */
   view: LookState | undefined;
+  /**
+   * In first person with Aim set to Where I look, the input carries the view's direction as the aim (spec:
+   * first-person-view / aiming where the player looks); otherwise the weapons aim by themselves.
+   */
+  aimWhereLooking = false;
   /** The thumbs' controls of a run on a touch device (spec: phone-play / touch controls). */
   private readonly touch: TouchControls | undefined;
   private readonly onKeyDown = (event: KeyboardEvent) => {
@@ -133,7 +138,8 @@ export class InputReader {
       dash ||= !!p.dash;
     }
     if (this.view && (x !== 0 || y !== 0)) ({ x, y } = toWorldMove(x, y, this.view.yaw));
-    return { moveX: x, moveY: y, ability, sprint, dash };
+    const input: PlayerInput = { moveX: x, moveY: y, ability, sprint, dash };
+    return this.view && this.aimWhereLooking ? { ...input, aim: this.view.yaw } : input;
   }
 
   /**

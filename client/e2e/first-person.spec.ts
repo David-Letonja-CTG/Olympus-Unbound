@@ -2,7 +2,7 @@ import { expect, Page, test } from '@playwright/test';
 import { debug, fillSeed, inspect, openAsReturningPlayer } from './run';
 
 interface FirstPersonSnapshot {
-  player: { x: number; y: number };
+  player: { x: number; y: number; aim?: number };
   firstPerson?: { active: boolean; yaw: number };
 }
 
@@ -51,6 +51,23 @@ test('first person: the run opens in it, W walks where the view looks, and the v
     ),
   ).toBeLessThan(5);
 
+  // FP-54, FP-55: weapons aim by themselves until the player chooses Where I look; then the view's direction is the
+  // aim the simulation plays (the weapons' rules are unit-tested).
+  expect((await snapshot(page))?.player.aim).toBeUndefined();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('aim-auto')).toHaveAttribute('aria-checked', 'true');
+  await page.getByTestId('aim-look').click();
+  await page.getByRole('button', { name: 'Resume' }).click();
+  await expect
+    .poll(async () => {
+      const s = await snapshot(page);
+      // The aim is turned into (−π, π]; the view's yaw may have turned past it.
+      return s?.player.aim === undefined
+        ? 99
+        : 1 - Math.cos(s.player.aim - (s.firstPerson?.yaw ?? 0));
+    })
+    .toBeLessThan(1e-4);
+
   // FP-2: switch to top-down in the pause menu; the run goes on in the other view.
   await page.keyboard.press('Escape');
   await page.getByTestId('view-top-down').click();
@@ -59,8 +76,17 @@ test('first person: the run opens in it, W walks where the view looks, and the v
     .poll(async () => (await snapshot(page))?.firstPerson?.active, { timeout: 10_000 })
     .toBe(false);
   await expect(page.getByTestId('first-person')).toBeHidden();
+  // FP-58: top-down aims by itself again.
+  await expect.poll(async () => (await snapshot(page))?.player.aim).toBeUndefined();
   const time = (await inspect(page))?.time ?? 0;
-  await expect.poll(async () => (await inspect(page))?.time ?? 0).toBeGreaterThan(time + 0.5);
+  // Aimed spears kill fast: a level-up may open meanwhile (it pauses the run), so it takes the first offer.
+  await expect
+    .poll(async () => {
+      const offer = page.getByTestId('offer-0');
+      if (await offer.isVisible()) await offer.click();
+      return (await inspect(page))?.time ?? 0;
+    })
+    .toBeGreaterThan(time + 0.5);
 
   // FP-49: V switches the view during play, both ways.
   await page.keyboard.press('v');

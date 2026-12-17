@@ -2,7 +2,7 @@ import { GameContent } from '../data/types';
 import { HudSnapshot, RunResult, SimEvent, UpgradeChoice } from '../sim/types';
 
 /** Bumped whenever the messages below change; part of the room version (design: Protocol). */
-export const NET_VERSION = 3;
+export const NET_VERSION = 4;
 /** Bumped whenever the binary snapshot layout (snapshot.ts) changes. */
 export const SNAPSHOT_FORMAT = 12;
 
@@ -19,6 +19,11 @@ export type GuestMessage =
       readonly ability: boolean;
       readonly sprint: boolean;
       readonly dash: boolean;
+      /**
+       * Where the guest aims (radians, world space) in first person with Aim set to Where I look; absent otherwise.
+       * Not checked here: the simulation keeps only a finite angle (spec: first-person-view / FP-61).
+       */
+      readonly aim?: number;
     }
   | { readonly type: 'choose'; readonly choiceId: number; readonly index: number };
 

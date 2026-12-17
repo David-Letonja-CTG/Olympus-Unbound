@@ -1,5 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import {
+  AIM_MODES,
+  AimMode,
   GRAPHICS_QUALITIES,
   GraphicsQuality,
   LOOK_SPEED,
@@ -20,8 +22,13 @@ const VIEW_LABEL: Record<ViewMode, string> = {
   'first-person': 'First person',
 };
 
+const AIM_LABEL: Record<AimMode, string> = {
+  auto: 'Automatic',
+  look: 'Where I look',
+};
+
 /**
- * Sound, screen shake, damage numbers, graphics quality and the view; used by the settings screen and the pause menu.
+ * Sound, screen shake, damage numbers, graphics quality, the view and its aim; used by the settings screen and the pause menu.
  * The view (first person) is not offered on touch devices (spec: first-person-view / choosing the view).
  */
 @Component({
@@ -141,6 +148,23 @@ const VIEW_LABEL: Record<ViewMode, string> = {
           />
           <span class="value">{{ round(s.lookSpeed * 100) }}%</span>
         </div>
+        <div class="row quality">
+          <span id="aim-label">Aim</span>
+          <div class="segments" role="radiogroup" aria-labelledby="aim-label">
+            @for (a of aims; track a) {
+              <button
+                type="button"
+                role="radio"
+                [attr.aria-checked]="s.aim === a"
+                [class.on]="s.aim === a"
+                [attr.data-testid]="'aim-' + a"
+                (click)="progression.updateSettings({ aim: a })"
+              >
+                {{ aimLabel[a] }}
+              </button>
+            }
+          </div>
+        </div>
       }
     }
   `,
@@ -224,6 +248,8 @@ export class SettingsControls {
   protected readonly views = VIEW_MODES;
   protected readonly viewLabel = VIEW_LABEL;
   protected readonly look = LOOK_SPEED;
+  protected readonly aims = AIM_MODES;
+  protected readonly aimLabel = AIM_LABEL;
   protected readonly touch = inject(TouchScreen).touch;
 
   protected round(n: number): number {

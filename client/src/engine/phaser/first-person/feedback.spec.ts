@@ -1,6 +1,14 @@
 import { SimEvent } from '../../sim/types';
 import { WorldFrame } from '../../sim/world-frame';
-import { Feedback, HIT_SECONDS, KILL_SECONDS, MAX_WOUNDS, WOUND_SECONDS } from './feedback';
+import {
+  aimedReach,
+  aimLit,
+  Feedback,
+  HIT_SECONDS,
+  KILL_SECONDS,
+  MAX_WOUNDS,
+  WOUND_SECONDS,
+} from './feedback';
 import { relativeAngle } from './view-math';
 
 const ME = 1;
@@ -128,5 +136,34 @@ describe('first-person wound marks (spec: first-person-view / FP-25, FP-68)', ()
     );
     f.update(WOUND_SECONDS);
     expect(f.wounds).toHaveLength(0);
+  });
+});
+
+describe('the crosshair lights up (spec: first-person-view / FP-60)', () => {
+  const god = { x: 0, y: 0 };
+  const cone = Math.PI / 6;
+  const monster = (x: number, y: number, dead = false) => ({ x, y, radius: 14, dead });
+
+  it('for a living monster in reach inside the aim cone, and not outside it', () => {
+    expect(aimLit(god, 0, cone, 400, [monster(300, 50)])).toBe(true);
+    expect(aimLit(god, 0, cone, 400, [monster(0, 300)])).toBe(false);
+    expect(aimLit(god, 0, cone, 400, [monster(600, 0)])).toBe(false);
+    expect(aimLit(god, 0, cone, 400, [monster(300, 0, true)])).toBe(false);
+    // Looking south (π/2), the monster to the south is ahead.
+    expect(aimLit(god, Math.PI / 2, cone, 400, [monster(0, 300)])).toBe(true);
+  });
+
+  it('for a monster on the god, whatever the aim', () => {
+    expect(aimLit(god, 0, cone, 400, [monster(-5, 0)])).toBe(true);
+  });
+
+  it('reaches as far as the aimed weapons: range for missiles, chains and strikes, size for sweeps', () => {
+    const weapon = (behavior: 'projectile' | 'sweep' | 'nova', range: number, size: number) => ({
+      def: { behavior },
+      stats: { range, size } as never,
+    });
+    expect(aimedReach([weapon('projectile', 420, 10), weapon('sweep', 160, 135)])).toBe(420);
+    expect(aimedReach([weapon('sweep', 160, 135)])).toBe(135);
+    expect(aimedReach([weapon('nova', 0, 150)])).toBe(0);
   });
 });

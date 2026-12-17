@@ -12,7 +12,13 @@ import { RoomHost } from './host';
 export interface DriverSnapshot {
   readonly phase: string;
   readonly time: number;
-  readonly player: { readonly x: number; readonly y: number; readonly health: number };
+  /** `aim`: the aim of the last step's input (first person, Where I look), for the end-to-end tests. */
+  readonly player: {
+    readonly x: number;
+    readonly y: number;
+    readonly health: number;
+    readonly aim?: number;
+  };
   readonly enemies: number;
   readonly bossAlive: boolean;
   /** Where the living boss is (local runs only), so scripts can wait for it to come into view. */
@@ -263,7 +269,7 @@ export class LocalDriver implements RunDriver {
     return {
       phase: this.sim.phase,
       time: state.time,
-      player: { x: p.x, y: p.y, health: p.health },
+      player: { x: p.x, y: p.y, health: p.health, aim: p.aim },
       enemies: state.enemies.length,
       bossAlive: !!state.boss && !state.boss.dead,
       boss: state.boss && !state.boss.dead ? { x: state.boss.x, y: state.boss.y } : undefined,

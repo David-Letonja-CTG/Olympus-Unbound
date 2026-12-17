@@ -1,5 +1,7 @@
 import type { Crown } from '../../../engine';
 import {
+  AIM_MODES,
+  AimMode,
   DEFAULT_SETTINGS,
   GameContent,
   GameSettings,
@@ -30,7 +32,7 @@ import {
 /** Current save format version (D8). Bump it and add a migration when the shape changes. */
 export type { Crown };
 
-export const SAVE_VERSION = 13;
+export const SAVE_VERSION = 14;
 /** Longest player name (spec: meta-progression / save format version 9; rooms use the same limit). */
 export const MAX_PLAYER_NAME = 16;
 /** How many processed run IDs are remembered to keep rewards idempotent. */
@@ -157,6 +159,8 @@ const MIGRATIONS: Record<number, (save: Raw) => Raw> = {
   11: (save) => ({ ...save, version: 12 }),
   // v13 remembers the view and the look speed (spec: meta-progression / save format version 13): top-down, default.
   12: (save) => ({ ...save, version: 13 }),
+  // v14 remembers the Aim setting (spec: meta-progression / save format version 14): automatic.
+  13: (save) => ({ ...save, version: 14 }),
 };
 
 /**
@@ -206,6 +210,7 @@ export function parseSave(
   const quality = settings['quality'];
   const view = settings['view'];
   const lookSpeed = settings['lookSpeed'];
+  const aim = settings['aim'];
 
   return {
     version: SAVE_VERSION,
@@ -243,6 +248,7 @@ export function parseSave(
         typeof lookSpeed === 'number' && lookSpeed >= LOOK_SPEED.min && lookSpeed <= LOOK_SPEED.max
           ? lookSpeed
           : DEFAULT_SETTINGS.lookSpeed,
+      aim: AIM_MODES.includes(aim as AimMode) ? (aim as AimMode) : DEFAULT_SETTINGS.aim,
     },
     processedRunIds: Array.isArray(save['processedRunIds'])
       ? save['processedRunIds']

@@ -1,7 +1,7 @@
 import { angleDifference, direction, distance } from '../core/vector';
 import { WeaponBehaviorId } from '../data/types';
 import { hitEnemy } from '../combat/damage';
-import { RunState } from '../sim/run-state';
+import { inCone, RunState } from '../sim/run-state';
 import { Enemy, HitSource, Player, WeaponInstance } from '../sim/types';
 
 export interface WeaponContext {
@@ -64,17 +64,16 @@ function emitAttack(
   });
 }
 
-/** Fires `amount` projectiles at the nearest enemy (or the facing direction), fanned over `arc`. */
+/**
+ * Fires `amount` projectiles at the nearest enemy (or the facing direction), fanned over `arc`; along the player's
+ * aim when it is given (spec: first-person-view / aiming where the player looks).
+ */
 const projectile: WeaponBehavior = {
   fire(ctx) {
     const { state, player, weapon } = ctx;
     const s = weapon.stats;
     if (state.projectiles.length >= state.balance.caps.projectiles) return false;
-    const target = state.nearestEnemy(player.x, player.y, s.range);
-    const dir = target
-      ? direction(player.x, player.y, target.x, target.y)
-      : { x: player.facingX, y: player.facingY };
-    const base = Math.atan2(dir.y, dir.x);
+    const base = player.aim ?? autoAim(state, player, s.range);
     const n = Math.max(1, Math.round(s.amount));
     const step = n > 1 ? s.arc / (n - 1) : 0;
     const source = hitSource(player, weapon);
@@ -104,7 +103,19 @@ const projectile: WeaponBehavior = {
   },
 };
 
-/** Strikes the nearest enemy, then jumps `chains` times to the nearest enemy not yet hit within `size`. */
+/** The angle toward the nearest enemy within `range`, or the facing direction: a weapon's own aim. */
+function autoAim(state: RunState, player: Player, range: number): number {
+  const target = state.nearestEnemy(player.x, player.y, range);
+  const dir = target
+    ? direction(player.x, player.y, target.x, target.y)
+    : { x: player.facingX, y: player.facingY };
+  return Math.atan2(dir.y, dir.x);
+}
+
+/**
+ * Strikes the nearest enemy, then jumps `chains` times to the nearest enemy not yet hit within `size`. Aimed, the
+ * first strike goes to the nearest enemy inside the aim cone.
+ */
 const chain: WeaponBehavior = {
   fire(ctx) {
     const { state, player, weapon } = ctx;
@@ -113,7 +124,17 @@ const chain: WeaponBehavior = {
     const source = hitSource(player, weapon);
     let fired = false;
     for (let bolt = 0; bolt < Math.max(1, Math.round(s.amount)); bolt++) {
-      let current = state.nearestEnemy(player.x, player.y, s.range, hitThisAttack);
+      let current =
+        player.aim === undefined
+          ? state.nearestEnemy(player.x, player.y, s.range, hitThisAttack)
+          : state.nearestEnemyInCone(
+              player.x,
+              player.y,
+              s.range,
+              player.aim,
+              state.balance.aim.cone,
+              hitThisAttack,
+            );
       if (!current) break;
       fired = true;
       const points = [player.x, player.y];
@@ -202,15 +223,28 @@ const nova: WeaponBehavior = {
   },
 };
 
-/** Swings an arc of width `arc` and reach `size` toward the nearest enemy; extra swings alternate sides. */
+/**
+ * Swings an arc of width `arc` and reach `size` toward the nearest enemy; extra swings alternate sides. Aimed, it
+ * swings along the aim, and only once an enemy in reach stands inside that arc.
+ */
 const sweep: WeaponBehavior = {
   fire(ctx) {
     const { state, player, weapon } = ctx;
     const s = weapon.stats;
-    const target = state.nearestEnemy(player.x, player.y, Math.max(s.range, s.size));
-    if (!target) return false;
+    let base: number;
+    if (player.aim === undefined) {
+      const target = state.nearestEnemy(player.x, player.y, Math.max(s.range, s.size));
+      if (!target) return false;
+      base = Math.atan2(target.y - player.y, target.x - player.x);
+    } else {
+      const aim = player.aim;
+      const ready = state
+        .enemiesInRadius(player.x, player.y, s.size)
+        .some((e) => inCone(player.x, player.y, e, aim, s.arc / 2));
+      if (!ready) return false;
+      base = aim;
+    }
     const source = hitSource(player, weapon);
-    const base = Math.atan2(target.y - player.y, target.x - player.x);
     const swings = Math.max(1, Math.round(s.amount));
     for (let i = 0; i < swings; i++) {
       const angle = base + i * Math.PI + (i > 1 ? (i - 1) * 0.5 : 0);
@@ -226,12 +260,17 @@ const sweep: WeaponBehavior = {
   },
 };
 
-/** Calls down `amount` blasts of radius `size` on random enemies within `range`. */
+/** Calls down `amount` blasts of radius `size` on random enemies within `range` (aimed: inside the aim cone). */
 const strike: WeaponBehavior = {
   fire(ctx) {
     const { state, player, weapon } = ctx;
     const s = weapon.stats;
-    const candidates = state.enemiesInRadius(player.x, player.y, s.range);
+    const aim = player.aim;
+    const near = state.enemiesInRadius(player.x, player.y, s.range);
+    const candidates =
+      aim === undefined
+        ? near
+        : near.filter((e) => inCone(player.x, player.y, e, aim, state.balance.aim.cone));
     if (candidates.length === 0) return false;
     const source = hitSource(player, weapon);
     const n = Math.min(candidates.length, Math.max(1, Math.round(s.amount)));

@@ -405,6 +405,7 @@ export class GuestDriver implements RunDriver {
       ability: input.ability,
       sprint: !!input.sprint,
       dash: !!input.dash,
+      ...(input.aim === undefined ? {} : { aim: input.aim }),
     });
     const me = this.me;
     if (!me.active) return;

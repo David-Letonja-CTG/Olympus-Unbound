@@ -29,7 +29,14 @@ import { PointLights } from './lights';
 import { MouseLook } from './mouse-look';
 import { Overlay, ScreenBar, ScreenLabel } from './overlay';
 import { threatMarkers } from './threat-markers';
-import { HIT_SECONDS, KILL_SECONDS, WOUND_SECONDS } from './feedback';
+import {
+  aimedReach,
+  aimLit,
+  GUEST_REACH,
+  HIT_SECONDS,
+  KILL_SECONDS,
+  WOUND_SECONDS,
+} from './feedback';
 import { QUALITY, cameraFar } from './quality';
 import { LookState, nearFigure, relativeAngle } from './view-math';
 import { GroundMarks } from './ground-marks';
@@ -112,6 +119,8 @@ export interface FirstPersonOptions {
   readonly horizon: Omit<HorizonOptions, 'ambient' | 'background'>;
   readonly look: LookState;
   readonly tokenSprite?: string;
+  /** The aim cone's half-width (radians, `balance.aim.cone`): the crosshair lights up for a monster inside it. */
+  readonly aimCone: number;
   /** The player let go of the mouse while it was held (Escape): a solo run pauses. */
   readonly onRelease: () => void;
 }
@@ -126,6 +135,8 @@ export interface FirstPersonSettings {
   readonly particles: number;
   /** Screen shake on: off, the hands hold still too (spec: first-person-view / FH-7). */
   readonly screenShake: boolean;
+  /** Weapons aim where the view looks: the crosshair shows it (spec: first-person-view / FP-60). */
+  readonly aimWhereLooking: boolean;
 }
 
 export interface FirstPersonFrame {
@@ -196,6 +207,7 @@ export class FirstPersonView {
   private readonly projected = new THREE.Vector3();
   private readonly drawing = new THREE.Vector2();
   private enemyHealthBars = true;
+  private aimWhereLooking = false;
   /** Shake: when it ends (scene ms), how long it lasts and how hard. */
   private shakeUntil = 0;
   private shakeLength = 1;
@@ -323,6 +335,7 @@ export class FirstPersonView {
     this.growth.configure(this.quality.growth);
     this.ground.material.uniforms['uDetail'].value = this.quality.detail ? 1 : 0;
     this.mouse.speed = settings.lookSpeed;
+    this.aimWhereLooking = settings.aimWhereLooking;
     this.effects.damageNumbers = settings.damageNumbers;
     this.effects.particleScale = settings.particles;
     this.enemyHealthBars = settings.enemyHealthBars;
@@ -490,6 +503,18 @@ export class FirstPersonView {
       hit: feedback.hit / HIT_SECONDS,
       crit: feedback.crit,
       kill: feedback.kill / KILL_SECONDS,
+      aimed: this.aimWhereLooking,
+      // A room's guest has no weapons in the frame: a usual reach (spec: FP-60).
+      lit:
+        this.aimWhereLooking &&
+        !!me?.alive &&
+        aimLit(
+          { x: eyeX, y: eyeY },
+          yaw,
+          this.o.aimCone,
+          me.loadout ? aimedReach(me.loadout.weapons) : GUEST_REACH,
+          world.enemies,
+        ),
       flash: Math.min(1, this.effects.flash / 0.5),
       flashColor: this.effects.flashColor,
       markers: threatMarkers(

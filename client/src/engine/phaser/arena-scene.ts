@@ -289,6 +289,8 @@ export class ArenaScene extends Phaser.Scene {
     this.cameras.main.setVisible(!on);
     this.game.canvas.style.visibility = on ? 'hidden' : '';
     this.input$.view = on ? this.host.look : undefined;
+    // Weapons aim where the view looks only in first person (spec: first-person-view / aiming where the player looks).
+    this.input$.aimWhereLooking = on && this.host.settings().aim === 'look';
     return on;
   }
 
@@ -321,6 +323,7 @@ export class ArenaScene extends Phaser.Scene {
       },
       look: this.host.look,
       tokenSprite: event?.currency.sprite,
+      aimCone: driver.index.content.balance.aim.cone,
       // Letting go of the mouse pauses a solo run, like Escape in the top-down view (spec: FP-14).
       onRelease: () => {
         this.input$.reset();
@@ -686,5 +689,6 @@ function firstPersonSettings(settings: GameSettings): FirstPersonSettings {
     enemyHealthBars: settings.enemyHealthBars,
     particles: QUALITY[settings.quality].particles,
     screenShake: settings.screenShake,
+    aimWhereLooking: settings.aim === 'look',
   };
 }

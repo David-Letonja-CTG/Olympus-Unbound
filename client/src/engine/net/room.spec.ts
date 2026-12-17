@@ -105,6 +105,32 @@ describe('rooms (spec: rooms)', () => {
     expect(Math.abs(r.guest.focus().x - hostSide.x)).toBeLessThan(2);
   });
 
+  it('FP-59: each player aims their own way, and the host plays the guest’s aim', () => {
+    const r = room();
+    r.host.markLoaded();
+    r.guest.markLoaded();
+    r.play(10);
+    const [hostGod, guestGod] = r.sim.state.players;
+    r.play(2, { ...NO_INPUT, aim: Math.PI / 2 }, { ...NO_INPUT, aim: Math.PI });
+    expect(hostGod.aim).toBeCloseTo(Math.PI / 2);
+    expect(guestGod.aim).toBeCloseTo(Math.PI);
+    r.play(2, { ...NO_INPUT, aim: Math.PI / 2 }, NO_INPUT);
+    expect(guestGod.aim).toBeUndefined();
+  });
+
+  it('FP-61: a guest’s broken aim is played as automatic aim', () => {
+    const r = room();
+    r.host.markLoaded();
+    r.guest.markLoaded();
+    r.play(10);
+    const guestGod = r.sim.state.players[1];
+    // NaN arrives as null after JSON; a string from a tampered client.
+    for (const aim of [Number.NaN, 'east' as unknown as number]) {
+      r.play(2, NO_INPUT, { ...NO_INPUT, aim });
+      expect(guestGod.aim).toBeUndefined();
+    }
+  });
+
   it('lets a guest shop while the host waits (spec: merchant / shopping in a room)', () => {
     const r = room();
     r.host.markLoaded();

@@ -19,6 +19,12 @@ export const GRAPHICS_QUALITIES: readonly GraphicsQuality[] = ['low', 'medium', 
 /** How a run is drawn (spec: first-person-view / choosing the view, D24). */
 export type ViewMode = 'top-down' | 'first-person';
 export const VIEW_MODES: readonly ViewMode[] = ['top-down', 'first-person'];
+/**
+ * How weapons aim in first person (spec: first-person-view / aiming where the player looks): by themselves at the
+ * nearest monster, or along the view's direction. Top-down always aims by itself.
+ */
+export type AimMode = 'auto' | 'look';
+export const AIM_MODES: readonly AimMode[] = ['auto', 'look'];
 /** The Look speed setting's range: a multiple of the usual mouse turning speed. */
 export const LOOK_SPEED = { min: 0.25, max: 2, default: 1 } as const;
 
@@ -37,6 +43,8 @@ export interface GameSettings {
   readonly view: ViewMode;
   /** How fast the mouse turns the first-person view, `LOOK_SPEED.min`–`max`. */
   readonly lookSpeed: number;
+  /** First person: weapons aim by themselves (`auto`) or where the view looks (`look`). */
+  readonly aim: AimMode;
 }
 
 export const DEFAULT_SETTINGS: GameSettings = {
@@ -48,6 +56,7 @@ export const DEFAULT_SETTINGS: GameSettings = {
   quality: 'medium',
   view: 'top-down',
   lookSpeed: LOOK_SPEED.default,
+  aim: 'auto',
 };
 
 export interface GameSessionOptions {

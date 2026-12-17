@@ -428,7 +428,7 @@ describe('save format v13 (spec: meta-progression / save format version 13)', ()
       JSON.stringify({ version: 12, gold: 40, settings: { screenShake: false } }),
       CONTENT,
     );
-    expect(save.version).toBe(13);
+    expect(save.version).toBe(SAVE_VERSION);
     expect(save.gold).toBe(40);
     expect(save.settings.screenShake).toBe(false);
     expect(save.settings.view).toBe('top-down');
@@ -448,6 +448,27 @@ describe('save format v13 (spec: meta-progression / save format version 13)', ()
     );
     expect(broken.settings.view).toBe('top-down');
     expect(broken.settings.lookSpeed).toBe(DEFAULT_SETTINGS.lookSpeed);
+  });
+});
+
+describe('save format v14 (spec: meta-progression / save format version 14)', () => {
+  it('migrates a version 13 save with automatic aim, keeping everything', () => {
+    const save = parseSave(
+      JSON.stringify({ version: 13, gold: 12, settings: { view: 'first-person', lookSpeed: 1.5 } }),
+      CONTENT,
+    );
+    expect(save.version).toBe(14);
+    expect(save.gold).toBe(12);
+    expect(save.settings.view).toBe('first-person');
+    expect(save.settings.lookSpeed).toBe(1.5);
+    expect(save.settings.aim).toBe('auto');
+  });
+
+  it('keeps aiming where the player looks, and replaces an unknown aim by automatic', () => {
+    const kept = parseSave(JSON.stringify({ version: 14, settings: { aim: 'look' } }), CONTENT);
+    expect(kept.settings.aim).toBe('look');
+    const broken = parseSave(JSON.stringify({ version: 14, settings: { aim: 'mouse' } }), CONTENT);
+    expect(broken.settings.aim).toBe('auto');
   });
 });
 

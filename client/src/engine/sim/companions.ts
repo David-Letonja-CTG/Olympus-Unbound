@@ -123,6 +123,14 @@ function attack(state: RunState, c: Companion, owner: Player): boolean {
   c.weapon.stats = resolved.stats;
   c.weapon.effects = resolved.effects;
   // The god's stand-in where the companion stands: the behaviors aim and hit from here, as the god.
-  const stand: Player = { ...owner, x: c.x, y: c.y, facingX: c.facingX, facingY: 0 };
+  // Companions aim by themselves, wherever their god looks.
+  const stand: Player = {
+    ...owner,
+    x: c.x,
+    y: c.y,
+    facingX: c.facingX,
+    facingY: 0,
+    aim: undefined,
+  };
   return WEAPON_BEHAVIORS[c.weapon.def.behavior].fire({ state, player: stand, weapon: c.weapon });
 }

@@ -1,5 +1,7 @@
+import { WeaponBehaviorId, WeaponStats } from '../../data/types';
 import { SimEvent } from '../../sim/types';
 import { WorldFrame } from '../../sim/world-frame';
+import { relativeAngle } from './view-math';
 
 /**
  * The first-person view's hit markers and wound marks (spec: first-person-view / combat feedback): what the overlay
@@ -75,4 +77,53 @@ export class Feedback {
     this.kill = 0;
     this.wounds.length = 0;
   }
+}
+
+/** How far a god's aimed attacks reach when its weapons are not in the frame (a room's guest). */
+export const GUEST_REACH = 420;
+
+/** The reach of a weapon's aimed attack: missiles, chains and strikes by their range, a sweep by its size. */
+export function aimedReach(
+  weapons: readonly {
+    readonly def: { readonly behavior: WeaponBehaviorId };
+    readonly stats: WeaponStats;
+  }[],
+): number {
+  let reach = 0;
+  for (const w of weapons) {
+    const b = w.def.behavior;
+    if (b === 'sweep') reach = Math.max(reach, w.stats.size);
+    else if (b === 'projectile' || b === 'chain' || b === 'strike')
+      reach = Math.max(reach, w.stats.range);
+  }
+  return reach;
+}
+
+/**
+ * Whether a living monster stands within `reach` of the god inside the aim cone around `yaw`: the crosshair lights up
+ * (spec: first-person-view / FP-60). The same cone the weapons use (`balance.aim.cone`).
+ */
+export function aimLit(
+  god: { readonly x: number; readonly y: number },
+  yaw: number,
+  cone: number,
+  reach: number,
+  monsters: readonly {
+    readonly x: number;
+    readonly y: number;
+    readonly radius: number;
+    readonly dead: boolean;
+  }[],
+): boolean {
+  for (const m of monsters) {
+    if (m.dead) continue;
+    const dx = m.x - god.x;
+    const dy = m.y - god.y;
+    const d2 = dx * dx + dy * dy;
+    const r = reach + m.radius;
+    if (d2 > r * r) continue;
+    if (d2 <= m.radius * m.radius || Math.abs(relativeAngle(yaw, Math.atan2(dy, dx))) <= cone)
+      return true;
+  }
+  return false;
 }

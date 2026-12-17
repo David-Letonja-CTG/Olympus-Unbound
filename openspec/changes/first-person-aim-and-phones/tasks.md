@@ -11,15 +11,15 @@
 
 ## 2. Aim where you look (PR 2)
 
-- [ ] 2.1 `GameSettings.aim` (`auto` | `look`), `SAVE_VERSION` 14 with migration and the fallback for unknown values. Verify: save unit tests (v13 → v14, broken aim).
-- [ ] 2.2 `PlayerInput.aim`, `Player.aim` set each step from input; companions' stand-in and bots without aim; `balance.aim.cone`. Verify: player unit test.
-- [ ] 2.3 Before touching behaviors: record the determinism hash of a fixed autopilot run (used again in group 3). Verify: the new test passes on main's behavior.
-- [ ] 2.4 `RunState.nearestEnemyInCone`; `projectile`, `sweep`, `chain`, `strike` follow the aim; nova and orbit unchanged; automatic exactly as before. Verify: weapon unit tests FP-55 to FP-57, combat "Aimed by the player" and "An aim that finds nothing"; the determinism hash is unchanged.
-- [ ] 2.5 Rooms: the guest's `input` message carries `aim`; the host keeps only finite values, normalised; protocol version bumped. Verify: room unit tests (FP-59, FP-61).
-- [ ] 2.6 `InputReader` adds `aim: view.yaw` in first person when the setting is `look`; the arena scene passes the setting. Verify: input unit test; FP-58 (top-down: no aim).
-- [ ] 2.7 Settings: the Aim segment under View, shown only for First person; the pause menu has it too. Verify: settings component test (FP-54).
-- [ ] 2.8 The crosshair shows the aim mode and lights with a monster in the cone within the held weapon's reach. Verify: unit test of the lit check (FP-60); seen in the running game.
-- [ ] 2.9 D24 amended in `docs/decisions.md`; `docs/systems.md` (aiming), `docs/gameplay.md`, `docs/architecture.md`. Verify: `npm run check`, `npm run e2e` (an e2e step: Aim set to Where I look fires along the view), playtest in the browser.
+- [x] 2.1 `GameSettings.aim` (`auto` | `look`), `SAVE_VERSION` 14 with migration and the fallback for unknown values. Verify: save unit tests (v13 → v14, broken aim).
+- [x] 2.2 `PlayerInput.aim`, `Player.aim` set each step from input; companions' stand-in and bots without aim; `balance.aim.cone`. Verify: player unit test.
+- [x] 2.3 Before touching behaviors: record the determinism hash of a fixed autopilot run (used again in group 3). Verify: the new test passes on main's behavior.
+- [x] 2.4 `RunState.nearestEnemyInCone`; `projectile`, `sweep`, `chain`, `strike` follow the aim; nova and orbit unchanged; automatic exactly as before. Verify: weapon unit tests FP-55 to FP-57, combat "Aimed by the player" and "An aim that finds nothing"; the determinism hash is unchanged.
+- [x] 2.5 Rooms: the guest's `input` message carries `aim`; the host keeps only finite values, normalised; protocol version bumped. Verify: room unit tests (FP-59, FP-61).
+- [x] 2.6 `InputReader` adds `aim: view.yaw` in first person when the setting is `look`; the arena scene passes the setting. Verify: the first-person e2e (the aim equals the view's yaw after choosing Where I look; none in top-down, FP-58); `InputReader` needs a Phaser scene, so it has no unit test.
+- [x] 2.7 Settings: the Aim segment under View, shown only for First person; the pause menu has it too. Verify: settings component test (FP-54).
+- [x] 2.8 The crosshair shows the aim mode and lights with a monster in the cone within the held weapon's reach. Verify: unit test of the lit check (FP-60); seen in the running game.
+- [x] 2.9 D24 amended in `docs/decisions.md`; `docs/systems.md` (aiming), `docs/gameplay.md`, `docs/architecture.md`. Verify: `npm run check`, `npm run e2e` (an e2e step: Aim set to Where I look fires along the view), playtest in the browser.
 
 ## 3. Speed (PR 3)
 

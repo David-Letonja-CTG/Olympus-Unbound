@@ -222,3 +222,90 @@ describe('weapon behaviors', () => {
     expect(near.map((e) => [e.x, e.y])).toEqual(held);
   });
 });
+
+describe('aiming where the player looks (spec: first-person-view / aiming where the player looks)', () => {
+  const EAST = 0;
+  const WEST = Math.PI;
+  const aimed = (aim: number, ability = false) => ({ ...NO_INPUT, aim, ability });
+  const runAimed = (sim: RunSimulation, seconds: number, aim: number) => {
+    for (let i = 0; i < Math.round(seconds / STEP); i++) sim.step(STEP, [aimed(aim)]);
+  };
+
+  it('FP-55: missiles fly where the view looks, not at the monster', () => {
+    const sim = quietSim();
+    disarm(sim);
+    arm(sim, 'thunder_spear');
+    spawnNear(sim, 'marble_sentinel', 0, -200);
+    sim.step(STEP, [aimed(EAST)]);
+    const spear = sim.state.projectiles[0];
+    expect(spear.vx).toBeGreaterThan(0);
+    expect(Math.abs(spear.vy)).toBeLessThan(1e-6);
+  });
+
+  it('combat / aimed by the player: an aim west fires west while the nearest enemy stands east', () => {
+    const sim = quietSim();
+    disarm(sim);
+    arm(sim, 'thunder_spear');
+    spawnNear(sim, 'marble_sentinel', 200, 0);
+    sim.step(STEP, [aimed(WEST)]);
+    expect(sim.state.projectiles[0].vx).toBeLessThan(0);
+  });
+
+  it('FP-56: a sweep waits for a monster in front, then swings', () => {
+    const sim = quietSim();
+    disarm(sim);
+    arm(sim, 'flaming_sword');
+    const behind = spawnNear(sim, 'marble_sentinel', -90, 0);
+    runAimed(sim, 1, EAST);
+    expect(behind.health).toBe(behind.maxHealth);
+    expect(sim.events().some((e) => e.type === 'attack')).toBe(false);
+    runAimed(sim, 0.2, WEST);
+    expect(behind.health).toBeLessThan(behind.maxHealth);
+  });
+
+  it('FP-57: a chain starts at the monster ahead, not the nearer one to the side', () => {
+    const sim = quietSim();
+    disarm(sim);
+    arm(sim, 'thunderbolt');
+    const side = spawnNear(sim, 'marble_sentinel', 0, 90);
+    const ahead = spawnNear(sim, 'marble_sentinel', 300, 0);
+    sim.step(STEP, [aimed(EAST)]);
+    const attack = sim.events().find((e) => e.type === 'attack');
+    expect(attack?.type === 'attack' && attack.points?.slice(2, 4)).toEqual([ahead.x, ahead.y]);
+    expect(side.health).toBe(side.maxHealth);
+  });
+
+  it('combat / an aim that finds nothing: the chain does not fire and tries again soon', () => {
+    const sim = quietSim();
+    disarm(sim);
+    const bolt = arm(sim, 'thunderbolt');
+    const behind = spawnNear(sim, 'marble_sentinel', -200, 0);
+    sim.step(STEP, [aimed(EAST)]);
+    expect(behind.health).toBe(behind.maxHealth);
+    expect(bolt.timer).toBeLessThan(bolt.stats.cooldown);
+    runAimed(sim, 1, WEST);
+    expect(behind.health).toBeLessThan(behind.maxHealth);
+  });
+
+  it('a strike falls only on monsters in the aim cone', () => {
+    const sim = quietSim();
+    disarm(sim);
+    const player = sim.state.players[0];
+    player.abilityTimer = 0;
+    const behind = spawnNear(sim, 'marble_sentinel', -300, 0);
+    const ahead = spawnNear(sim, 'marble_sentinel', 300, 0);
+    sim.step(STEP, [aimed(EAST, true)]);
+    expect(ahead.health).toBeLessThan(ahead.maxHealth);
+    expect(behind.health).toBe(behind.maxHealth);
+  });
+
+  it('without an aim, everything aims by itself as before', () => {
+    const sim = quietSim();
+    disarm(sim);
+    arm(sim, 'thunder_spear');
+    spawnNear(sim, 'marble_sentinel', 0, -200);
+    sim.step(STEP, [NO_INPUT]);
+    expect(sim.state.players[0].aim).toBeUndefined();
+    expect(sim.state.projectiles[0].vy).toBeLessThan(0);
+  });
+});

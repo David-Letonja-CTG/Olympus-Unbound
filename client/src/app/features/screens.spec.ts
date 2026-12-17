@@ -336,6 +336,37 @@ describe('graphics quality', () => {
   });
 });
 
+describe('the Aim setting (spec: first-person-view / aiming where the player looks)', () => {
+  async function settings() {
+    const data: Record<string, string> = {};
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter(routes),
+        {
+          provide: SAVE_STORAGE,
+          useValue: {
+            getItem: (k: string) => data[k] ?? null,
+            setItem: (k: string, v: string) => void (data[k] = v),
+          },
+        },
+      ],
+    });
+    return { data, h: await RouterTestingHarness.create('/settings') };
+  }
+
+  it('FP-54: shows only for first person, Automatic by default, and saves Where I look', async () => {
+    const { data, h } = await settings();
+    expect(q(h, '[data-testid=aim-auto]')).toBeNull();
+    q<HTMLButtonElement>(h, '[data-testid=view-first-person]')?.click();
+    h.detectChanges();
+    expect(q(h, '[data-testid=aim-auto]')?.getAttribute('aria-checked')).toBe('true');
+    q<HTMLButtonElement>(h, '[data-testid=aim-look]')?.click();
+    h.detectChanges();
+    expect(JSON.parse(data[SAVE_KEY]).settings.aim).toBe('look');
+    expect(q(h, '[data-testid=aim-look]')?.getAttribute('aria-checked')).toBe('true');
+  });
+});
+
 describe('Daily Trial screens (spec: daily-trial)', () => {
   const returning = { version: 2, introSeen: true };
 

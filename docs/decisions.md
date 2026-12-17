@@ -221,6 +221,7 @@ The owner asked for first person (`add-first-person-view`) and chose it as an **
   - monsters near the god keep a minimum brightness;
   - markers at the screen's edges show threats out of view.
 - **Where it is offered:** one player at a screen with a keyboard or a gamepad. It is not offered on touch devices or in local co-op. In a room, each player chooses their own view.
+- *Amended 2026-12-17 (`first-person-aim-and-phones`): aiming by looking.* The owner asked for weapons that aim and fire where the player looks. An **Aim** setting (Automatic by default, or Where I look) puts the view's direction into the player's input as `aim`, a world angle. Missiles, sweeps, chains and strikes follow it; novas and orbits do not. This is the one place first person reaches the rules. The aim is part of the input, so runs stay deterministic (D5), a room's host plays each guest's own aim (D16, protocol version 4), and a run without an aim is unchanged bit for bit. Top-down, bots and companions keep automatic aim.
 
 *Alternatives considered:*
 
@@ -228,4 +229,4 @@ The owner asked for first person (`add-first-person-view`) and chose it as an **
 - A hand-written WebGL renderer: more code than the parts of Three.js we use.
 - Tilting the top-down canvas with CSS 3D: the figures would lie flat.
 - First person as the only view: rejected by the owner, who keeps the top-down overview.
-- Aiming by looking: it would change the rules, the balance and what room guests send.
+- Aiming by looking: it would change the rules, the balance and what room guests send. *Later chosen by the owner as an option (see the amendment above).*

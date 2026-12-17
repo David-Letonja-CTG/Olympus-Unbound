@@ -5,6 +5,7 @@ import { Footing } from '../maps/footing';
 import { initFeatures } from './features';
 import { CLEARANCE, NavField } from '../enemies/navigation';
 import { Rng } from '../core/rng';
+import { angleDifference } from '../core/vector';
 import { SpatialHash } from '../core/spatial-hash';
 import { Modifier } from '../core/stats';
 import { ContentIndex } from '../data/content-index';
@@ -363,6 +364,30 @@ export class RunState implements WorldFrame {
     return best;
   }
 
+  /**
+   * The nearest living enemy within `range` whose bearing from (x, y) lies within `cone` radians of `angle`: what a
+   * god aiming where it looks may pick (spec: first-person-view / aiming where the player looks).
+   */
+  nearestEnemyInCone(
+    x: number,
+    y: number,
+    range: number,
+    angle: number,
+    cone: number,
+    exclude?: ReadonlySet<number>,
+  ): Enemy | undefined {
+    let best: Enemy | undefined;
+    let bestD = Infinity;
+    this.enemyGrid.query(x, y, range, (e) => {
+      if (e.dead || exclude?.has(e.id)) return;
+      const d = (e.x - x) ** 2 + (e.y - y) ** 2;
+      if (d >= bestD || !inCone(x, y, e, angle, cone)) return;
+      bestD = d;
+      best = e;
+    });
+    return best;
+  }
+
   enemiesInRadius(x: number, y: number, radius: number): Enemy[] {
     const result: Enemy[] = [];
     this.enemyGrid.query(x, y, radius, (e) => {
@@ -580,4 +605,20 @@ export class RunState implements WorldFrame {
       need = this.xpToNext();
     }
   }
+}
+
+/**
+ * Whether `e` lies within `cone` radians of `angle` as seen from (x, y); one that touches the point always does.
+ */
+export function inCone(
+  x: number,
+  y: number,
+  e: { readonly x: number; readonly y: number; readonly radius: number },
+  angle: number,
+  cone: number,
+): boolean {
+  const dx = e.x - x;
+  const dy = e.y - y;
+  if (dx * dx + dy * dy <= e.radius * e.radius) return true;
+  return Math.abs(angleDifference(Math.atan2(dy, dx), angle)) <= cone;
 }
