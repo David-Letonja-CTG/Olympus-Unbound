@@ -23,9 +23,9 @@
 
 ## 3. Speed (PR 3)
 
-- [ ] 3.1 Measure the baseline (first person, High, CPU ×4, three runs) and profile. Verify: numbers recorded in the PR.
-- [ ] 3.2 Cut the hot spots in profile order (separation/grid, per-frame garbage in the view and overlay, Web Audio voices, 3D draw calls), measuring after each and keeping only what helps. Verify: the determinism hash unchanged (FP-71); `npm test`.
-- [ ] 3.3 Reach FP-70 (≥ 50 fps average) or report the shortfall honestly; check top-down did not slow down (High and Low, CPU ×4, and phone emulation at Low). Verify: perf numbers in `docs/architecture.md#performance`.
+- [x] 3.1 Measure the baseline (first person, High, CPU ×4, three runs) and profile. Verify: numbers recorded in the PR. Done: 38.5–39.9 fps, 19.1 ms of work a frame (docs/architecture.md#performance).
+- [x] 3.2 Cut the hot spots in profile order (separation/grid, per-frame garbage in the view and overlay, Web Audio voices, 3D draw calls), measuring after each and keeping only what helps. Verify: the determinism hash unchanged (FP-71); `npm test`. Done: the layout read, overlay batching, interleaved buffers, the late scene; three sim tries dropped (no gain, or a changed run).
+- [x] 3.3 Reach FP-70 (≥ 50 fps average) or report the shortfall honestly; check top-down did not slow down (High and Low, CPU ×4, and phone emulation at Low). Verify: perf numbers in `docs/architecture.md#performance`. Done: FP-70 **not reached** (37.9–41.2 fps, work 17.5 ms against 19.1); the shortfall and the next steps are in docs/architecture.md#performance.
 
 ## 4. First person on phones (PR 4)
 

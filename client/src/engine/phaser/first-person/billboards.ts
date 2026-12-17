@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { LATE_LAYER } from './post';
 
 /**
  * Upright figures for the first-person view (D24, design §3): one instanced quad per figure, batched by texture.
@@ -252,7 +251,16 @@ export interface QuadOptions {
   readonly shaded?: boolean;
 }
 
-const STRIDE = { anchor: 3, size: 4, uv: 4, tint: 4, extra: 4 } as const;
+/**
+ * A quad's numbers, interleaved in one buffer per batch: one upload a frame instead of five (spec: first-person-view /
+ * FP-70). Offsets of anchor (3), size (4), uv (4), tint (4) and extra (4) within a quad's 19 floats.
+ */
+const ANCHOR = 0;
+const SIZE = 3;
+const UV = 7;
+const TINT = 11;
+const EXTRA = 15;
+const STRIDE = 19;
 
 /**
  * How a quad is drawn: solid (alpha-tested, writes depth), glow (added light, never darkened) or soft (blended
@@ -265,11 +273,8 @@ class Batch {
   readonly mesh: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.ShaderMaterial>;
   private capacity = 0;
   count = 0;
-  private anchor!: THREE.InstancedBufferAttribute;
-  private size!: THREE.InstancedBufferAttribute;
-  private uv!: THREE.InstancedBufferAttribute;
-  private tint!: THREE.InstancedBufferAttribute;
-  private extra!: THREE.InstancedBufferAttribute;
+  private data!: THREE.InstancedInterleavedBuffer;
+  private array!: Float32Array;
   /** Solid batches look for their normal sheet once a frame until it is in. */
   normals: 'wanted' | 'found' | 'none';
   checked = -1;
@@ -315,53 +320,51 @@ class Batch {
 
   private grow(capacity: number): void {
     const geometry = this.mesh.geometry;
-    const make = (name: string, n: number, old?: THREE.InstancedBufferAttribute) => {
-      const array = new Float32Array(capacity * n);
-      if (old) array.set((old.array as Float32Array).subarray(0, this.count * n));
-      const attribute = new THREE.InstancedBufferAttribute(array, n);
-      attribute.setUsage(THREE.DynamicDrawUsage);
-      geometry.setAttribute(name, attribute);
-      return attribute;
-    };
-    this.anchor = make('iAnchor', STRIDE.anchor, this.anchor);
-    this.size = make('iSize', STRIDE.size, this.size);
-    this.uv = make('iUv', STRIDE.uv, this.uv);
-    this.tint = make('iTint', STRIDE.tint, this.tint);
-    this.extra = make('iExtra', STRIDE.extra, this.extra);
+    const array = new Float32Array(capacity * STRIDE);
+    if (this.array) array.set(this.array.subarray(0, this.count * STRIDE));
+    // A new buffer for a new size: three.js cannot resize a GPU buffer in place.
+    const data = new THREE.InstancedInterleavedBuffer(array, STRIDE);
+    data.setUsage(THREE.DynamicDrawUsage);
+    for (const [name, size, offset] of [
+      ['iAnchor', 3, ANCHOR],
+      ['iSize', 4, SIZE],
+      ['iUv', 4, UV],
+      ['iTint', 4, TINT],
+      ['iExtra', 4, EXTRA],
+    ] as const)
+      geometry.setAttribute(name, new THREE.InterleavedBufferAttribute(data, size, offset));
+    this.data = data;
+    this.array = array;
     this.capacity = capacity;
   }
 
   push(frame: QuadFrame, o: QuadOptions): void {
     if (this.count >= this.capacity) this.grow(this.capacity * 2);
-    const i = this.count++;
-    const a = this.anchor.array as Float32Array;
-    a[i * 3] = o.x;
-    a[i * 3 + 1] = o.lift ?? 0;
-    a[i * 3 + 2] = o.y;
-    const s = this.size.array as Float32Array;
-    s[i * 4] = frame.width * o.scale;
-    s[i * 4 + 1] = frame.height * (o.scaleY ?? o.scale);
-    s[i * 4 + 2] = o.originX;
-    s[i * 4 + 3] = o.originY;
-    const u = this.uv.array as Float32Array;
+    const a = this.array;
+    const i = this.count++ * STRIDE;
+    a[i + ANCHOR] = o.x;
+    a[i + ANCHOR + 1] = o.lift ?? 0;
+    a[i + ANCHOR + 2] = o.y;
+    a[i + SIZE] = frame.width * o.scale;
+    a[i + SIZE + 1] = frame.height * (o.scaleY ?? o.scale);
+    a[i + SIZE + 2] = o.originX;
+    a[i + SIZE + 3] = o.originY;
     const u0 = frame.x / frame.sourceWidth;
     const du = frame.width / frame.sourceWidth;
-    u[i * 4] = o.flip ? u0 + du : u0;
-    u[i * 4 + 1] = frame.y / frame.sourceHeight;
-    u[i * 4 + 2] = o.flip ? -du : du;
-    u[i * 4 + 3] = frame.height / frame.sourceHeight;
-    const t = this.tint.array as Float32Array;
+    a[i + UV] = o.flip ? u0 + du : u0;
+    a[i + UV + 1] = frame.y / frame.sourceHeight;
+    a[i + UV + 2] = o.flip ? -du : du;
+    a[i + UV + 3] = frame.height / frame.sourceHeight;
     const tint = o.tint ?? 0xffffff;
-    t[i * 4] = ((tint >> 16) & 0xff) / 255;
-    t[i * 4 + 1] = ((tint >> 8) & 0xff) / 255;
-    t[i * 4 + 2] = (tint & 0xff) / 255;
-    t[i * 4 + 3] = o.alpha ?? 1;
-    const e = this.extra.array as Float32Array;
-    e[i * 4] = o.flash ?? 0;
-    e[i * 4 + 1] = o.readable ? 1 : 0;
+    a[i + TINT] = ((tint >> 16) & 0xff) / 255;
+    a[i + TINT + 1] = ((tint >> 8) & 0xff) / 255;
+    a[i + TINT + 2] = (tint & 0xff) / 255;
+    a[i + TINT + 3] = o.alpha ?? 1;
+    a[i + EXTRA] = o.flash ?? 0;
+    a[i + EXTRA + 1] = o.readable ? 1 : 0;
     // 0 upright, 1 flat on the ground, 2 an upright figure that is shaded.
-    e[i * 4 + 2] = o.flat ? 1 : o.shaded ? 2 : 0;
-    e[i * 4 + 3] = o.rotation ?? 0;
+    a[i + EXTRA + 2] = o.flat ? 1 : o.shaded ? 2 : 0;
+    a[i + EXTRA + 3] = o.rotation ?? 0;
   }
 
   end(): void {
@@ -369,11 +372,9 @@ class Batch {
     geometry.instanceCount = this.count;
     this.mesh.visible = this.count > 0;
     if (this.count === 0) return;
-    for (const attribute of [this.anchor, this.size, this.uv, this.tint, this.extra]) {
-      attribute.clearUpdateRanges();
-      attribute.addUpdateRange(0, this.count * attribute.itemSize);
-      attribute.needsUpdate = true;
-    }
+    this.data.clearUpdateRanges();
+    this.data.addUpdateRange(0, this.count * STRIDE);
+    this.data.needsUpdate = true;
   }
 
   dispose(): void {
@@ -393,6 +394,8 @@ export class Billboards {
 
   constructor(
     private readonly scene: THREE.Scene,
+    /** Where quads drawn after the glow go (post.ts, D13). */
+    private readonly late: THREE.Scene,
     private readonly uniforms: ViewUniforms,
     private readonly anisotropy: number,
     /** A texture's normal sheet once it is ready (Medium and High; see figure-lighting.ts). */
@@ -418,8 +421,7 @@ export class Billboards {
       // Eye-level sheets carry no baked ground shadow (spec: asset-pipeline / eye-level sheets).
       const baked = !frame.key.includes('__fp');
       batch = new Batch(this.texture(frame.source), this.uniforms, blend, baked);
-      if (late) batch.mesh.layers.set(LATE_LAYER);
-      this.scene.add(batch.mesh);
+      (late ? this.late : this.scene).add(batch.mesh);
       entry[key] = batch;
     }
     if (batch.normals === 'wanted' && batch.checked !== this.frame && this.uniforms.uShade.value) {

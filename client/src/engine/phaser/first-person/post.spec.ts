@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { Billboards, QuadFrame, viewUniforms } from './billboards';
-import { grade, LATE_LAYER } from './post';
+import { grade } from './post';
 import { QUALITY } from './quality';
 
 /** Phaser's `ColorMatrix.saturate(-0.22)` then `contrast(0.12, true)`, as atmosphere.ts grades the top-down view. */
@@ -56,9 +56,10 @@ describe('first-person glow and grade (spec: first-person-view / light and colou
     }
   });
 
-  it('FP-39: missiles drawn late go to the layer drawn after the glow, the rest stay in the world', () => {
+  it('FP-39: missiles drawn late go to the scene drawn after the glow, the rest stay in the world', () => {
     const scene = new THREE.Scene();
-    const billboards = new Billboards(scene, viewUniforms(), 1);
+    const lateScene = new THREE.Scene();
+    const billboards = new Billboards(scene, lateScene, viewUniforms(), 1);
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = 8;
     const frame: QuadFrame = {
@@ -76,13 +77,8 @@ describe('first-person glow and grade (spec: first-person-view / light and colou
     billboards.push(frame, at, 'glow');
     billboards.push(frame, at, 'glow', true);
     billboards.end();
-    const late = new THREE.Layers();
-    late.set(LATE_LAYER);
-    const world = new THREE.Layers();
-    const meshes = scene.children;
-    expect(meshes).toHaveLength(2);
-    expect(meshes.filter((m) => m.layers.test(late))).toHaveLength(1);
-    expect(meshes.filter((m) => m.layers.test(world))).toHaveLength(1);
+    expect(scene.children).toHaveLength(1);
+    expect(lateScene.children).toHaveLength(1);
     billboards.dispose();
   });
 
