@@ -66,7 +66,10 @@ figure's scale and origin (`eyeLevelPlacement`), so nothing is tuned by hand.
 `FP_FACING=side` or `FP_FACING=away` (with `FP=1`) renders the same figure turned: Flare's row 4 (in profile) or row 3
 (three-quarters away) instead of row 5, into `<name>_fp_side.png` or `<name>_fp_away.png` and their anchors. Each
 facing keeps its own anchors, so a facing that clips may be rendered at a wider `FP_ZOOM` (the curete's away facing at
-0.97); `eye-level.mjs` writes them into `EYE_LEVEL_FACINGS`.
+0.97, the hydra's side and Cerberus's away facings at 1.0, the hero's thunder spear, trident and spear of Athena away
+facings at 0.95); `eye-level.mjs` writes them into `EYE_LEVEL_FACINGS`. `FP_CAST` holds the gods' bodies and every
+armour and weapon layer too: other gods in a room are drawn at eye level with their gear, and each layer's own anchors
+line it up with any body of its kind.
 
 **Hands sheets (first person).** `HANDS=1 node art/blender/render-all.mjs [name ...]` renders the sheets of
 `HANDS_SHEETS`: the god's arms seen from its own eyes and each held weapon (spec: asset-pipeline / hands sheets).

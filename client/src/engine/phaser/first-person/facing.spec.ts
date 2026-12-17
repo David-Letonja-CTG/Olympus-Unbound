@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
-import { FACING_EDGES, FacingMemory, HOLD, HYSTERESIS, facingFor, turnFacing } from './facing';
+import {
+  FACING_EDGES,
+  FacingMemory,
+  HOLD,
+  HYSTERESIS,
+  facingFor,
+  turnFacing,
+  wholeFacing,
+} from './facing';
 
 /** A fresh memory, toward, long settled. */
 const memory = (): FacingMemory => ({ facing: 'toward', since: -10_000 });
@@ -45,5 +53,36 @@ describe('figures turn in first person (spec: first-person-view / figures turn i
   it('chooses by angle alone, whatever the distance or speed', () => {
     for (const scale of [0.01, 1, 500])
       expect(turnFacing(memory(), 0, scale, -scale * 40, 0, 0, false)).toBe('side');
+  });
+});
+
+describe('a god and its gear turn together (spec: first-person-view / figures in first person)', () => {
+  /** Parts whose frames are in, per facing. */
+  const parts = (ready: Record<string, boolean[]>) => {
+    const asked: string[] = [];
+    const get = (i: number, f: string) => {
+      asked.push(`${i}${f}`);
+      return ready[f]?.[i] ? `${i}${f}` : undefined;
+    };
+    return { get, asked };
+  };
+
+  it('FT-1, FT-4 all parts in the facing: drawn in it', () => {
+    const p = parts({ away: [true, true, true], toward: [true, true, true] });
+    const out: (string | undefined)[] = [];
+    expect(wholeFacing('away', 3, p.get, out)).toBe('away');
+    expect(out).toEqual(['0away', '1away', '2away']);
+  });
+
+  it('FT-2 one part missing in the facing: all toward; missing toward too: none, top-down', () => {
+    const p = parts({ away: [true, false, true], toward: [true, true, true] });
+    const out: (string | undefined)[] = [];
+    expect(wholeFacing('away', 3, p.get, out)).toBe('toward');
+    expect(out).toEqual(['0toward', '1toward', '2toward']);
+    // Every part was asked for in both facings, so every sheet loads at once.
+    expect(p.asked).toEqual(['0away', '1away', '2away', '0toward', '1toward', '2toward']);
+    const q = parts({ toward: [true, false] });
+    expect(wholeFacing('side', 2, q.get, out)).toBeUndefined();
+    expect(out).toEqual([]);
   });
 });

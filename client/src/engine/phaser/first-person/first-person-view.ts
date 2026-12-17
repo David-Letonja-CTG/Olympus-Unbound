@@ -35,7 +35,7 @@ import { GroundMarks } from './ground-marks';
 import { BattleMarks } from '../battle-marks';
 import { LATE_LAYER, PostChain } from './post';
 import { SolidProps } from './props-3d';
-import { FacingMemory, turnFacing } from './facing';
+import { FacingMemory, turnFacing, wholeFacing } from './facing';
 import { Growth } from './growth';
 import { detailTexture } from './ground-detail';
 import { EyeLevelSheets } from './eye-level-sheets';
@@ -229,6 +229,10 @@ export class FirstPersonView {
     ResolvedSprite,
     Partial<Record<Facing, { scale: number; originX: number; originY: number } | null>>
   >();
+  /** Another god's parts (body, armour, weapon), their tints and eye-level frames; reused each frame. */
+  private readonly godParts: ResolvedSprite[] = [];
+  private readonly godTints: (number | undefined)[] = [];
+  private readonly godFrames: (QuadFrame | undefined)[] = [];
   /** The quad and placement `place` picked; reused, so the figure loop allocates nothing. */
   private readonly placed = {
     frame: undefined as unknown as QuadFrame,
@@ -647,7 +651,7 @@ export class FirstPersonView {
         view.x - x,
         view.y - y,
         time,
-        e.dead || !moving || e.mode === 'windup' || !!e.boss,
+        e.dead || !moving || e.mode === 'windup' || !!e.boss?.current,
       );
       const s = e.status;
       const tint =
@@ -991,22 +995,71 @@ export class FirstPersonView {
       flash: pl.hurtFlash > 0 ? 0.5 : 0,
       alpha: pl.invulnerable > 0.4 && Math.floor(time / 80) % 2 === 0 ? 0.45 : 1,
     };
-    this.billboards.push(frame, base);
-    // Gear layers take the body's frame (world-view.ts `gear`).
+    // The body, then the gear it wears, which takes the body's frame (world-view.ts `gear`).
     const g =
       figure && r === bare
         ? (pl.gear ?? (pl.loadout ? playerLook(pl.loadout) : undefined))
         : undefined;
-    if (!g || !figure) return;
-    const layer = (key: string, tint?: number) => {
-      const lr = this.o.resolver.resolve(key);
-      if (lr.codeDrawn || !fig.frameName) return;
+    const parts = this.godParts;
+    const tints = this.godTints;
+    parts.length = 0;
+    tints.length = 0;
+    parts.push(r);
+    tints.push(undefined);
+    if (g && figure && g.look > 0) {
+      parts.push(this.o.resolver.resolve(`armour_${figure.body}_${g.look}`));
+      tints.push(g.armourColor ?? 0xffffff);
+    }
+    if (g && figure && g.weapon) {
+      parts.push(this.o.resolver.resolve(`weapon_${figure.body}_${g.weapon}`));
+      tints.push(undefined);
+    }
+    // At eye level, turned like a monster, when the body and all its gear are in (spec: figures turn in first
+    // person, FT-1 to FT-4); toward while it strikes or stands.
+    const index = Number(fig.frameName ?? r.frame ?? 0);
+    const facing = turnFacing(
+      fig.turn,
+      pl.x - pl.px,
+      pl.y - pl.py,
+      view.x - x,
+      view.y - y,
+      time,
+      !pl.moving || pose !== undefined,
+    );
+    const eye = this.godFrames;
+    const drawn =
+      this.quality.eyeLevel && Number.isInteger(index)
+        ? wholeFacing(
+            facing,
+            parts.length,
+            (i, f) => this.eyeLevel.frame(parts[i].texture, index, time, f),
+            eye,
+          )
+        : undefined;
+    if (drawn) {
+      for (let i = 0; i < parts.length; i++) {
+        const v = this.eyeLevel.view(parts[i].texture, drawn);
+        // Every part placed by its own render, from the body's top-down placement, as top-down draws the gear.
+        const at = v && eyeLevelPlacement(v, r.scale, r.originX, r.originY);
+        const q = eye[i];
+        if (!at || !q) continue;
+        this.billboards.push(q, {
+          ...base,
+          scale: at.scale * 1.15,
+          originX: at.originX,
+          originY: at.originY,
+          tint: tints[i],
+        });
+      }
+      return;
+    }
+    this.billboards.push(frame, base);
+    for (let i = 1; i < parts.length; i++) {
+      const lr = parts[i];
+      if (lr.codeDrawn || !fig.frameName) continue;
       const lf = this.o.scene.textures.getFrame(lr.texture, fig.frameName);
-      if (!lf) return;
-      this.billboards.push(this.quad(lf), { ...base, tint });
-    };
-    if (g.look > 0) layer(`armour_${figure.body}_${g.look}`, g.armourColor ?? 0xffffff);
-    if (g.weapon) layer(`weapon_${figure.body}_${g.weapon}`);
+      if (lf) this.billboards.push(this.quad(lf), { ...base, tint: tints[i] });
+    }
   }
 
   private skinned(sprite: string, skin: string | undefined): ResolvedSprite {

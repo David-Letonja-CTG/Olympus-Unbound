@@ -60,3 +60,28 @@ export function turnFacing(
   }
   return memory.facing;
 }
+
+/**
+ * The facing a figure made of parts (a god's body and the gear it wears) is drawn in: `facing` when every part has
+ * its frame there, else toward when every part has one there, else none, and the figure stays top-down (spec:
+ * first-person-view / figures in first person, gods' gear). `frame` is asked for every part in each facing tried,
+ * since asking is what loads a sheet; `out` receives the chosen facing's frames.
+ */
+export function wholeFacing<T>(
+  facing: Facing,
+  parts: number,
+  frame: (part: number, facing: Facing) => T | undefined,
+  out: (T | undefined)[],
+): Facing | undefined {
+  for (const f of facing === 'toward' ? TOWARD : [facing, 'toward' as const]) {
+    let all = true;
+    for (let i = 0; i < parts; i++) {
+      out[i] = frame(i, f);
+      if (!out[i]) all = false;
+    }
+    if (all) return f;
+  }
+  out.length = 0;
+  return undefined;
+}
+const TOWARD: readonly Facing[] = ['toward'];
