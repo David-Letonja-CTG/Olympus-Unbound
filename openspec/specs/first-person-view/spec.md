@@ -268,10 +268,11 @@ The first-person view SHALL share the top-down view's light and life: at Medium 
 Figures in first person SHALL hold up when seen close.
 
 - **Edges.** At Medium and High quality, the outlines of figures SHALL be smooth, not stair-stepped. Low SHALL keep its current look and cost.
-- **Eye-level sheets.** At Medium and High, a monster or companion whose sheet has an eye-level version SHALL be drawn from it:
+- **Eye-level sheets.** At Medium and High, a monster, boss, companion or other god whose sheet has an eye-level version SHALL be drawn from it:
   - seen from near eye level, three-quarters toward the viewer;
   - at twice the detail of its top-down sheet;
   - with the same height on screen, the same place on the ground, the same animations, tints, hit flash and shading as before.
+- **Gods' gear.** Another god SHALL be drawn at eye level only when its body and every gear layer it wears (armour, held weapon) have eye-level sheets that have loaded; its layers SHALL then be drawn at eye level on the same frame as its body. Otherwise the god and its gear SHALL be drawn from their top-down sheets, never a mix of the two.
 - **Fallback.** Until a figure's eye-level sheet has loaded, or when it cannot load, or at Low, or for a figure without one, the figure SHALL be drawn from its top-down sheet as before, and the run SHALL go on.
 - **Readability.** Nothing in this SHALL make a monster, warning, missile or pickup harder to see (D13).
 
@@ -309,6 +310,16 @@ Figures in first person SHALL hold up when seen close.
 
 - **WHEN** a `corrupted_hoplite` (a drawn Flare pack) is seen in first person at High quality
 - **THEN** it is drawn from its own sheet with smooth outlines
+
+#### Scenario: FT-1 Another god up close
+
+- **WHEN** in a room, another player's `athena` holding a sword and wearing armour stands in front of the god in first person at High quality, after her sheets have loaded
+- **THEN** she is drawn at eye level, her armour and sword on her at eye level too, at the same place and height as before
+
+#### Scenario: FT-2 Gear still loading
+
+- **WHEN** another god's body sheet has loaded at eye level but its held weapon's eye-level sheet has not
+- **THEN** the god, armour and weapon are all drawn from their top-down sheets until the weapon's sheet is in
 
 ### Requirement: Missiles in first person
 
@@ -484,14 +495,14 @@ In first person, the ground near the god SHALL carry what grows or lies on it.
 
 ### Requirement: Figures turn in first person
 
-At Medium and High quality, a monster or companion with eye-level sheets in more than one facing SHALL be drawn in the facing nearest to how it walks relative to the eye:
+At Medium and High quality, a monster, boss, companion or other god with eye-level sheets in more than one facing SHALL be drawn in the facing nearest to how it walks relative to the eye:
 
 - **toward** when it comes at the god or stands still, which is today's look;
 - **side-on** when it crosses the view;
 - **away** when it walks away from the god;
 - mirrored so that it faces left or right as it walks.
 
-A monster attacking, casting or dying SHALL be drawn toward the god, as today. The facing SHALL NOT flicker between two facings when the monster walks along the border between them. Until a facing's sheet has loaded, or when it cannot load, the monster SHALL be drawn from its toward sheet, and the run SHALL go on.
+A monster or boss attacking, casting or dying SHALL be drawn toward the god, as today; so SHALL another god while it strikes or lies fallen. The facing SHALL NOT flicker between two facings when the figure walks along the border between them. Until a facing's sheet has loaded, or when it cannot load, the figure SHALL be drawn from its toward sheet, and the run SHALL go on. Another god SHALL be drawn in a facing only when its body and every gear layer it wears have that facing's sheet loaded.
 
 #### Scenario: FW-12 Walking past
 
@@ -522,3 +533,13 @@ A monster attacking, casting or dying SHALL be drawn toward the god, as today. T
 
 - **WHEN** the graphics quality is Low in first person
 - **THEN** no side-on or away sheet is downloaded, and monsters are drawn as before
+
+#### Scenario: FT-3 A boss turns
+
+- **WHEN** `asterion` walks across the view in first person at High quality, after his side-on sheet has loaded
+- **THEN** he is drawn side-on; when he winds up a charge he turns toward the god
+
+#### Scenario: FT-4 A god walks away
+
+- **WHEN** in a room, another player's god walks away from the god in first person at High quality, with its body's and gear's away sheets loaded
+- **THEN** the god is drawn from behind, its armour and weapon on its back view

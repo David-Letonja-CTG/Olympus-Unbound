@@ -13,4 +13,4 @@
 ## 3. Check
 
 - [x] 3.1 Play at High: a boss turning, another god (room or debug); Low and top-down fetch nothing new (Asterion fetched and drawn turned in the Labyrinth; Hades and Athena in a room turn with armour and weapon; the top-down Low guest fetched no eye-level sheet)
-- [ ] 3.2 Measure frame time; docs; full check, e2e, validate; PR; archive; merge; release
+- [x] 3.2 Measure frame time; docs; full check, e2e, validate; PR; archive; merge; release (High 39.1 to 39.7 fps against 38.7 to 41.3 before; PR #104 green; released with the mouse fix as v0.24.1)
