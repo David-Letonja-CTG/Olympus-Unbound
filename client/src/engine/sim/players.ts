@@ -29,6 +29,7 @@ export function createPlayer(state: RunState, slot: number, x: number, y: number
     stats,
     facingX: 1,
     facingY: 0,
+    aim: undefined,
     moving: false,
     invulnerable: 1,
     hurtFlash: 0,
@@ -75,6 +76,7 @@ export function updatePlayers(state: RunState, inputs: readonly PlayerInput[], d
     if (!player.alive) continue;
     // A slot without input stands still; it never copies another player's (D16).
     const input = inputs[player.slot] ?? NO_INPUT;
+    player.aim = aimOf(input);
     const rules = state.balance.stamina;
     const x = player.x;
     const y = player.y;
@@ -95,4 +97,14 @@ export function updatePlayers(state: RunState, inputs: readonly PlayerInput[], d
       player.health = Math.min(player.stats.maxHealth, player.health + player.stats.regen * dt);
     if (input?.ability) useAbility(state, player);
   }
+}
+
+/**
+ * The input's aim, kept only when it is a finite angle, turned into (−π, π] (spec: first-person-view / FP-61): anything
+ * else, as a broken guest message, aims by itself.
+ */
+export function aimOf(input: PlayerInput): number | undefined {
+  const a = input.aim;
+  if (typeof a !== 'number' || !Number.isFinite(a)) return undefined;
+  return Math.atan2(Math.sin(a), Math.cos(a));
 }

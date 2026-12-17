@@ -30,6 +30,11 @@ export interface PlayerInput {
   sprint?: boolean;
   /** True if the dash button was held or tapped during the step. */
   dash?: boolean;
+  /**
+   * Where the player aims, radians in world space (0 east, π/2 south), or absent to let the weapons aim by themselves
+   * (spec: first-person-view / aiming where the player looks).
+   */
+  aim?: number;
 }
 
 export const NO_INPUT: PlayerInput = {
@@ -86,6 +91,8 @@ export interface Player {
   stats: StatBlock;
   facingX: number;
   facingY: number;
+  /** The aim of this step's input (radians, world space); undefined: the weapons aim by themselves. */
+  aim: number | undefined;
   moving: boolean;
   /** Seconds of invulnerability left. */
   invulnerable: number;

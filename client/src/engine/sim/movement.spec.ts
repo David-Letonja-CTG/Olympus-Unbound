@@ -1,5 +1,6 @@
 import { disarm, quietSim, spawnNear } from '../testing/fixtures';
 import { damagePlayer } from '../combat/damage';
+import { aimOf } from './players';
 import { STEP } from './run-simulation';
 import { NO_INPUT, PlayerInput } from './types';
 
@@ -90,5 +91,17 @@ describe('stamina, sprint and dash (spec: player-control / stamina, sprint and d
     spawnNear(sim, 'satyr', 60, 0);
     sim.step(STEP, [{ ...NO_INPUT, sprint: true }]);
     expect(p.abilityTimer).toBe(0);
+  });
+});
+
+describe('the input’s aim (spec: first-person-view / FP-61)', () => {
+  it('keeps a finite angle, turned into (−π, π], and drops anything else', () => {
+    expect(aimOf({ ...NO_INPUT, aim: 0.5 })).toBeCloseTo(0.5);
+    expect(aimOf({ ...NO_INPUT, aim: 3 * Math.PI })).toBeCloseTo(Math.PI);
+    expect(aimOf({ ...NO_INPUT, aim: -Math.PI / 2 - 2 * Math.PI })).toBeCloseTo(-Math.PI / 2);
+    expect(aimOf({ ...NO_INPUT, aim: Number.NaN })).toBeUndefined();
+    expect(aimOf({ ...NO_INPUT, aim: Infinity })).toBeUndefined();
+    expect(aimOf({ ...NO_INPUT, aim: '1' as unknown as number })).toBeUndefined();
+    expect(aimOf(NO_INPUT)).toBeUndefined();
   });
 });

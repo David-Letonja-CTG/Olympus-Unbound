@@ -999,6 +999,11 @@ export interface BalanceConfig {
   readonly stamina: StaminaBalance;
   /** A dash through a boss attack as it lands: Surge seconds and extra damage (spec: boss-encounter / perfect dodge). */
   readonly perfectDodge: { readonly surge: number; readonly damage: number };
+  /**
+   * Aiming where the player looks (spec: first-person-view / aiming where the player looks): chains and strikes pick
+   * monsters within `cone` radians to either side of the aim.
+   */
+  readonly aim: { readonly cone: number };
   /** The Wandering Merchant (spec: merchant). */
   readonly merchant: MerchantBalance;
   /** The Director of Chaos (spec: director-of-chaos). */

@@ -74,6 +74,8 @@ export const BALANCE: BalanceConfig = {
   merchant: MERCHANT,
   director: DIRECTOR,
   perfectDodge: { surge: 3, damage: 0.3 },
+  // 30 degrees to either side of where the god looks.
+  aim: { cone: Math.PI / 6 },
 };
 
 export const PERMANENT_UPGRADES: readonly PermanentUpgradeDefinition[] = [

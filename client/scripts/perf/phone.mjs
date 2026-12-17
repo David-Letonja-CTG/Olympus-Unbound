@@ -39,7 +39,7 @@ const HORDE = Number(process.env.PERF_HORDE ?? 280);
 const HORDE_WAIT_S = 120;
 const MEASURE_S = Number(process.env.PERF_SECONDS ?? 15);
 const SAVE = {
-  version: 13,
+  version: 14,
   introSeen: true,
   // PERF_SETTINGS='{"damageNumbers":false}': other settings to measure with.
   settings: { quality, view, ...JSON.parse(process.env.PERF_SETTINGS ?? '{}') },

@@ -117,6 +117,7 @@ export class RoomHost {
                 ability: m.ability,
                 sprint: m.sprint,
                 dash: m.dash,
+                ...(m.aim === undefined ? {} : { aim: m.aim }),
               },
             });
             if (seat.queue.length > MAX_QUEUED_INPUTS)

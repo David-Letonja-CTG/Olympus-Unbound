@@ -43,6 +43,9 @@ export interface OverlayFrame {
   readonly hit: number;
   readonly crit: boolean;
   readonly kill: number;
+  /** Weapons aim where the view looks (the crosshair shows notches), and a monster in reach stands in the cone. */
+  readonly aimed: boolean;
+  readonly lit: boolean;
   readonly flash: number;
   readonly flashColor: number;
 }
@@ -115,7 +118,7 @@ export class Overlay {
     this.labels(f.labels);
     if (f.hurt > 0) this.hurtEdge(f.hurt, f.hurtSide);
     for (const w of f.wounds) this.wound(w);
-    this.crosshair();
+    this.crosshair(f.aimed, f.lit);
     if (f.hit > 0 || f.kill > 0) this.hitMarker(f.hit, f.crit, f.kill);
     for (const m of f.markers) this.marker(m, f.time);
     this.minimap(f);
@@ -235,10 +238,31 @@ export class Overlay {
     }
   }
 
-  private crosshair(): void {
+  /**
+   * A ring and a dot; aiming where the view looks adds four notches, gold while a monster in reach stands in the aim
+   * cone (spec: first-person-view / FP-60).
+   */
+  private crosshair(aimed: boolean, lit: boolean): void {
     const g = this.g;
     const x = this.width / 2;
     const y = this.height / 2;
+    if (aimed) {
+      g.lineCap = 'butt';
+      for (const [color, width] of [
+        ['rgba(0,0,0,0.55)', 4],
+        [lit ? 'rgba(255,200,72,1)' : 'rgba(255,226,160,0.6)', 2],
+      ] as const) {
+        g.strokeStyle = color;
+        g.lineWidth = width;
+        g.beginPath();
+        for (let i = 0; i < 4; i++) {
+          const a = (i * Math.PI) / 2;
+          g.moveTo(x + Math.cos(a) * 10, y + Math.sin(a) * 10);
+          g.lineTo(x + Math.cos(a) * (lit ? 16 : 14), y + Math.sin(a) * (lit ? 16 : 14));
+        }
+        g.stroke();
+      }
+    }
     g.strokeStyle = 'rgba(0,0,0,0.55)';
     g.lineWidth = 3;
     g.beginPath();

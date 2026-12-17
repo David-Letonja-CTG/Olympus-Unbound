@@ -7,6 +7,7 @@ export {
   DEFAULT_SETTINGS,
   GRAPHICS_QUALITIES,
   LOOK_SPEED,
+  AIM_MODES,
   VIEW_MODES,
 } from './session';
 export type {
@@ -26,6 +27,7 @@ export type {
   UiInput,
   Unsubscribe,
   ViewMode,
+  AimMode,
 } from './session';
 export { ContentIndex, validateContent } from './data/content-index';
 export { skinnedSprite } from './sim/look';
