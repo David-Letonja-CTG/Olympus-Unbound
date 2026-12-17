@@ -150,3 +150,32 @@ describe('player damage', () => {
     expect(player.alive).toBe(false);
   });
 });
+
+describe('who dealt a hit (spec: first-person-view / hit markers)', () => {
+  it('names the attacker on the hit and on the kill', () => {
+    const sim = quietSim();
+    disarm(sim);
+    const player = sim.state.players[0];
+    const enemy = spawnNear(sim, 'satyr', 100, 0);
+    enemy.health = 15;
+    hitEnemy(sim.state, enemy, source({ ownerId: player.id }), player.x, player.y);
+    hitEnemy(sim.state, enemy, source({ ownerId: player.id }), player.x, player.y);
+    const events = sim.events();
+    const hits = events.filter((e) => e.type === 'hit');
+    expect(hits).toHaveLength(2);
+    expect(hits.every((e) => e.type === 'hit' && e.by === player.id)).toBe(true);
+    expect(events.find((e) => e.type === 'kill')).toMatchObject({ by: player.id });
+  });
+
+  it('names nobody for burning (FP-69)', () => {
+    const sim = quietSim();
+    disarm(sim);
+    const enemy = spawnNear(sim, 'marble_sentinel', 300, 0);
+    enemy.health = enemy.maxHealth = 1000;
+    applyStatus(enemy, { effect: 'burn', chance: 1, duration: 1, potency: 0.4 }, 10);
+    for (let i = 0; i < 1 / STEP; i++) sim.step(STEP, [NO_INPUT]);
+    const hits = sim.events().filter((e) => e.type === 'hit');
+    expect(hits.length).toBeGreaterThan(0);
+    expect(hits.every((e) => e.type === 'hit' && e.by === undefined)).toBe(true);
+  });
+});

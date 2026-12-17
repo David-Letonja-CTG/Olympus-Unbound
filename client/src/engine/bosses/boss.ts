@@ -92,7 +92,7 @@ export function updateBoss(state: RunState, enemy: Enemy, target: Player, dt: nu
       for (const p of state.players) {
         const reach = enemy.radius + p.radius;
         if (p.alive && (p.x - enemy.x) ** 2 + (p.y - enemy.y) ** 2 <= reach * reach) {
-          if (dodgeOrHit(state, p, dash.damage)) dash.hit = true;
+          if (dodgeOrHit(state, p, dash.damage, enemy.x, enemy.y)) dash.hit = true;
         }
       }
     }
@@ -337,16 +337,23 @@ function pull(
 
 /**
  * A boss hit meets a god: a god whose dash is running dodges it perfectly (spec: boss-encounter / perfect dodge),
- * anyone else takes the damage. Returns true when the god was hit.
+ * anyone else takes the damage, pushed away from (fromX, fromY), where the blow came from. Returns true when the god
+ * was hit.
  */
-export function dodgeOrHit(state: RunState, p: Player, damage: number): boolean {
+export function dodgeOrHit(
+  state: RunState,
+  p: Player,
+  damage: number,
+  fromX?: number,
+  fromY?: number,
+): boolean {
   const rules = state.balance.stamina;
   // In the dash, or the grace right after it.
   if (p.dashCooldown > rules.dashRecovery - rules.dashGrace) {
     perfectDodge(state, p);
     return false;
   }
-  damagePlayer(state, p, damage);
+  damagePlayer(state, p, damage, fromX, fromY);
   return true;
 }
 
@@ -411,7 +418,8 @@ export function updateHazards(state: RunState, dt: number): void {
     }
     if (h.monsters) hurtMonsters(state, h, h.monsters);
     if (h.damage <= 0) continue;
-    for (const p of state.players) if (p.alive && inside(h, p)) dodgeOrHit(state, p, h.damage);
+    for (const p of state.players)
+      if (p.alive && inside(h, p)) dodgeOrHit(state, p, h.damage, h.x, h.y);
   }
   if (rose) {
     state.emit({ type: 'wallsRose', x: state.boss?.x ?? 0, y: state.boss?.y ?? 0 });

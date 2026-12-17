@@ -509,6 +509,8 @@ export type SimEvent =
       crit: boolean;
       element: Element;
       enemyId: number;
+      /** The player whose hit it was; absent for damage over time (spec: first-person-view / hit markers). */
+      by?: number;
     }
   | {
       type: 'kill';
@@ -519,6 +521,8 @@ export type SimEvent =
       elite: boolean;
       boss: boolean;
       color: number;
+      /** The player whose hit killed it; absent for other deaths. */
+      by?: number;
     }
   /** A god broke prop `index` (spec: arena-generation / breakable props); `color` is its shards'. */
   | { type: 'propBroken'; index: number; x: number; y: number; color: number }

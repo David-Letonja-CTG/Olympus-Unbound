@@ -29,8 +29,9 @@ import { PointLights } from './lights';
 import { MouseLook } from './mouse-look';
 import { Overlay, ScreenBar, ScreenLabel } from './overlay';
 import { threatMarkers } from './threat-markers';
+import { HIT_SECONDS, KILL_SECONDS, WOUND_SECONDS } from './feedback';
 import { QUALITY, cameraFar } from './quality';
-import { LookState } from './view-math';
+import { LookState, nearFigure, relativeAngle } from './view-math';
 import { GroundMarks } from './ground-marks';
 import { BattleMarks } from '../battle-marks';
 import { LATE_LAYER, PostChain } from './post';
@@ -466,6 +467,8 @@ export class FirstPersonView {
 
     const halfFov = Math.atan(Math.tan((FOV * Math.PI) / 360) * this.camera.aspect);
     const boss = world.boss && !world.boss.dead ? world.boss : undefined;
+    const feedback = this.effects.feedback;
+    const newest = feedback.wounds[feedback.wounds.length - 1];
     this.overlay.draw({
       world,
       localId,
@@ -478,6 +481,15 @@ export class FirstPersonView {
       bars: this.screenBars(view),
       labels: this.screenLabels(view),
       hurt: Math.min(1, this.effects.hurt / 0.3),
+      // The red edge leans to the side of the blow that made it (spec: first-person-view / FP-25).
+      hurtSide: newest && newest.age < 0.5 ? relativeAngle(yaw, newest.angle) : undefined,
+      wounds: feedback.wounds.map((w) => ({
+        angle: relativeAngle(yaw, w.angle),
+        strength: 1 - w.age / WOUND_SECONDS,
+      })),
+      hit: feedback.hit / HIT_SECONDS,
+      crit: feedback.crit,
+      kill: feedback.kill / KILL_SECONDS,
       flash: Math.min(1, this.effects.flash / 0.5),
       flashColor: this.effects.flashColor,
       markers: threatMarkers(
@@ -681,7 +693,9 @@ export class FirstPersonView {
         flip: r.faces === 'right' ? left : !left,
         shaded: true,
         tint,
-        alpha: Math.min(1, (time - fig.born) / FADE_IN),
+        // A monster at the eye would fill the screen: it is drawn see-through there (spec: FP-72).
+        alpha:
+          Math.min(1, (time - fig.born) / FADE_IN) * nearFigure(Math.hypot(x - view.x, y - view.y)),
         flash: e.hitFlash > 0 ? 0.6 : 0,
         readable: true,
       });

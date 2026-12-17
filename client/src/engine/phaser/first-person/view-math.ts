@@ -53,3 +53,16 @@ export function relativeAngle(yaw: number, bearing: number): number {
   while (a < -Math.PI) a += Math.PI * 2;
   return a;
 }
+
+/**
+ * A figure this close to the eye (world px) is drawn at NEAR_FIGURE_ALPHA, and fully solid from NEAR_FIGURE_FAR out,
+ * so a monster pressed against the god never covers the screen (spec: first-person-view / readability, FP-72).
+ */
+const NEAR_FIGURE = 28;
+const NEAR_FIGURE_FAR = 64;
+const NEAR_FIGURE_ALPHA = 0.3;
+/** The share of a figure drawn at `distance` from the eye (1: solid). */
+export function nearFigure(distance: number): number {
+  const k = (distance - NEAR_FIGURE) / (NEAR_FIGURE_FAR - NEAR_FIGURE);
+  return NEAR_FIGURE_ALPHA + (1 - NEAR_FIGURE_ALPHA) * Math.min(1, Math.max(0, k));
+}

@@ -208,7 +208,7 @@ describe('Asterion (spec: boss-encounter / asterion shifting walls)', () => {
 });
 
 describe('perfect dodge (spec: boss-encounter / perfect dodge)', () => {
-  function slamOn() {
+  function slamOn(offsetX = 0) {
     const { sim, boss, p } = withBoss('cyclops');
     boss.boss!.attackTimer = 99;
     run(sim, 1.2);
@@ -217,7 +217,7 @@ describe('perfect dodge (spec: boss-encounter / perfect dodge)', () => {
       kind: 'ground_slam',
       sourceId: boss.id,
       shape: 'circle',
-      x: p.x,
+      x: p.x + offsetX,
       y: p.y,
       radius: 400,
       x2: 0,
@@ -252,6 +252,13 @@ describe('perfect dodge (spec: boss-encounter / perfect dodge)', () => {
     const before = dummy.health;
     hitEnemy(sim.state, dummy, { ...source(p.id), critChance: -1 }, p.x, p.y);
     expect(before - dummy.health).toBeCloseTo(plain * 1.3, 3);
+  });
+
+  it('a slam pushes the god away from where it fell, for the side of the blow (FP-25)', () => {
+    const { sim, p } = slamOn(-100);
+    run(sim, 0.6);
+    expect(p.health).toBeLessThan(p.stats.maxHealth);
+    expect(p.hurtX).toBeGreaterThan(0.99);
   });
 
   it('walking out in time is no perfect dodge', () => {

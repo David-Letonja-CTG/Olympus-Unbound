@@ -3,6 +3,7 @@ import { SimEvent } from '../../sim/types';
 import { WorldFrame } from '../../sim/world-frame';
 import { LightSink } from '../atmosphere';
 import { Decals } from './decals';
+import { Feedback } from './feedback';
 
 /**
  * Combat feedback in first person (spec: first-person-view / combat feedback): the top-down `Effects` turned to
@@ -97,9 +98,12 @@ export class CombatEffects {
   flashColor = 0xffe496;
   damageNumbers = true;
   particleScale = 1;
+  /** The hit markers and wound marks round the crosshair and on the edge (spec: FP-25, FP-65 to FP-69). */
+  readonly feedback = new Feedback();
 
   /** Turns a simulation event into effects (effects.ts `handle`). */
   handle(event: SimEvent, world: WorldFrame, localIds: readonly number[]): void {
+    this.feedback.handle(event, world, localIds);
     switch (event.type) {
       case 'hit':
         if (this.damageNumbers) this.number(event);
@@ -354,6 +358,7 @@ export class CombatEffects {
 
   /** Ages everything by `dt` seconds (0 while paused: the effects hold, as top-down). */
   update(dt: number): void {
+    this.feedback.update(dt);
     this.hurt = Math.max(0, this.hurt - dt);
     this.flash = Math.max(0, this.flash - dt);
     for (let i = this.labels.length - 1; i >= 0; i--) {
@@ -545,5 +550,6 @@ export class CombatEffects {
     this.labels.length = 0;
     this.hurt = 0;
     this.flash = 0;
+    this.feedback.clear();
   }
 }

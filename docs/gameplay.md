@@ -43,6 +43,8 @@ The game pauses by itself when the window loses focus or the tab is hidden (not 
 
 Grass and reeds sway round your feet and stones lie on the bare earth. The realms stand round you as solid shapes: columns with their capitals, statues, trees swaying in the wind, altars and braziers with their fires, the Labyrinth's walls too tall to look over.
 
+**Hits and wounds.** When your weapons, ability or companions land a hit, short ticks flash round the crosshair (gold for a critical hit), and a kill shows a wider red pulse. Burning and poison show none, nor do other players' hits. When you are hurt, the screen's edge flushes red on the side the blow came from, and a red crescent on the edge points toward it for about a second, one for each side you were struck from. A monster pressed right against you is drawn see-through, so it never hides the fight behind it.
+
 Your god's own arms and weapon are drawn low in the view: the weapon in the right hand, the bow in the left. They swing with your stride, lag behind a quick turn, dip in a dash and jolt when you are hit, and every attack of your strongest weapon plays its strike: spears thrust, hammers and scythes chop, the sword slashes, orbs and bolts are cast, and the bow is drawn. Orbs always at work strike only with your ability. With **Screen shake** off the hands hold still.
 
 <img src="images/first-person.gif" width="100%" alt="Zeus walks into the horde on Mount Olympus in first person, the summit's temple on the horizon">

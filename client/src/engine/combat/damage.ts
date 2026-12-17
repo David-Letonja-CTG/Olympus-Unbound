@@ -57,7 +57,7 @@ export function hitEnemy(
   const surge = attacker && attacker.surge > 0 ? 1 + state.balance.perfectDodge.damage : 1;
   const amount = hit.amount * surge;
   const crit = hit.crit;
-  dealDamage(state, enemy, amount, crit, source.element);
+  dealDamage(state, enemy, amount, crit, source.element, source.ownerId);
 
   if (attacker) {
     const weapon = attacker.loadout.weapons.find((w) => w.def.id === source.weaponId);
@@ -117,13 +117,17 @@ function applyEffects(
   }
 }
 
-/** Removes health and handles death; used by hits and damage over time. */
+/**
+ * Removes health and handles death; used by hits and damage over time. `by` is the player whose hit it was, for
+ * the first-person hit markers (spec: first-person-view / combat feedback); damage over time names nobody.
+ */
 export function dealDamage(
   state: RunState,
   enemy: Enemy,
   amount: number,
   crit: boolean,
   element: Element,
+  by?: number,
 ): void {
   if (enemy.dead) return;
   enemy.health -= amount;
@@ -136,12 +140,13 @@ export function dealDamage(
     crit,
     element,
     enemyId: enemy.id,
+    ...(by === undefined ? {} : { by }),
   });
-  if (enemy.health <= 0) killEnemy(state, enemy);
+  if (enemy.health <= 0) killEnemy(state, enemy, by);
 }
 
-/** An enemy dies exactly once: one kill, its drops, and (for the boss) victory. */
-export function killEnemy(state: RunState, enemy: Enemy): void {
+/** An enemy dies exactly once: one kill, its drops, and (for the boss) victory. `by`: whose hit killed it. */
+export function killEnemy(state: RunState, enemy: Enemy, by?: number): void {
   if (enemy.dead) return;
   enemy.dead = true;
   enemy.health = 0;
@@ -156,6 +161,7 @@ export function killEnemy(state: RunState, enemy: Enemy): void {
     elite: enemy.elite,
     boss: !!enemy.boss,
     color: enemy.def.visual.color,
+    ...(by === undefined ? {} : { by }),
   });
 
   const loot = state.lootRng;

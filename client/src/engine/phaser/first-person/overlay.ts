@@ -10,6 +10,11 @@ const MAP_TOP = 12;
 const MAP_RESOLUTION = 2;
 /** Markers keep this far from the screen's edges (CSS px). */
 const INSET = 34;
+/** A wound's crescent: the circle it is cut from and half its span (radians). */
+const WOUND_RADIUS = 64;
+const WOUND_SPAN = 0.5;
+/** How far the wound's red glow leans away from the blow's side (share of the screen). */
+const SIDE_SHIFT = 0.28;
 const css = (color: number, alpha = 1) =>
   `rgba(${(color >> 16) & 0xff},${(color >> 8) & 0xff},${color & 0xff},${alpha})`;
 
@@ -30,8 +35,22 @@ export interface OverlayFrame {
   readonly labels: readonly ScreenLabel[];
   /** 0–1: the red edge of a wound, and a full-screen flash in `flashColor`. */
   readonly hurt: number;
+  /** Where the newest wound came from (angle from the view's direction, as markers), if it has a side. */
+  readonly hurtSide: number | undefined;
+  /** Wounds' marks on the edge: angle from the view's direction, and 0–1 how strongly to draw it. */
+  readonly wounds: readonly WoundMark[];
+  /** 0–1: the hit ticks round the crosshair (gold when critical), and the kill pulse. */
+  readonly hit: number;
+  readonly crit: boolean;
+  readonly kill: number;
   readonly flash: number;
   readonly flashColor: number;
+}
+
+/** A wound's mark on the screen's edge (spec: first-person-view / FP-25, FP-68). */
+export interface WoundMark {
+  readonly angle: number;
+  readonly strength: number;
 }
 
 /** A health bar on screen (CSS px): centre, width, height, the share of health left and its colour. */
@@ -94,8 +113,10 @@ export class Overlay {
     g.clearRect(0, 0, this.width, this.height);
     for (const b of f.bars) this.bar(b);
     this.labels(f.labels);
-    if (f.hurt > 0) this.hurtEdge(f.hurt);
+    if (f.hurt > 0) this.hurtEdge(f.hurt, f.hurtSide);
+    for (const w of f.wounds) this.wound(w);
     this.crosshair();
+    if (f.hit > 0 || f.kill > 0) this.hitMarker(f.hit, f.crit, f.kill);
     for (const m of f.markers) this.marker(m, f.time);
     this.minimap(f);
     if (f.hint) this.hint();
@@ -134,23 +155,84 @@ export class Overlay {
     g.globalAlpha = 1;
   }
 
-  /** The screen's edge flushes red when the god is hurt (spec: first-person-view / FP-25). */
-  private hurtEdge(k: number): void {
+  /**
+   * The screen's edge flushes red when the god is hurt (spec: first-person-view / FP-25): the glow's centre moves away
+   * from the side the blow came from, so that side's edge is the reddest.
+   */
+  private hurtEdge(k: number, side: number | undefined): void {
     const g = this.g;
     const w = this.width;
     const h = this.height;
-    const glow = g.createRadialGradient(
-      w / 2,
-      h / 2,
-      Math.min(w, h) * 0.3,
-      w / 2,
-      h / 2,
-      Math.hypot(w, h) / 2,
-    );
+    const cx = side === undefined ? w / 2 : w / 2 - Math.sin(side) * w * SIDE_SHIFT;
+    const cy = side === undefined ? h / 2 : h / 2 + Math.cos(side) * h * SIDE_SHIFT;
+    const glow = g.createRadialGradient(cx, cy, Math.min(w, h) * 0.3, cx, cy, Math.hypot(w, h) / 2);
     glow.addColorStop(0, 'rgba(200,20,10,0)');
     glow.addColorStop(1, `rgba(200,20,10,${0.6 * k})`);
     g.fillStyle = glow;
     g.fillRect(0, 0, w, h);
+  }
+
+  /** A red crescent on the edge, bulging outward toward where the blow came from (spec: FP-25, FP-68). */
+  private wound(m: WoundMark): void {
+    const g = this.g;
+    const at = markerPosition(m.angle, this.width, this.height, INSET + 8);
+    g.save();
+    g.translate(at.x, at.y);
+    g.rotate(m.angle);
+    g.lineCap = 'round';
+    g.beginPath();
+    g.arc(0, WOUND_RADIUS, WOUND_RADIUS, -Math.PI / 2 - WOUND_SPAN, -Math.PI / 2 + WOUND_SPAN);
+    g.strokeStyle = `rgba(0,0,0,${0.5 * m.strength})`;
+    g.lineWidth = 11;
+    g.stroke();
+    g.strokeStyle = `rgba(235,40,24,${0.95 * m.strength})`;
+    g.lineWidth = 7;
+    g.stroke();
+    g.restore();
+  }
+
+  /**
+   * Ticks round the crosshair when the god's hit lands, gold for a critical one, and a wider red-gold pulse for a kill
+   * (spec: first-person-view / FP-65, FP-66).
+   */
+  private hitMarker(hit: number, crit: boolean, kill: number): void {
+    const g = this.g;
+    const x = this.width / 2;
+    const y = this.height / 2;
+    // Full strength for most of their short life, then a quick fade: a glance is enough to see them.
+    const k = Math.min(1, Math.max(hit, kill) * 2.5);
+    // A kill's ticks stand out further.
+    const inner = 9 + 3 * kill;
+    const outer = inner + 9 + 3 * kill;
+    g.lineCap = 'round';
+    for (const [color, width] of [
+      ['rgba(0,0,0,' + 0.7 * k + ')', 5],
+      [
+        kill > 0
+          ? `rgba(255,96,64,${k})`
+          : crit
+            ? `rgba(255,210,77,${k})`
+            : `rgba(255,255,255,${k})`,
+        2.5,
+      ],
+    ] as const) {
+      g.strokeStyle = color;
+      g.lineWidth = width;
+      g.beginPath();
+      for (let i = 0; i < 4; i++) {
+        const a = Math.PI / 4 + (i * Math.PI) / 2;
+        g.moveTo(x + Math.cos(a) * inner, y + Math.sin(a) * inner);
+        g.lineTo(x + Math.cos(a) * outer, y + Math.sin(a) * outer);
+      }
+      g.stroke();
+    }
+    if (kill > 0) {
+      g.strokeStyle = `rgba(255,120,60,${0.8 * kill})`;
+      g.lineWidth = 2;
+      g.beginPath();
+      g.arc(x, y, 12 + 14 * (1 - kill), 0, Math.PI * 2);
+      g.stroke();
+    }
   }
 
   private crosshair(): void {
