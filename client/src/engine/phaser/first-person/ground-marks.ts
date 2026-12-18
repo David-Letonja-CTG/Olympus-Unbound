@@ -139,7 +139,19 @@ export class GroundMarks {
     });
     const geometry = this.mesh.geometry;
     geometry.setDrawRange(0, n * 6);
-    for (const name of ['position', 'uv', 'color']) geometry.getAttribute(name).needsUpdate = true;
+    // Only the marks drawn go to the GPU (spec: first-person-view / FP-70): 4 corners each. None, none: a range of
+    // length 0 would upload the whole array.
+    if (n === 0) return;
+    for (const [name, size] of [
+      ['position', 3],
+      ['uv', 2],
+      ['color', 4],
+    ] as const) {
+      const attribute = geometry.getAttribute(name) as THREE.BufferAttribute;
+      attribute.clearUpdateRanges();
+      attribute.addUpdateRange(0, n * 4 * size);
+      attribute.needsUpdate = true;
+    }
   }
 
   dispose(): void {

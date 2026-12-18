@@ -304,8 +304,15 @@ export class SolidProps {
       b.mesh.count = b.count;
       b.mesh.visible = b.count > 0;
       if (b.count) {
-        b.mesh.instanceMatrix.needsUpdate = true;
-        b.lean.needsUpdate = true;
+        // Only the instances in use go to the GPU, not the whole capacity (spec: first-person-view / FP-70).
+        for (const [attribute, size] of [
+          [b.mesh.instanceMatrix, 16],
+          [b.lean, 2],
+        ] as const) {
+          attribute.clearUpdateRanges();
+          attribute.addUpdateRange(0, b.count * size);
+          attribute.needsUpdate = true;
+        }
       }
     }
   }

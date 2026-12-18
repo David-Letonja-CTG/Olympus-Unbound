@@ -4,16 +4,15 @@ import * as THREE from 'three';
  * Glow and colour for the first-person picture (spec: first-person-view / FP-37, FP-38, FP-39; design §6).
  *
  * The world is drawn into an off-screen picture. At Medium and High its bright parts are taken out at half size,
- * blurred across and down, and added back as glow. Warnings and enemy missiles live on `LATE_LAYER`: they are
- * drawn into the picture after the glow is taken, with the world's depth, so they never bloom or bleed into other
- * colours (D13). One last pass grades the colours as the top-down camera does and darkens the edges.
+ * blurred across and down, and added back as glow. Warnings and enemy missiles live in a scene of their own, the late
+ * scene: they are drawn into the picture after the glow is taken, with the world's depth, so they never bloom or bleed
+ * into other colours (D13). A scene rather than a camera layer: the second pass then walks a few meshes, not the whole
+ * world (spec: first-person-view / FP-70). One last pass grades the colours as the top-down camera does and darkens the
+ * edges.
  *
- * Small passes of its own rather than three.js's composer: the late layer has to be drawn between the glow and the
+ * Small passes of its own rather than three.js's composer: the late scene has to be drawn between the glow and the
  * grade, into the first pass's depth.
  */
-
-/** The camera layer of things the player must read at once: drawn after the glow is taken (D13). */
-export const LATE_LAYER = 1;
 
 /**
  * Only light brighter than this glows. Higher than the top-down bloom's 0.7 (atmosphere.ts): a monster at the eye fills
@@ -195,13 +194,13 @@ export class PostChain {
   render(
     renderer: THREE.WebGLRenderer,
     scene: THREE.Scene,
+    late: THREE.Scene,
     camera: THREE.Camera,
     glow: boolean,
     over?: (renderer: THREE.WebGLRenderer) => void,
   ): void {
     const autoClear = renderer.autoClear;
     renderer.setRenderTarget(this.picture);
-    camera.layers.set(0);
     renderer.render(scene, camera);
 
     if (glow) {
@@ -221,17 +220,12 @@ export class PostChain {
     }
 
     // Warnings and enemy missiles: into the picture, after the glow was taken, behind what stands in front of them.
-    // A colour background clears the target even without autoClear (three.js WebGLBackground): none for this pass.
-    const background = scene.background;
-    scene.background = null;
+    // The late scene has no background, which would clear the target even without autoClear (three.js WebGLBackground).
     renderer.setRenderTarget(this.picture);
     renderer.autoClear = false;
-    camera.layers.set(LATE_LAYER);
-    renderer.render(scene, camera);
-    camera.layers.set(0);
+    renderer.render(late, camera);
     over?.(renderer);
     renderer.autoClear = autoClear;
-    scene.background = background;
 
     this.final.uniforms['uGlow'].value = glow ? this.glowA.texture : this.noGlow;
     this.final.uniforms['uGlowStrength'].value = glow ? GLOW_STRENGTH : 0;

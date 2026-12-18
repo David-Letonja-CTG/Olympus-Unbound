@@ -287,7 +287,10 @@ export class ArenaScene extends Phaser.Scene {
     const on = want && !!this.firstPerson;
     this.firstPerson?.setActive(on);
     this.cameras.main.setVisible(!on);
-    this.game.canvas.style.visibility = on ? 'hidden' : '';
+    // Written only on a change: this runs every frame (spec: first-person-view / FP-70).
+    const visibility = on ? 'hidden' : '';
+    if (this.game.canvas.style.visibility !== visibility)
+      this.game.canvas.style.visibility = visibility;
     this.input$.view = on ? this.host.look : undefined;
     // Weapons aim where the view looks only in first person (spec: first-person-view / aiming where the player looks).
     this.input$.aimWhereLooking = on && this.host.settings().aim === 'look';

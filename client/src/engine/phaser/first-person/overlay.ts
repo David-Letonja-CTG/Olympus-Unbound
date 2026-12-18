@@ -8,6 +8,12 @@ const MAP_SIZE = 172;
 const MAP_MARGIN = 16;
 const MAP_TOP = 12;
 const MAP_RESOLUTION = 2;
+/**
+ * Milliseconds between redraws of the minimap's marks, as often as the top-down HUD's minimap (10 Hz): a horde is hundreds
+ * of dots, and drawing them every frame cost more than the rest of the overlay (spec: first-person-view / FP-70). The
+ * god's arrow and the view's cone still follow every frame.
+ */
+const MARKS_EVERY = 100;
 /** Markers keep this far from the screen's edges (CSS px). */
 const INSET = 34;
 /** A wound's crescent: the circle it is cut from and half its span (radians). */
@@ -85,6 +91,10 @@ export class Overlay {
   readonly canvas: HTMLCanvasElement;
   private readonly g: CanvasRenderingContext2D;
   private readonly map: HTMLCanvasElement;
+  private readonly marks: HTMLCanvasElement;
+  private readonly mg: CanvasRenderingContext2D | null;
+  private marksAt = -Infinity;
+  private readonly markerGroups = new Map<number, ThreatMarker[]>();
   private readonly k: number;
   private readonly ox: number;
   private readonly oy: number;
@@ -100,6 +110,9 @@ export class Overlay {
     this.map.width = this.map.height = MAP_SIZE * MAP_RESOLUTION;
     const m = this.map.getContext('2d');
     if (m) paintMinimapBase(m, MAP_SIZE * MAP_RESOLUTION, arena, ground);
+    this.marks = document.createElement('canvas');
+    this.marks.width = this.marks.height = MAP_SIZE * MAP_RESOLUTION;
+    this.mg = this.marks.getContext('2d');
     ({ k: this.k, ox: this.ox, oy: this.oy } = minimapScale(arena, MAP_SIZE));
   }
 
@@ -120,7 +133,7 @@ export class Overlay {
     for (const w of f.wounds) this.wound(w);
     this.crosshair(f.aimed, f.lit);
     if (f.hit > 0 || f.kill > 0) this.hitMarker(f.hit, f.crit, f.kill);
-    for (const m of f.markers) this.marker(m, f.time);
+    this.markers(f.markers, f.time);
     this.minimap(f);
     if (f.hint) this.hint();
     if (f.flash > 0) {
@@ -278,29 +291,54 @@ export class Overlay {
   }
 
   /** A chevron on the edge, pointing out toward the threat. */
-  private marker(m: ThreatMarker, time: number): void {
+  /**
+   * The threat markers. Markers of one colour and strength share one path, drawn with one stroke and one fill: a horde
+   * all round makes dozens, and a save, turn and restore for each cost more than the rest of the overlay (spec:
+   * first-person-view / FP-70). Monsters' strengths are rounded to eighths for that (under 4% of opacity).
+   */
+  private markers(markers: readonly ThreatMarker[], time: number): void {
+    const groups = this.markerGroups;
+    groups.clear();
+    for (const m of markers) {
+      const strength = m.kind === 'monster' ? Math.round(m.strength * 8) / 8 : m.strength;
+      // Monsters first, then missiles, then the boss: the order they were always drawn in.
+      const key = (m.kind === 'monster' ? 0 : m.kind === 'missile' ? 100 : 200) + strength * 8;
+      let group = groups.get(key);
+      if (!group) {
+        group = [];
+        groups.set(key, group);
+      }
+      group.push(m);
+    }
     const g = this.g;
-    const at = markerPosition(m.angle, this.width, this.height, INSET);
-    const size = m.kind === 'boss' ? 16 : m.kind === 'missile' ? 12 : 9 + 6 * m.strength;
-    const pulse = m.kind === 'missile' ? 0.75 + 0.25 * Math.sin(time / 60) : 1;
-    const color = m.kind === 'boss' ? 0xffc94a : m.kind === 'missile' ? 0xff8a3a : 0xff3b24;
-    const alpha = m.kind === 'monster' ? 0.35 + 0.6 * m.strength : 0.95 * pulse;
-    g.save();
-    g.translate(at.x, at.y);
-    // The marker's own direction on screen: up is ahead, so a marker at angle a points that way.
-    g.rotate(m.angle);
-    g.beginPath();
-    g.moveTo(0, -size);
-    g.lineTo(size * 0.8, size * 0.4);
-    g.lineTo(0, 0);
-    g.lineTo(-size * 0.8, size * 0.4);
-    g.closePath();
-    g.fillStyle = css(color, alpha);
-    g.strokeStyle = `rgba(0,0,0,${0.6 * alpha})`;
     g.lineWidth = 2;
-    g.stroke();
-    g.fill();
-    g.restore();
+    for (const key of [...groups.keys()].sort((p, q) => p - q)) {
+      const group = groups.get(key) as ThreatMarker[];
+      const first = group[0];
+      const pulse = first.kind === 'missile' ? 0.75 + 0.25 * Math.sin(time / 60) : 1;
+      const color =
+        first.kind === 'boss' ? 0xffc94a : first.kind === 'missile' ? 0xff8a3a : 0xff3b24;
+      const alpha = first.kind === 'monster' ? 0.35 + 0.6 * ((key % 100) / 8) : 0.95 * pulse;
+      g.beginPath();
+      for (const m of group) {
+        const at = markerPosition(m.angle, this.width, this.height, INSET);
+        const size = m.kind === 'boss' ? 16 : m.kind === 'missile' ? 12 : 9 + 6 * m.strength;
+        // The marker's own direction on screen: up is ahead, so a marker at angle a points that way.
+        const c = Math.cos(m.angle);
+        const s = Math.sin(m.angle);
+        const w = size * 0.8;
+        const h = size * 0.4;
+        g.moveTo(at.x + size * s, at.y - size * c);
+        g.lineTo(at.x + w * c - h * s, at.y + w * s + h * c);
+        g.lineTo(at.x, at.y);
+        g.lineTo(at.x - w * c - h * s, at.y - w * s + h * c);
+        g.closePath();
+      }
+      g.fillStyle = css(color, alpha);
+      g.strokeStyle = `rgba(0,0,0,${0.6 * alpha})`;
+      g.stroke();
+      g.fill();
+    }
   }
 
   /** The top-down minimap's picture and marks, with a cone for the view (spec: first-person-view / FP-20). */
@@ -343,19 +381,60 @@ export class Overlay {
     g.closePath();
     g.fill();
 
-    for (const m of minimapMarks(f.world, f.localId)) {
-      const [x, y] = at(m.x, m.y);
+    if (f.time < this.marksAt || f.time - this.marksAt >= MARKS_EVERY) {
+      this.marksAt = f.time;
+      this.paintMarks(f);
+    }
+    g.drawImage(this.marks, 0, 0, MAP_SIZE, MAP_SIZE);
+
+    // The god: an arrowhead along the view's direction, every frame.
+    const seat = f.world.players.findIndex((p) => p.id === f.localId);
+    const me = f.world.players[seat];
+    if (me?.alive) {
+      const [x, y] = at(me.x, me.y);
+      g.translate(x, y);
+      g.rotate(f.yaw);
+      g.beginPath();
+      g.moveTo(7, 0);
+      g.lineTo(-4.5, 4.5);
+      g.lineTo(-2, 0);
+      g.lineTo(-4.5, -4.5);
+      g.closePath();
+      g.fillStyle = css(SEAT_COLORS[seat % SEAT_COLORS.length]);
+      g.fill();
+      g.strokeStyle = '#ffffff';
+      g.lineWidth = 1.2;
+      g.stroke();
+    }
+    g.restore();
+  }
+
+  /** The minimap's marks but the god's own arrow, into their canvas (see MARKS_EVERY). */
+  private paintMarks(f: OverlayFrame): void {
+    const g = this.mg;
+    if (!g) return;
+    const size = MAP_SIZE * MAP_RESOLUTION;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.clearRect(0, 0, size, size);
+    g.setTransform(MAP_RESOLUTION, 0, 0, MAP_RESOLUTION, 0, 0);
+    const marks = minimapMarks(f.world, f.localId);
+    // The horde: one path, one fill.
+    g.fillStyle = '#ff5a40';
+    g.beginPath();
+    for (const m of marks)
+      if (m.kind === 'enemy')
+        g.rect(this.ox + m.x * this.k - 1.25, this.oy + m.y * this.k - 1.25, 2.5, 2.5);
+    g.fill();
+    for (const m of marks) {
+      const x = this.ox + m.x * this.k;
+      const y = this.oy + m.y * this.k;
       const seat = css(SEAT_COLORS[(m.seat ?? 0) % SEAT_COLORS.length]);
       switch (m.kind) {
-        case 'enemy':
-          g.fillStyle = '#ff5a40';
-          g.fillRect(x - 1.25, y - 1.25, 2.5, 2.5);
-          break;
         case 'elite':
-          this.dot(x, y, 3, '#ffcc33');
+          dot(g, x, y, 3, '#ffcc33');
           break;
         case 'gate':
-          this.ring(x, y, 5, '#9fdcff', 2);
+          ring(g, x, y, 5, '#9fdcff', 2);
           break;
         case 'merchant':
           g.fillStyle = '#ffc870';
@@ -368,62 +447,25 @@ export class Overlay {
           g.fill();
           break;
         case 'omen':
-          this.ring(x, y, 4.5, '#b07cff', 2);
-          this.dot(x, y, 2, '#b07cff');
+          ring(g, x, y, 4.5, '#b07cff', 2);
+          dot(g, x, y, 2, '#b07cff');
           break;
         case 'shrine':
-          this.ring(x, y, 4.5, '#fff0c0', 2);
+          ring(g, x, y, 4.5, '#fff0c0', 2);
           break;
         case 'boss':
-          this.dot(x, y, 5, '#ff3b1f');
-          this.ring(x, y, 5, '#ffffff', 1.5);
+          dot(g, x, y, 5, '#ff3b1f');
+          ring(g, x, y, 5, '#ffffff', 1.5);
           break;
         case 'fallen':
-          this.ring(x, y, 3.5, seat, 1.5);
+          ring(g, x, y, 3.5, seat, 1.5);
           break;
         case 'player':
-          this.dot(x, y, 3.5, seat);
-          this.ring(x, y, 3.5, 'rgba(0,0,0,0.8)', 1);
+          dot(g, x, y, 3.5, seat);
+          ring(g, x, y, 3.5, 'rgba(0,0,0,0.8)', 1);
           break;
-        case 'self': {
-          // An arrowhead along the view's direction.
-          g.save();
-          g.translate(x, y);
-          g.rotate(f.yaw);
-          g.beginPath();
-          g.moveTo(7, 0);
-          g.lineTo(-4.5, 4.5);
-          g.lineTo(-2, 0);
-          g.lineTo(-4.5, -4.5);
-          g.closePath();
-          g.fillStyle = seat;
-          g.fill();
-          g.strokeStyle = '#ffffff';
-          g.lineWidth = 1.2;
-          g.stroke();
-          g.restore();
-          break;
-        }
       }
     }
-    g.restore();
-  }
-
-  private dot(x: number, y: number, r: number, color: string): void {
-    const g = this.g;
-    g.fillStyle = color;
-    g.beginPath();
-    g.arc(x, y, r, 0, Math.PI * 2);
-    g.fill();
-  }
-
-  private ring(x: number, y: number, r: number, color: string, width: number): void {
-    const g = this.g;
-    g.strokeStyle = color;
-    g.lineWidth = width;
-    g.beginPath();
-    g.arc(x, y, r, 0, Math.PI * 2);
-    g.stroke();
   }
 
   private hint(): void {
@@ -443,4 +485,26 @@ export class Overlay {
     g.fillStyle = '#f1d9a0';
     g.fillText(text, x, y + 1);
   }
+}
+
+function dot(g: CanvasRenderingContext2D, x: number, y: number, r: number, color: string): void {
+  g.fillStyle = color;
+  g.beginPath();
+  g.arc(x, y, r, 0, Math.PI * 2);
+  g.fill();
+}
+
+function ring(
+  g: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  r: number,
+  color: string,
+  width: number,
+): void {
+  g.strokeStyle = color;
+  g.lineWidth = width;
+  g.beginPath();
+  g.arc(x, y, r, 0, Math.PI * 2);
+  g.stroke();
 }

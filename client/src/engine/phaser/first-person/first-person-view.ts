@@ -41,7 +41,7 @@ import { QUALITY, cameraFar } from './quality';
 import { LookState, nearFigure, relativeAngle } from './view-math';
 import { GroundMarks } from './ground-marks';
 import { BattleMarks } from '../battle-marks';
-import { LATE_LAYER, PostChain } from './post';
+import { PostChain } from './post';
 import { SolidProps } from './props-3d';
 import { FacingMemory, turnFacing, wholeFacing } from './facing';
 import { Growth } from './growth';
@@ -183,6 +183,8 @@ export class FirstPersonView {
   private readonly root: HTMLDivElement;
   private readonly renderer: THREE.WebGLRenderer;
   private readonly scene3 = new THREE.Scene();
+  /** Warnings and enemy missiles: drawn after the glow is taken (post.ts, D13). */
+  private readonly late3 = new THREE.Scene();
   private readonly camera: THREE.PerspectiveCamera;
   private readonly uniforms = viewUniforms();
   private readonly billboards: Billboards;
@@ -226,6 +228,15 @@ export class FirstPersonView {
   private width = 0;
   private height = 0;
   private ratio = 0;
+  /**
+   * The parent's size changed since `fit` read it. Reading it every frame forced the page's layout every frame
+   * (spec: first-person-view / FP-70); where the browser cannot tell (tests), it is read every frame as before.
+   */
+  private resized = true;
+  private readonly sizes =
+    typeof ResizeObserver === 'undefined'
+      ? undefined
+      : new ResizeObserver(() => (this.resized = true));
   private pruned = 0;
   private readonly eyeLevel: EyeLevelSheets;
   /** The god's hands (spec: first-person-view / the god's hands in first person). */
@@ -255,6 +266,7 @@ export class FirstPersonView {
   };
 
   constructor(private readonly o: FirstPersonOptions) {
+    this.sizes?.observe(o.parent);
     this.root = document.createElement('div');
     this.root.style.cssText = 'position:absolute;inset:0;display:none;overflow:hidden';
     this.root.dataset['testid'] = 'first-person';
@@ -288,7 +300,7 @@ export class FirstPersonView {
       return source ? [source.width, source.height] : undefined;
     });
     this.eyeLevel.maxSize = this.renderer.capabilities.maxTextureSize;
-    this.billboards = new Billboards(this.scene3, this.uniforms, anisotropy, (key) =>
+    this.billboards = new Billboards(this.scene3, this.late3, this.uniforms, anisotropy, (key) =>
       key.includes('__fp') ? this.eyeLevel.normals(key) : o.normalsOf?.(key),
     );
     this.solid = new SolidProps(this.scene3, this.uniforms);
@@ -301,8 +313,7 @@ export class FirstPersonView {
     this.battleMarks = new GroundMarks(this.uniforms, BATTLE_MARK_LIFT);
     this.scene3.add(this.battleMarks.mesh);
     this.scene3.add(this.decals.mesh);
-    this.warnings.mesh.layers.set(LATE_LAYER);
-    this.scene3.add(this.warnings.mesh);
+    this.late3.add(this.warnings.mesh);
     this.scene3.add(this.marks.mesh);
     this.scene3.add(this.fx.mesh);
     this.mouse = new MouseLook(canvas, o.look, o.onRelease);
@@ -474,9 +485,16 @@ export class FirstPersonView {
     this.lights.end(this.uniforms, view, dirX, dirY, this.quality.far);
     const hands = this.handsDraw(f, me, eyeX, eyeY, dirX, dirY);
     const aspect = this.camera.aspect;
-    this.post.render(this.renderer, this.scene3, this.camera, this.quality.glow, (renderer) => {
-      if (hands) this.hands.render(renderer, aspect, hands);
-    });
+    this.post.render(
+      this.renderer,
+      this.scene3,
+      this.late3,
+      this.camera,
+      this.quality.glow,
+      (renderer) => {
+        if (hands) this.hands.render(renderer, aspect, hands);
+      },
+    );
 
     const halfFov = Math.atan(Math.tan((FOV * Math.PI) / 360) * this.camera.aspect);
     const boss = world.boss && !world.boss.dead ? world.boss : undefined;
@@ -581,9 +599,11 @@ export class FirstPersonView {
 
   /** Matches the canvases to the game's element and the quality's pixel ratio. */
   private fit(): void {
+    const ratio = Math.min(window.devicePixelRatio || 1, this.quality.ratio);
+    if (this.sizes && !this.resized && ratio === this.ratio) return;
+    this.resized = false;
     const width = this.o.parent.clientWidth;
     const height = this.o.parent.clientHeight;
-    const ratio = Math.min(window.devicePixelRatio || 1, this.quality.ratio);
     if (width === this.width && height === this.height && ratio === this.ratio) return;
     this.width = width;
     this.height = height;
@@ -1465,6 +1485,7 @@ export class FirstPersonView {
   }
 
   destroy(): void {
+    this.sizes?.disconnect();
     this.mouse.destroy();
     this.billboards.dispose();
     this.solid.dispose();
