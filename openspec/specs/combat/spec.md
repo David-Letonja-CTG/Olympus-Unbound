@@ -6,7 +6,7 @@ Defines how the player's weapons and abilities damage enemies, how damage and st
 ## Requirements
 
 ### Requirement: Automatic weapons
-Every weapon the player holds SHALL attack automatically on its own cooldown, without input, using the targeting of its behavior (nearest enemy, around the player, orbiting, or random enemies in range). A weapon with no valid target SHALL NOT waste its effect where targeting requires a target.
+Every weapon the player holds SHALL attack automatically on its own cooldown, without input, using the targeting of its behavior (nearest enemy, around the player, orbiting, or random enemies in range). A weapon with no valid target SHALL NOT waste its effect where targeting requires a target. When the player's input carries an aim direction (first person with Aim set to Where I look), missiles, sweeps, chains and strikes SHALL follow that direction instead of the nearest enemy, as the first-person view's aiming requires; attacks all around the player SHALL NOT change. Without an aim direction, targeting SHALL be exactly as before.
 
 #### Scenario: Starting weapon
 - **WHEN** a run starts as `zeus` and an enemy comes within range
@@ -15,6 +15,14 @@ Every weapon the player holds SHALL attack automatically on its own cooldown, wi
 #### Scenario: No enemies
 - **WHEN** no enemy is within range of `thunder_spear`
 - **THEN** it fires in the player's facing direction
+
+#### Scenario: Aimed by the player
+- **WHEN** the player's input carries an aim toward the west and the nearest enemy stands to the east
+- **THEN** `thunder_spear` fires west
+
+#### Scenario: An aim that finds nothing
+- **WHEN** the player's input carries an aim and no enemy stands in the aim cone within the chain's range
+- **THEN** the chain does not fire and tries again soon, as when no enemy is near
 
 ### Requirement: One damage pipeline
 All player damage SHALL be calculated by one rule: weapon damage × might × the matching element bonus × critical multiplier (when the hit is critical) × the target's damage-taken modifiers. Critical hits SHALL be rolled with the seeded random source using the weapon's and player's critical chance.

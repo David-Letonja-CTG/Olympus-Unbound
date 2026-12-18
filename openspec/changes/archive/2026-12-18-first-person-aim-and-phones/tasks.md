@@ -37,5 +37,5 @@
 
 ## 5. Validation and release
 
-- [ ] 5.1 Each PR: `npm run check`, `npm run e2e`, `openspec validate first-person-aim-and-phones --strict`, the changed files reviewed against the scenarios and hard rules, playtest in the browser at Low and High.
-- [ ] 5.2 Archive the change in PR 4 on green CI; merge; release; check the live site serves the new build.
+- [x] 5.1 Each PR: `npm run check`, `npm run e2e`, `openspec validate first-person-aim-and-phones --strict`, the changed files reviewed against the scenarios and hard rules, playtest in the browser at Low and High.
+- [x] 5.2 Archive the change in PR 4 on green CI; merge; release; check the live site serves the new build.
