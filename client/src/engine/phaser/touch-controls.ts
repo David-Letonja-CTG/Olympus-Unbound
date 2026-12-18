@@ -40,7 +40,11 @@ export function followThumb(
 }
 
 type Button = 'ability' | 'dash' | 'sprint';
-type Binding = { readonly kind: 'stick' } | { readonly kind: 'button'; readonly button: Button };
+type Binding =
+  | { readonly kind: 'stick' }
+  | { readonly kind: 'button'; readonly button: Button }
+  /** A finger turning the first-person view, and where it was last. */
+  | { readonly kind: 'look'; x: number; y: number };
 
 const ICONS: Record<Button, string> = {
   // A burst of divine power.
@@ -73,6 +77,9 @@ export class TouchControls {
   private readonly held = new Set<Button>();
   private readonly tapped = new Set<Button>();
   private sprintOn = false;
+  /** In first person a finger on the right half, away from the buttons, turns the view (FP-62). */
+  private lookOn = false;
+  private readonly lookMove = { x: 0, y: 0 };
   private readonly abilitySeconds: HTMLElement;
   private shown = { share: -1, seconds: -1, tired: false };
 
@@ -144,6 +151,28 @@ export class TouchControls {
     this.shown = { share, seconds, tired: !dashReady };
   }
 
+  /**
+   * Switches look fingers on (first person) or off (top-down): a finger on the right half away from the buttons turns
+   * the view while on, and does nothing while off (spec: first-person-view / FP-62, phone-play / touch controls).
+   */
+  setLook(on: boolean): void {
+    if (on === this.lookOn) return;
+    this.lookOn = on;
+    if (on) return;
+    for (const [id, binding] of [...this.bindings])
+      if (binding.kind === 'look') this.bindings.delete(id);
+    this.lookMove.x = 0;
+    this.lookMove.y = 0;
+  }
+
+  /** How far the look finger moved (CSS pixels) since the last call; the view turns by it each frame. */
+  takeLook(): { x: number; y: number } {
+    const move = { x: this.lookMove.x, y: this.lookMove.y };
+    this.lookMove.x = 0;
+    this.lookMove.y = 0;
+    return move;
+  }
+
   /** The simulation has stepped with the current input: latched taps are used up. */
   consumeTaps(): void {
     this.tapped.clear();
@@ -177,8 +206,13 @@ export class TouchControls {
       }
       return;
     }
+    // The right half: in first person one finger there turns the view (a second one is ignored); top-down, nothing.
+    if (local.x > this.element.clientWidth / 2 && this.element.clientWidth > 0) {
+      if (this.lookOn && ![...this.bindings.values()].some((b) => b.kind === 'look'))
+        this.bind(event, { kind: 'look', x: local.x, y: local.y });
+      return;
+    }
     // The stick: one thumb on the left half; a second thumb there is ignored.
-    if (local.x > this.element.clientWidth / 2 && this.element.clientWidth > 0) return;
     if ([...this.bindings.values()].some((b) => b.kind === 'stick')) return;
     this.bind(event, { kind: 'stick' });
     this.base = local;
@@ -189,7 +223,17 @@ export class TouchControls {
   };
 
   private readonly onMove = (event: PointerEvent) => {
-    if (this.bindings.get(event.pointerId)?.kind !== 'stick') return;
+    const binding = this.bindings.get(event.pointerId);
+    if (binding?.kind === 'look') {
+      event.preventDefault();
+      const at = this.local(event);
+      this.lookMove.x += at.x - binding.x;
+      this.lookMove.y += at.y - binding.y;
+      binding.x = at.x;
+      binding.y = at.y;
+      return;
+    }
+    if (binding?.kind !== 'stick') return;
     event.preventDefault();
     const thumb = this.local(event);
     this.base = followThumb(this.base.x, this.base.y, thumb.x, thumb.y, STICK_RADIUS);
@@ -217,6 +261,7 @@ export class TouchControls {
       this.stick.classList.remove('active');
       return;
     }
+    if (binding.kind === 'look') return;
     this.held.delete(binding.button);
     this.buttons.get(binding.button)?.classList.remove('pressed');
   }

@@ -153,6 +153,16 @@ export class InputReader {
     return Math.max(-1, Math.min(1, keys + pad));
   }
 
+  /** Touch look fingers on (first person) or off (spec: first-person-view / FP-62). */
+  set touchLook(on: boolean) {
+    this.touch?.setLook(on);
+  }
+
+  /** How far the touch look finger moved (CSS pixels) since the last frame. */
+  takeTouchLook(): { x: number; y: number } {
+    return this.touch?.takeLook() ?? { x: 0, y: 0 };
+  }
+
   /** What the touch buttons show of the HUD: the ability's cooldown and whether a dash is affordable. */
   showHud(abilityRemaining: number, abilityCooldown: number, dashReady: boolean): void {
     this.touch?.showHud(abilityRemaining, abilityCooldown, dashReady);

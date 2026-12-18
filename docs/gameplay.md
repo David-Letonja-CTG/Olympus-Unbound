@@ -35,11 +35,12 @@ The game as the player experiences it. Numbers live in `client/src/content/` and
 | Pause / resume | Esc or P | Start | the pause button at the top left |
 | Choose an upgrade | 1–3, or arrows/W/S + Enter/Space, or mouse | d-pad + A | tap it |
 | Your build (weapons, upgrades, fusions) | Tab, or click the ⬡ button above the ability | Back / Select | the ⬡ button beside pause |
-| Switch between first person and top-down | V | (the settings) | (top-down only) |
+| Switch between first person and top-down | V | (the settings) | (the settings) |
+| Look around (first person) | the mouse, or the arrows beside W/S | right stick | drag a finger on the right half |
 
 The game pauses by itself when the window loses focus or the tab is hidden (not in a room's run).
 
-**First person.** Settings (or the pause menu) → **View: First person** shows the run through your god's eyes, and it can be switched at any moment, also mid-run: press **V** to switch between first person and top-down. It is offered with a keyboard or gamepad, for one player at a screen (not on touch devices or in local co-op; in a room, everyone chooses their own view).
+**First person.** Settings (or the pause menu) → **View: First person** shows the run through your god's eyes, and it can be switched at any moment, also mid-run: press **V** to switch between first person and top-down. It is offered to one player at a screen, on a computer or a phone (not in local co-op; in a room, everyone chooses their own view). On a phone, the left thumb walks with the stick along the view, and a finger dragged anywhere on the right half, away from the buttons, turns the view, faster with a higher **Look speed**; a finger that starts on a button never turns it. There is no click hint and nothing to hold.
 
 Grass and reeds sway round your feet and stones lie on the bare earth. The realms stand round you as solid shapes: columns with their capitals, statues, trees swaying in the wind, altars and braziers with their fires, the Labyrinth's walls too tall to look over.
 
@@ -72,6 +73,7 @@ Your god's own arms and weapon are drawn low in the view: the weapon in the righ
 
 - **The stick** follows your thumb: half a drag walks at half speed, and the rim is full speed. Dragging past the rim pulls the stick along, so turning back is quick. Lift the thumb and your god stops.
 - **Each finger** drives only what it first touched, so you can hold the stick and tap Dash with the other thumb.
+- **First person** works by touch too: the stick walks along the view, and dragging on the right half looks around (in top-down, a finger there does nothing).
 - **No zoom:** the game never zooms by pinch or double tap, in menus or in a run. During a run the page also does not scroll or refresh under your thumbs.
 - **A keyboard or gamepad** connected to the phone still works.
 - **Co-op:** local co-op on one screen is not offered on a touch-only device. Rooms (Co-op → create or join by code) work by touch.

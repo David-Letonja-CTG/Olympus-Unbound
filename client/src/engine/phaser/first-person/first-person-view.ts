@@ -123,6 +123,11 @@ export interface FirstPersonOptions {
   readonly aimCone: number;
   /** The player let go of the mouse while it was held (Escape): a solo run pauses. */
   readonly onRelease: () => void;
+  /**
+   * The player looks with a finger (a touch device): no pointer hold and no hint to click; the scene turns the view
+   * from the touch controls instead (spec: first-person-view / FP-62).
+   */
+  readonly touch?: boolean;
 }
 
 /** What the view shows besides the world (the game's settings). */
@@ -241,6 +246,8 @@ export class FirstPersonView {
   private readonly eyeLevel: EyeLevelSheets;
   /** The god's hands (spec: first-person-view / the god's hands in first person). */
   private readonly hands: HandsView;
+  /** The player looks with a finger (FP-62). */
+  private readonly touch: boolean;
   private readonly handsMotion = handsMotion();
   private readonly strikes = strikeClock();
   private readonly files = new Map<string, AssetFile>();
@@ -316,7 +323,8 @@ export class FirstPersonView {
     this.late3.add(this.warnings.mesh);
     this.scene3.add(this.marks.mesh);
     this.scene3.add(this.fx.mesh);
-    this.mouse = new MouseLook(canvas, o.look, o.onRelease);
+    this.mouse = new MouseLook(canvas, o.look, o.onRelease, !o.touch);
+    this.touch = !!o.touch;
     for (const file of o.manifest.files) this.files.set(file.id, file);
     this.hands = new HandsView(this.uniforms);
   }
@@ -332,6 +340,11 @@ export class FirstPersonView {
       // Effects caught while hidden would burst all at once when the view comes back.
       this.effects.clear();
     }
+  }
+
+  /** Look speed, from the settings: a touch drag turns the view by it too. */
+  get lookSpeed(): number {
+    return this.mouse.speed;
   }
 
   configure(settings: FirstPersonSettings): void {
@@ -508,7 +521,7 @@ export class FirstPersonView {
       yaw,
       halfFov,
       time,
-      hint: f.playing && !this.mouse.held,
+      hint: f.playing && !this.mouse.held && !this.touch,
       bars: this.screenBars(view),
       labels: this.screenLabels(view),
       hurt: Math.min(1, this.effects.hurt / 0.3),

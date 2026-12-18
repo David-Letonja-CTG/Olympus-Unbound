@@ -12,6 +12,7 @@
 //   PERF_DEVICE=desktop PERF_VIEW=first-person PERF_CPU=1 node scripts/perf/phone.mjs
 //                         # a 1280 × 720 desktop window (mouse, no touch), in the first-person view
 //                         # (spec: first-person-view / quality and performance)
+//   PERF_VIEW=first-person node scripts/perf/phone.mjs   # first person on a phone (spec: phone-play)
 //
 // Emulation is not a phone: the GPU is this machine's, so treat the numbers as a check of the CPU side (the
 // simulation, the views, the light map's drawing calls), and try a real phone before trusting them.

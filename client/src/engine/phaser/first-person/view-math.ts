@@ -18,6 +18,11 @@ export const START_YAW = -Math.PI / 2;
 export const TURN_SPEED = 2.6;
 /** Radians per CSS pixel of mouse movement at Look speed 1. */
 export const MOUSE_TURN = 0.0024;
+/**
+ * Radians per CSS pixel of a touch look drag at Look speed 1: a drag across the right half of a phone (about 400 px)
+ * turns the view about half round (spec: first-person-view / FP-62).
+ */
+export const TOUCH_TURN = 0.0075;
 /** The view tilts at most this far up or down (the realm is flat). */
 export const MAX_PITCH = 0.35;
 
@@ -44,6 +49,12 @@ export function turn(look: LookState, dYaw: number, dPitch = 0): void {
   if (yaw < -Math.PI) yaw += Math.PI * 2 * Math.ceil((-Math.PI - yaw) / (Math.PI * 2));
   look.yaw = yaw;
   look.pitch = Math.max(-MAX_PITCH, Math.min(MAX_PITCH, look.pitch + dPitch));
+}
+
+/** Turns and tilts the view by a touch look drag of `dx, dy` CSS pixels at Look speed `speed` (FP-62). */
+export function touchTurn(look: LookState, dx: number, dy: number, speed: number): void {
+  if (dx === 0 && dy === 0) return;
+  turn(look, dx * TOUCH_TURN * speed, -dy * TOUCH_TURN * speed);
 }
 
 /** The signed angle from the view's direction to a world bearing, in −π..π (negative: to the left). */

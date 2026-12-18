@@ -17,7 +17,7 @@ import { FigureLighting, moonlight, queueNormals } from './figure-lighting';
 import { Ambience } from './ambience';
 import { Effects } from './effects';
 import type { FirstPersonSettings, FirstPersonView } from './first-person/first-person-view';
-import { LookState, TURN_SPEED, turn } from './first-person/view-math';
+import { LookState, TURN_SPEED, touchTurn, turn } from './first-person/view-math';
 import { GroundBuilder } from './ground-canvas';
 import { InputReader } from './input';
 import { CORNER_MINIMAP_TOP, Minimap } from './minimap';
@@ -292,6 +292,8 @@ export class ArenaScene extends Phaser.Scene {
     if (this.game.canvas.style.visibility !== visibility)
       this.game.canvas.style.visibility = visibility;
     this.input$.view = on ? this.host.look : undefined;
+    // A finger on the right half turns the view only in first person (spec: phone-play / touch controls).
+    this.input$.touchLook = on;
     // Weapons aim where the view looks only in first person (spec: first-person-view / aiming where the player looks).
     this.input$.aimWhereLooking = on && this.host.settings().aim === 'look';
     return on;
@@ -327,6 +329,7 @@ export class ArenaScene extends Phaser.Scene {
       look: this.host.look,
       tokenSprite: event?.currency.sprite,
       aimCone: driver.index.content.balance.aim.cone,
+      touch: this.host.controls.includes('touch'),
       // Letting go of the mouse pauses a solo run, like Escape in the top-down view (spec: FP-14).
       onRelease: () => {
         this.input$.reset();
@@ -356,6 +359,9 @@ export class ArenaScene extends Phaser.Scene {
     if (firstPerson && this.firstPerson) {
       // Arrows and a gamepad's right stick turn the view; the mouse turns it while held (spec: FP-12, FP-13).
       if (playing) turn(this.host.look, this.input$.turnInput() * TURN_SPEED * dt);
+      // A finger dragged on the right half turns the view by the Look speed (spec: FP-62, FP-63).
+      const drag = this.input$.takeTouchLook();
+      if (playing) touchTurn(this.host.look, drag.x, drag.y, this.firstPerson.lookSpeed);
       // A menu (pause, level-up, shop) needs the pointer: let it go; a click on the view takes it back.
       if (!playing) this.firstPerson.mouse.release();
       this.firstPerson.mouse.enabled = playing;

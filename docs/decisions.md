@@ -221,6 +221,7 @@ The owner asked for first person (`add-first-person-view`) and chose it as an **
   - monsters near the god keep a minimum brightness;
   - markers at the screen's edges show threats out of view.
 - **Where it is offered:** one player at a screen with a keyboard or a gamepad. It is not offered on touch devices or in local co-op. In a room, each player chooses their own view.
+  - *Amended 2026-12-18 (`first-person-aim-and-phones`): on phones too.* The owner asked for first person on phones. On a touch device a finger dragged on the right half of the screen, away from the buttons, turns the view (the touch controls' look mode); the stick moves along the view as on a keyboard. Measured on an emulated phone at Low (CPU slowed 4×), first person runs at 51–55 fps, faster than top-down there, so Low needs no change. Local co-op stays top-down.
 - *Amended 2026-12-17 (`first-person-aim-and-phones`): aiming by looking.* The owner asked for weapons that aim and fire where the player looks. An **Aim** setting (Automatic by default, or Where I look) puts the view's direction into the player's input as `aim`, a world angle. Missiles, sweeps, chains and strikes follow it; novas and orbits do not. This is the one place first person reaches the rules. The aim is part of the input, so runs stay deterministic (D5), a room's host plays each guest's own aim (D16, protocol version 4), and a run without an aim is unchanged bit for bit. Top-down, bots and companions keep automatic aim.
 
 *Alternatives considered:*

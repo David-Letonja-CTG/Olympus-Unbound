@@ -9,7 +9,6 @@ import {
   ViewMode,
 } from '../../engine';
 import { Progression } from '../core/progression';
-import { TouchScreen } from '../core/touch-screen';
 
 const QUALITY_LABEL: Record<GraphicsQuality, string> = {
   low: 'Low',
@@ -29,7 +28,7 @@ const AIM_LABEL: Record<AimMode, string> = {
 
 /**
  * Sound, screen shake, damage numbers, graphics quality, the view and its aim; used by the settings screen and the pause menu.
- * The view (first person) is not offered on touch devices (spec: first-person-view / choosing the view).
+ * The view is offered on every device, touch included (spec: first-person-view / FP-4).
  */
 @Component({
   selector: 'app-settings-controls',
@@ -113,59 +112,57 @@ const AIM_LABEL: Record<AimMode, string> = {
         }
       </div>
     </div>
-    @if (!touch()) {
+    <div class="row quality">
+      <span id="view-label">View</span>
+      <div class="segments" role="radiogroup" aria-labelledby="view-label">
+        @for (v of views; track v) {
+          <button
+            type="button"
+            role="radio"
+            [attr.aria-checked]="s.view === v"
+            [class.on]="s.view === v"
+            [attr.data-testid]="'view-' + v"
+            (click)="progression.updateSettings({ view: v })"
+          >
+            {{ viewLabel[v] }}
+          </button>
+        }
+      </div>
+    </div>
+    @if (s.view === 'first-person') {
+      <div class="row">
+        <label for="look">Look speed</label>
+        <input
+          id="look"
+          type="range"
+          [min]="look.min * 100"
+          [max]="look.max * 100"
+          step="5"
+          data-testid="look-speed"
+          [value]="round(s.lookSpeed * 100)"
+          (input)="
+            progression.updateSettings({ lookSpeed: $any($event.target).valueAsNumber / 100 })
+          "
+        />
+        <span class="value">{{ round(s.lookSpeed * 100) }}%</span>
+      </div>
       <div class="row quality">
-        <span id="view-label">View</span>
-        <div class="segments" role="radiogroup" aria-labelledby="view-label">
-          @for (v of views; track v) {
+        <span id="aim-label">Aim</span>
+        <div class="segments" role="radiogroup" aria-labelledby="aim-label">
+          @for (a of aims; track a) {
             <button
               type="button"
               role="radio"
-              [attr.aria-checked]="s.view === v"
-              [class.on]="s.view === v"
-              [attr.data-testid]="'view-' + v"
-              (click)="progression.updateSettings({ view: v })"
+              [attr.aria-checked]="s.aim === a"
+              [class.on]="s.aim === a"
+              [attr.data-testid]="'aim-' + a"
+              (click)="progression.updateSettings({ aim: a })"
             >
-              {{ viewLabel[v] }}
+              {{ aimLabel[a] }}
             </button>
           }
         </div>
       </div>
-      @if (s.view === 'first-person') {
-        <div class="row">
-          <label for="look">Look speed</label>
-          <input
-            id="look"
-            type="range"
-            [min]="look.min * 100"
-            [max]="look.max * 100"
-            step="5"
-            data-testid="look-speed"
-            [value]="round(s.lookSpeed * 100)"
-            (input)="
-              progression.updateSettings({ lookSpeed: $any($event.target).valueAsNumber / 100 })
-            "
-          />
-          <span class="value">{{ round(s.lookSpeed * 100) }}%</span>
-        </div>
-        <div class="row quality">
-          <span id="aim-label">Aim</span>
-          <div class="segments" role="radiogroup" aria-labelledby="aim-label">
-            @for (a of aims; track a) {
-              <button
-                type="button"
-                role="radio"
-                [attr.aria-checked]="s.aim === a"
-                [class.on]="s.aim === a"
-                [attr.data-testid]="'aim-' + a"
-                (click)="progression.updateSettings({ aim: a })"
-              >
-                {{ aimLabel[a] }}
-              </button>
-            }
-          </div>
-        </div>
-      }
     }
   `,
   styles: `
@@ -250,7 +247,6 @@ export class SettingsControls {
   protected readonly look = LOOK_SPEED;
   protected readonly aims = AIM_MODES;
   protected readonly aimLabel = AIM_LABEL;
-  protected readonly touch = inject(TouchScreen).touch;
 
   protected round(n: number): number {
     return Math.round(n);
