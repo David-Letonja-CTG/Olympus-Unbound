@@ -15,7 +15,7 @@ export class MouseLook {
   /** The hold was lost (or the view hidden): take it back when turning is enabled again. */
   private regain = false;
   private readonly onClick = () => {
-    if (this.on) this.take();
+    if (this.on && this.pointer) this.take();
   };
   private readonly onMove = (event: MouseEvent) => {
     if (!this.held || !this.enabled) return;
@@ -38,6 +38,8 @@ export class MouseLook {
     private readonly element: HTMLElement,
     private readonly look: LookState,
     private readonly onRelease: () => void,
+    /** False on a touch device: a tap is not a request to hold the pointer (spec: FP-62). */
+    private readonly pointer = true,
   ) {
     element.addEventListener('click', this.onClick);
     document.addEventListener('mousemove', this.onMove);
@@ -50,7 +52,7 @@ export class MouseLook {
   }
 
   set enabled(on: boolean) {
-    if (on && !this.on && this.regain) this.take();
+    if (on && !this.on && this.regain && this.pointer) this.take();
     this.on = on;
   }
 

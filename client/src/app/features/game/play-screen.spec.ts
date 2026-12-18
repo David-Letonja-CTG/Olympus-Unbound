@@ -461,6 +461,20 @@ describe('PlayScreen on a phone (spec: phone-play)', () => {
     expect(el.querySelector('[data-testid=touch-pause]')).toBeNull();
   });
 
+  it('offers first person and its settings in the pause menu (spec: first-person-view, FP-4)', async () => {
+    const { el, update, session } = await setup(undefined, undefined, phone());
+    expect(session.options?.firstPerson).toBe(true);
+    await update({ type: 'hud', hud });
+    await update({ type: 'paused' });
+    const view = el.querySelector<HTMLButtonElement>('[data-testid=view-first-person]');
+    expect(view).toBeTruthy();
+    view?.click();
+    await update();
+    expect(TestBed.inject(Progression).settings().view).toBe('first-person');
+    expect(el.querySelector('[data-testid=look-speed]')).toBeTruthy();
+    expect(el.querySelector('[data-testid=aim-look]')).toBeTruthy();
+  });
+
   it('has no touch controls or pause button on a computer', async () => {
     const { el, update, session } = await setup();
     expect(session.options?.local).toBeUndefined();

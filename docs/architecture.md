@@ -197,7 +197,7 @@ ground image + grain → marble plazas → cliff shadow → decorations → shad
 
 ### The first-person view (D24)
 
-`FirstPersonView` (`engine/phaser/first-person/`, the only code that imports Three.js) draws the same `WorldFrame` from the local god's eyes when the `view` setting is first person and the session allows it (`firstPerson`: one player at the screen, not touch).
+`FirstPersonView` (`engine/phaser/first-person/`, the only code that imports Three.js) draws the same `WorldFrame` from the local god's eyes when the `view` setting is first person and the session allows it (`firstPerson`: one player at the screen, on any device). On a touch device, `TouchControls` has a look mode while first person is drawn: a finger landing on the right half away from the buttons becomes a look finger, its drag adds up in CSS pixels, and the arena scene drains it each frame into the look (`touchTurn`, Look speed × `TOUCH_TURN`); the view takes no pointer hold and shows no click hint.
 
 - **Loading:** `ArenaScene` loads the module with a dynamic `import()` (`loadFirstPerson`, its own chunk). The session starts the load while the art loads when the run will open in first person.
 - **Switching:** `chooseView` runs every frame:
@@ -400,6 +400,7 @@ Targets: 60 fps at 1080p with ~300 enemies at High. Measured 2026-10-11 (GTX 166
   - Tried and dropped: a finer neighbour index for separation (the run stays the same only if neighbours are met in the grid's order; in a packed horde the index scanned as many monsters and ran 2.5× slower), collecting neighbours without a callback (slower: the callback is inlined), and keeping the grid's buckets between steps (no gain). The simulation is unchanged, bit for bit (`sim/determinism.spec.ts`).
   - Where the rest goes: without the 2D overlay the view would reach about 50 fps, and with no 3D drawing about 53. The overlay costs as much in the browser's painting of a full-screen canvas each frame as in drawing it. Separation takes about 40% of a step in a packed horde, and a slow frame runs two steps. The next steps would be drawing the overlay with WebGL, packing the monsters' sheets into fewer textures, and a cheaper separation that changes the run.
   - Top-down did not slow down: High 24.9 fps, Low 38.2, a phone at Low 43.7.
+- First person on a phone (`PERF_VIEW=first-person node scripts/perf/phone.mjs`, measured 2026-12-18: an emulated phone held sideways, CPU slowed 4×, Low, 285–371 enemies, three runs): 51.1–55.1 fps, median frame 16.7 ms, 95th percentile 33.4 ms. Top-down on the same phone ran at 40 fps. Low is draw distance, resolution and lights already cut down, so it needed no further tuning (the bar was a median under 33 ms).
 
 ## The game server (D21)
 

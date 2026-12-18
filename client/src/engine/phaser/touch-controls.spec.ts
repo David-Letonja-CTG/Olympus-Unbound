@@ -139,6 +139,53 @@ describe('TouchControls', () => {
     expect(controls.read().moveX).toBeCloseTo(1);
   });
 
+  it('FP-62: in first person a finger on the right half turns the view by its drag', () => {
+    controls.setLook(true);
+    pointer('pointerdown', 4, 600, 200);
+    pointer('pointermove', 4, 640, 190);
+    pointer('pointermove', 4, 660, 195);
+    expect(controls.takeLook()).toEqual({ x: 60, y: -5 });
+    // Drained: the next frame starts from nothing.
+    expect(controls.takeLook()).toEqual({ x: 0, y: 0 });
+    // It is no stick.
+    expect(controls.read().moveX).toBe(0);
+    pointer('pointerup', 4, 660, 195);
+    pointer('pointermove', 4, 700, 195);
+    expect(controls.takeLook()).toEqual({ x: 0, y: 0 });
+  });
+
+  it('FP-63: moves with the stick and looks with the other thumb at once', () => {
+    controls.setLook(true);
+    pointer('pointerdown', 1, 120, 300);
+    pointer('pointerdown', 2, 600, 200);
+    pointer('pointermove', 1, 120, 300 - STICK_RADIUS);
+    pointer('pointermove', 2, 560, 200);
+    expect(controls.read().moveY).toBeCloseTo(-1);
+    expect(controls.takeLook()).toEqual({ x: -40, y: 0 });
+  });
+
+  it('FP-64: a finger that lands on a button and slides off does not turn the view', () => {
+    controls.setLook(true);
+    pointer('pointerdown', 2, 700, 380, button('dash'));
+    pointer('pointermove', 2, 500, 200);
+    pointer('pointerup', 2, 500, 200);
+    expect(controls.read().dash).toBe(true);
+    expect(controls.takeLook()).toEqual({ x: 0, y: 0 });
+  });
+
+  it('ignores a finger on the right half in the top-down view, and lets the look go when it switches back', () => {
+    pointer('pointerdown', 4, 600, 200);
+    pointer('pointermove', 4, 700, 200);
+    expect(controls.takeLook()).toEqual({ x: 0, y: 0 });
+    pointer('pointerup', 4, 700, 200);
+    controls.setLook(true);
+    pointer('pointerdown', 5, 600, 200);
+    pointer('pointermove', 5, 650, 200);
+    controls.setLook(false);
+    pointer('pointermove', 5, 700, 200);
+    expect(controls.takeLook()).toEqual({ x: 0, y: 0 });
+  });
+
   it('lets go of everything on reset, keeping sprint', () => {
     pointer('pointerdown', 3, 760, 260, button('sprint'));
     pointer('pointerup', 3, 760, 260);

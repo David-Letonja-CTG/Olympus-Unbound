@@ -29,11 +29,11 @@
 
 ## 4. First person on phones (PR 4)
 
-- [ ] 4.1 `TouchControls` look mode: a finger outside the stick's half and the buttons becomes a look finger whose drag is drained each frame; buttons keep their fingers. Verify: touch-controls unit tests (FP-62, FP-64, top-down ignores it).
-- [ ] 4.2 The arena scene turns and tilts `host.look` from the touch drag by the Look speed; no pointer lock or click hint on touch. Verify: unit test of the look conversion; FP-63 in the running game under phone emulation.
-- [ ] 4.3 First person is offered on touch: `PlayScreen.firstPersonOffered()`, the settings' View (and Aim) on touch. Verify: settings and play-screen component tests (FP-4).
-- [ ] 4.4 The perf script measures first person on a phone; tune Low for phones in first person if the median is above 33 ms. Verify: the phone-play scenario "A full horde in first person on a phone"; numbers in `docs/architecture.md`.
-- [ ] 4.5 Docs: `docs/gameplay.md` (touch look), `docs/architecture.md` (touch input in first person). Verify: `npm run check`, `npm run e2e` (a phone e2e step: first person offered and the view turns by a drag).
+- [x] 4.1 `TouchControls` look mode: a finger outside the stick's half and the buttons becomes a look finger whose drag is drained each frame; buttons keep their fingers. Verify: touch-controls unit tests (FP-62, FP-64, top-down ignores it).
+- [x] 4.2 The arena scene turns and tilts `host.look` from the touch drag by the Look speed; no pointer lock or click hint on touch. Verify: unit test of the look conversion; FP-63 in the running game under phone emulation.
+- [x] 4.3 First person is offered on touch: `PlayScreen.firstPersonOffered()`, the settings' View (and Aim) on touch. Verify: settings and play-screen component tests (FP-4).
+- [x] 4.4 The perf script measures first person on a phone; tune Low for phones in first person if the median is above 33 ms. Verify: the phone-play scenario "A full horde in first person on a phone"; numbers in `docs/architecture.md`. Measured 2026-12-18: 51–55 fps, median 16.7 ms at Low on an emulated phone (CPU ×4, 285–371 enemies), so Low needed no tuning.
+- [x] 4.5 Docs: `docs/gameplay.md` (touch look), `docs/architecture.md` (touch input in first person). Verify: `npm run check`, `npm run e2e` (a phone e2e step: first person offered and the view turns by a drag).
 
 ## 5. Validation and release
 

@@ -533,9 +533,9 @@ export class PlayScreen {
     }
   }
 
-  /** One player at a screen with a keyboard or a gamepad (spec: first-person-view / choosing the view). */
+  /** One player at a screen, on any device (spec: first-person-view / choosing the view on any device, FP-4). */
   private firstPersonOffered(): boolean {
-    return !this.touch() && (this.local?.length ?? 1) <= 1;
+    return (this.local?.length ?? 1) <= 1;
   }
 
   protected choose(choice: UpgradeChoice, index: number): void {

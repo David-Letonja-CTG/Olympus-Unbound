@@ -87,6 +87,80 @@ test('a run on a phone: moving, dashing and pausing by touch (spec: phone-play)'
   expect(errors).toEqual([]);
 });
 
+/** Fingers on the screen at once (each `[x, y]` keeps its id by position), or none. */
+async function fingers(
+  cdp: CDPSession,
+  type: 'touchStart' | 'touchMove' | 'touchEnd',
+  points: [number, number][],
+) {
+  await cdp.send('Input.dispatchTouchEvent', {
+    type,
+    touchPoints: points.map(([x, y], id) => ({ x, y, id: id + 1 })),
+  });
+}
+
+interface LookSnapshot {
+  player: { x: number; y: number };
+  firstPerson?: { active: boolean; yaw: number };
+}
+
+test('first person on a phone: chosen in the pause menu, looking with a finger, moving and looking with two thumbs (spec: first-person-view, FP-4, FP-62, FP-63)', async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  const look = () => inspect(page) as Promise<LookSnapshot | undefined>;
+  await startRun(page);
+  await debug(page, { type: 'godMode', enabled: true });
+
+  // FP-4: the View setting is in the pause menu on a phone too.
+  await page.getByTestId('touch-pause').tap();
+  await page.getByTestId('view-first-person').tap();
+  await page.getByTestId('resume').tap();
+  await expect
+    .poll(async () => (await look())?.firstPerson?.active, { timeout: 30_000 })
+    .toBe(true);
+  await expect(page.getByTestId('touch-controls')).toBeVisible();
+
+  // FP-62: a finger dragged to the right on the right half, away from the buttons, turns the view right.
+  const cdp = await page.context().newCDPSession(page);
+  const size = page.viewportSize() ?? { width: 740, height: 360 };
+  const lookY = 90;
+  const yaw = (await look())?.firstPerson?.yaw ?? 0;
+  await fingers(cdp, 'touchStart', [[size.width * 0.6, lookY]]);
+  for (let dx = 15; dx <= 90; dx += 15)
+    await fingers(cdp, 'touchMove', [[size.width * 0.6 + dx, lookY]]);
+  await fingers(cdp, 'touchEnd', []);
+  await expect
+    .poll(async () => ((await look())?.firstPerson?.yaw ?? 0) - yaw, { timeout: 20_000 })
+    .toBeGreaterThan(0.3);
+
+  // FP-63: the left thumb pushes the stick up while the right thumb drags left: forward along the view, turning left.
+  const before = await look();
+  const stick: [number, number] = [140, size.height - 120];
+  const right: [number, number] = [size.width * 0.75, lookY];
+  await fingers(cdp, 'touchStart', [stick]);
+  await fingers(cdp, 'touchStart', [stick, right]);
+  for (let d = 10; d <= 70; d += 10)
+    await fingers(cdp, 'touchMove', [
+      [stick[0], stick[1] - d],
+      [right[0] - d, right[1]],
+    ]);
+  await page.waitForTimeout(500);
+  const after = await look();
+  await fingers(cdp, 'touchEnd', []);
+  const turned = (after?.firstPerson?.yaw ?? 0) - (before?.firstPerson?.yaw ?? 0);
+  expect(turned).toBeLessThan(-0.2);
+  const dx = (after?.player.x ?? 0) - (before?.player.x ?? 0);
+  const dy = (after?.player.y ?? 0) - (before?.player.y ?? 0);
+  expect(Math.hypot(dx, dy)).toBeGreaterThan(20);
+  // Forward: between where the view looked before and after the turn.
+  const middle = ((before?.firstPerson?.yaw ?? 0) + (after?.firstPerson?.yaw ?? 0)) / 2;
+  expect(Math.cos(Math.atan2(dy, dx) - middle)).toBeGreaterThan(0.7);
+
+  expect(errors).toEqual([]);
+});
+
 test('begun upright and turned sideways while loading, the god stays in view (spec: phone-play)', async ({
   page,
 }) => {

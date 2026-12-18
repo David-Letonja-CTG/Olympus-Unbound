@@ -3,6 +3,8 @@ import { markerPosition, THREAT_RANGE, threatMarkers } from './threat-markers';
 import {
   MAX_PITCH,
   nearFigure,
+  TOUCH_TURN,
+  touchTurn,
   newLook,
   relativeAngle,
   START_YAW,
@@ -128,5 +130,27 @@ describe('figures at the eye (spec: first-person-view / FP-72)', () => {
     expect(nearFigure(46)).toBeLessThan(1);
     expect(nearFigure(64)).toBe(1);
     expect(nearFigure(500)).toBe(1);
+  });
+});
+
+describe('touch look (spec: first-person-view / FP-62)', () => {
+  it('turns right for a drag to the right, faster with a higher Look speed, and tilts with an upward drag', () => {
+    const slow = { yaw: 0, pitch: 0 };
+    const fast = { yaw: 0, pitch: 0 };
+    touchTurn(slow, 40, 0, 1);
+    touchTurn(fast, 40, 0, 2);
+    expect(slow.yaw).toBeCloseTo(40 * TOUCH_TURN);
+    expect(fast.yaw).toBeCloseTo(2 * slow.yaw);
+    const tilt = { yaw: 0, pitch: 0 };
+    touchTurn(tilt, 0, -20, 1);
+    expect(tilt.pitch).toBeGreaterThan(0);
+    expect(tilt.pitch).toBeLessThanOrEqual(MAX_PITCH);
+  });
+
+  it('turns about half round for a drag across the right half of a phone', () => {
+    const look = { yaw: 0, pitch: 0 };
+    touchTurn(look, 400, 0, 1);
+    expect(look.yaw).toBeGreaterThan(Math.PI / 2);
+    expect(look.yaw).toBeLessThan(Math.PI);
   });
 });
